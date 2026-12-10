@@ -1,45 +1,49 @@
-# GroundMemo — Solana Token Due-Diligence Agent
+﻿# GroundMemo - Solana Token Due-Diligence Agent
 
-AI Agents track entry for **Long Tail** (CoinGecko API × Superteam, Dec 2026).
+Built for **Superteam Long Tail x CoinGecko Hackathon (AI Agents track, Dec 2025/2026 season listing)**.
 
-Give it a Solana token mint (or ticker). It pulls live CoinGecko Pro data, writes a short memo where every number is traceable to an API field, and can tie the run to a connected Solana wallet address for context.
+GroundMemo takes a Solana token mint address and generates a grounded due-diligence memo. Every number is traceable to a CoinGecko onchain API field.
 
 ## What it does
 
-1. Resolve a Solana mint / symbol via CoinGecko onchain endpoints (`network=solana`).
-2. Collect price, 24h change, liquidity pools, token info (authorities, holders), and risk signals.
-3. Produce a grounded memo: each figure links back to the source endpoint + field.
-4. Optional: attach the user's Solana wallet pubkey (Phantom / wallet-adapter) so the memo is stamped with who requested it.
+- Input: Solana token mint (and optional wallet pubkey label)
+- Pulls live CoinGecko Pro onchain data on Solana
+- Shows: price, 24h change, 24h volume, market cap, GT score, holders, mint/freeze authority, top pool + liquidity
+- Adds risk hints derived from API fields (no hype, no trading)
+- Displays source endpoint + field path for each metric, plus full JSON trace
 
-## How CoinGecko API is used
+## CoinGecko API usage
 
-- `GET /onchain/simple/networks/solana/token_price/{address}` — live price + 24h change
-- `GET /onchain/networks/solana/tokens/{address}/info` — name, logo, authorities, holders, GT score
-- `GET /onchain/networks/solana/tokens/{address}/pools` — liquidity context
-- `GET /onchain/pools/megafilter?networks=solana` — pool screening when hunting peers
-- Attribution shown in the UI per CoinGecko attribution guide
+- `GET /onchain/simple/networks/solana/token_price/{address}?include_24hr_price_change=true&include_24hr_vol=true&include_market_cap=true`
+- `GET /onchain/networks/solana/tokens/{address}/info`
+- `GET /onchain/networks/solana/tokens/{address}/pools?page=1`
 
-## How Solana is used
+Attribution: Data provided by CoinGecko (https://www.coingecko.com/en/api/).
 
-- All market/token calls use CoinGecko's Solana network id (`solana`).
-- The web UI connects a Solana wallet (wallet-adapter) so the agent run is bound to a pubkey.
-- Memo JSON can include the wallet address as the requesting principal (no custody, no auto-trading).
+## Solana usage
 
-## Setup
+- Uses CoinGecko onchain network `solana` and Solana mint addresses.
+- Optional Phantom wallet connect captures the user's pubkey as the memo requester label (no custody, no signing, no trading).
+
+## Run locally
 
 ```bash
 cp .env.example .env
-# put your hackathon Analyst key in .env (never commit it)
+# set COINGECKO_API_KEY=...
 npm install
 npm run dev
+# open http://localhost:8787
 ```
 
-Open `http://localhost:5173`, paste a Solana mint, connect wallet (optional), generate memo.
+## Demo flow (3 min)
 
-## Env
+1. Open app, show mint input (default SOL wrapped mint).
+2. Click "Generate grounded memo" and show live metrics.
+3. Point to "source" under each metric and the JSON trace.
+4. Connect Phantom (optional) to show wallet label attached to memo.
+5. Paste another Solana mint to show it works for other tokens.
 
-See `.env.example`. Never commit real keys.
+## Notes
 
-## Built during hackathon
-
-Started 2026-12-10 for Long Tail AI Agents track. Not an existing product reskin.
+- `.env` is ignored; never commit API keys.
+- This is a research/due-diligence helper, not financial advice.
