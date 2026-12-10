@@ -1,0 +1,136 @@
+﻿<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>GroundMemo - Solana DD Agent</title>
+  <style>
+    :root { --bg:#0b1220; --panel:#121a2b; --ink:#e8eefc; --muted:#9aa8c7; --accent:#3dffb5; --warn:#ffb454; --line:#24304a; --bad:#ff7b7b; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family:"Segoe UI",system-ui,sans-serif; background:radial-gradient(900px 500px at 10% -10%, #1a3358 0%, transparent 55%), radial-gradient(700px 400px at 100% 0%, #12352c 0%, transparent 50%), var(--bg); color:var(--ink); min-height:100vh; }
+    main { max-width:980px; margin:0 auto; padding:28px 20px 60px; }
+    h1 { font-size:2rem; margin:0 0 6px; letter-spacing:-0.02em; }
+    .sub { color:var(--muted); margin:0 0 20px; line-height:1.5; max-width:760px; }
+    .card { background:color-mix(in srgb, var(--panel) 92%, black); border:1px solid var(--line); border-radius:16px; padding:18px; margin-bottom:16px; }
+    label { display:block; font-size:.85rem; color:var(--muted); margin-bottom:6px; }
+    input { width:100%; padding:12px 14px; border-radius:10px; border:1px solid var(--line); background:#0a101c; color:var(--ink); font-size:.95rem; }
+    .row { display:grid; gap:12px; margin-bottom:12px; }
+    @media (min-width:720px){ .row.two{ grid-template-columns:1.4fr 1fr; } .grid{ display:grid; grid-template-columns:repeat(3,1fr); gap:12px; } }
+    button { appearance:none; border:0; border-radius:999px; padding:12px 18px; background:var(--accent); color:#04140e; font-weight:700; cursor:pointer; }
+    button.secondary { background:transparent; color:var(--ink); border:1px solid var(--line); margin-left:8px; }
+    button:disabled { opacity:.5; cursor:wait; }
+    pre { white-space:pre-wrap; word-break:break-word; background:#070c16; border:1px solid var(--line); border-radius:12px; padding:14px; font-size:.8rem; line-height:1.45; max-height:360px; overflow:auto; }
+    .hints { color:var(--warn); margin:0; padding-left:18px; line-height:1.6; }
+    .attr { color:var(--muted); font-size:.82rem; margin-top:10px; }
+    .attr a { color:#8fd3ff; }
+    .status { min-height:1.2em; color:var(--muted); font-size:.9rem; margin:8px 0 0; }
+    .metric { background:#0a101c; border:1px solid var(--line); border-radius:12px; padding:12px; }
+    .metric .k { color:var(--muted); font-size:.78rem; margin-bottom:4px; }
+    .metric .v { font-size:1.05rem; font-weight:700; word-break:break-word; }
+    .metric .s { color:#7f93b8; font-size:.72rem; margin-top:6px; }
+    .pill { display:inline-block; padding:4px 10px; border-radius:999px; background:#10263a; color:#9ed0ff; font-size:.75rem; margin-right:6px; margin-bottom:6px; }
+    .small { color:var(--muted); font-size:.82rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>GroundMemo</h1>
+    <p class="sub">Solana token due-diligence agent for the Long Tail AI Agents track. It pulls live CoinGecko onchain data and shows a memo where every number is traceable to an API field. No trading, no custody.</p>
+
+    <section class="card">
+      <div class="row two">
+        <div>
+          <label for="mint">Solana token mint address</label>
+          <input id="mint" placeholder="e.g. So11111111111111111111111111111111111111112" value="So11111111111111111111111111111111111111112" />
+        </div>
+        <div>
+          <label for="wallet">Solana wallet pubkey (optional label)</label>
+          <input id="wallet" placeholder="Connect Phantom or paste pubkey" />
+        </div>
+      </div>
+      <button id="run">Generate grounded memo</button>
+      <button id="connect" class="secondary" type="button">Connect Phantom</button>
+      <p class="status" id="status">Ready.</p>
+      <p class="small" style="margin:10px 0 0">Example: SOL wrapped mint <code>So11111111111111111111111111111111111111112</code></p>
+    </section>
+
+    <section class="card">
+      <h2 style="margin:0 0 10px;font-size:1.1rem;">Memo</h2>
+      <div id="meta" class="small" style="margin-bottom:12px"></div>
+      <div class="grid" id="metrics"></div>
+    </section>
+
+    <section class="card">
+      <h2 style="margin:0 0 10px;font-size:1.1rem;">Risk hints (from API fields)</h2>
+      <ul class="hints" id="hints"><li>Run a memo to see risk flags.</li></ul>
+      <p class="attr" id="attr">Data provided by <a href="https://www.coingecko.com/en/api/" target="_blank" rel="noreferrer">CoinGecko</a>.</p>
+    </section>
+
+    <section class="card">
+      <h2 style="margin:0 0 10px;font-size:1.1rem;">Source trace (JSON)</h2>
+      <pre id="out">Waiting...</pre>
+    </section>
+  </main>
+  <script>
+    const statusEl = document.getElementById('status');
+    const out = document.getElementById('out');
+    const hints = document.getElementById('hints');
+    const metrics = document.getElementById('metrics');
+    const meta = document.getElementById('meta');
+
+    function fmt(v) {
+      if (v === null || v === undefined || v === '') return 'n/a';
+      if (typeof v === 'number') {
+        if (Math.abs(v) >= 1000) return v.toLocaleString(undefined, {maximumFractionDigits: 4});
+        return v.toLocaleString(undefined, {maximumFractionDigits: 8});
+      }
+      return String(v);
+    }
+
+    document.getElementById('connect').onclick = async () => {
+      try {
+        const provider = window.solana || window.phantom?.solana;
+        if (!provider) { statusEl.textContent = 'No Phantom / Solana wallet found in this browser.'; return; }
+        const resp = await provider.connect();
+        document.getElementById('wallet').value = resp.publicKey.toString();
+        statusEl.textContent = 'Wallet connected (label only).';
+      } catch (e) { statusEl.textContent = String(e.message || e); }
+    };
+
+    document.getElementById('run').onclick = async () => {
+      const mint = document.getElementById('mint').value.trim();
+      const wallet = document.getElementById('wallet').value.trim();
+      if (!mint) { statusEl.textContent = 'Paste a mint first.'; return; }
+      statusEl.textContent = 'Fetching CoinGecko Solana data...';
+      out.textContent = 'Loading...';
+      metrics.innerHTML = '';
+      meta.textContent = '';
+      const qs = new URLSearchParams({ mint });
+      if (wallet) qs.set('wallet', wallet);
+      try {
+        const res = await fetch('/api/memo?' + qs.toString());
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || res.statusText);
+        const facts = data.facts || {};
+        meta.innerHTML = '<span class="pill">network: ' + (data.network||'solana') + '</span>' +
+          '<span class="pill">mint: ' + (data.mint||'') + '</span>' +
+          (data.request?.wallet ? '<span class="pill">wallet: ' + String(data.request.wallet).slice(0,6) + '...' + String(data.request.wallet).slice(-4) + '</span>' : '');
+        const order = [['name','Name'],['symbol','Symbol'],['priceUsd','Price (USD)'],['change24hPct','24h change (%)'],['volume24hUsd','24h volume (USD)'],['marketCapUsd','Market cap (USD)'],['gtScore','GT score'],['holders','Holders'],['mintAuthority','Mint authority'],['freezeAuthority','Freeze authority'],['topPoolName','Top pool'],['topPoolLiquidityUsd','Top pool liquidity (USD)']];
+        metrics.innerHTML = order.map(([k,label]) => {
+          const f = facts[k] || {};
+          const v = fmt(f.value);
+          const src = f.path ? f.path : '';
+          return '<div class="metric"><div class="k">' + label + '</div><div class="v">' + String(v).replace(/</g,'&lt;') + '</div><div class="s">source: ' + String(src).replace(/</g,'&lt;') + '</div></div>';
+        }).join('');
+        hints.innerHTML = (data.verdictHints || []).map(h => '<li>' + String(h).replace(/</g,'&lt;') + '</li>').join('') || '<li>None</li>';
+        document.getElementById('attr').innerHTML = (data.attribution || 'Data provided by CoinGecko') + ' | Sources: ' + (data.sources||[]).map(s=>s.role).join(', ');
+        out.textContent = JSON.stringify({product:data.product, generatedAt:data.generatedAt, mint:data.mint, request:data.request, facts:data.facts, verdictHints:data.verdictHints, sources:data.sources, attribution:data.attribution}, null, 2);
+        statusEl.textContent = 'Done. ' + (data.sources||[]).length + ' CoinGecko endpoints used.';
+      } catch (e) {
+        out.textContent = String(e.message || e);
+        statusEl.textContent = 'Failed - check API key / network / mint address.';
+      }
+    };
+  </script>
+</body>
+</html>
