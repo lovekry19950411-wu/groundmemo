@@ -37,7 +37,7 @@ npm run dev
 
 ## Demo video
 
-- Target: max 3 minutes, showing mint input -> grounded memo -> per-metric source trace -> optional wallet label.
+- **Live demo (51s): https://youtu.be/0GGwTo4M0KM** — real Wrapped SOL run: mint input -> FETCH 3 CoinGecko endpoints -> TRACE 12 fields to source paths -> RISK authority/liquidity -> MEMO JSON source trace.
 - Repo: https://github.com/lovekry19950411-wu/groundmemo
 
 ## Demo flow (3 min)
