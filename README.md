@@ -12,7 +12,7 @@ GroundMemo takes a Solana token mint address and generates a grounded due-dilige
 - Adds risk hints derived from API fields (no hype, no trading)
 - Displays source endpoint + field path for each metric, plus full JSON trace
 
-## CoinGecko API usage
+## How CoinGecko API is used
 
 - `GET /onchain/simple/networks/solana/token_price/{address}?include_24hr_price_change=true&include_24hr_vol=true&include_market_cap=true`
 - `GET /onchain/networks/solana/tokens/{address}/info`
@@ -20,7 +20,7 @@ GroundMemo takes a Solana token mint address and generates a grounded due-dilige
 
 Attribution: Data provided by CoinGecko (https://www.coingecko.com/en/api/).
 
-## Solana usage
+## How Solana is used
 
 - Uses CoinGecko onchain network `solana` and Solana mint addresses.
 - Optional Phantom wallet connect captures the user's pubkey as the memo requester label (no custody, no signing, no trading).
@@ -34,6 +34,11 @@ npm install
 npm run dev
 # open http://localhost:8787
 ```
+
+## Demo video
+
+- Target: max 3 minutes, showing mint input -> grounded memo -> per-metric source trace -> optional wallet label.
+- Repo: https://github.com/lovekry19950411-wu/groundmemo
 
 ## Demo flow (3 min)
 

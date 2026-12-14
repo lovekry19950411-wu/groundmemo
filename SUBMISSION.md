@@ -35,6 +35,7 @@ npm run dev
 ```
 
 ## Demo checklist
-- [ ] 3-min video showing mint input -> memo -> source trace -> wallet label
-- [ ] Public GitHub repo link
-- [ ] Submit on Superteam Earn before 2026-12-15 23:59 UTC
+- [ ] 3-min video showing mint input -> memo -> source trace -> wallet label (local staged preview only: 17s, needs full recording + public upload link)
+- [x] Public GitHub repo link: https://github.com/lovekry19950411-wu/groundmemo
+- [x] Runnable demo verified locally 2026-12-14 (health check + live SOL mint memo via CoinGecko Pro)
+- [ ] Submit on Superteam Earn before 2026-12-15 23:59 UTC: https://superteam.fun/earn/listing/long-tail-ai-agents-with-coingecko-data/

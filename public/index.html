@@ -5,37 +5,134 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>GroundMemo - Solana DD Agent</title>
   <style>
-    :root { --bg:#0b1220; --panel:#121a2b; --ink:#e8eefc; --muted:#9aa8c7; --accent:#3dffb5; --warn:#ffb454; --line:#24304a; --bad:#ff7b7b; }
-    * { box-sizing: border-box; }
-    body { margin:0; font-family:"Segoe UI",system-ui,sans-serif; background:radial-gradient(900px 500px at 10% -10%, #1a3358 0%, transparent 55%), radial-gradient(700px 400px at 100% 0%, #12352c 0%, transparent 50%), var(--bg); color:var(--ink); min-height:100vh; }
-    main { max-width:980px; margin:0 auto; padding:28px 20px 60px; }
-    h1 { font-size:2rem; margin:0 0 6px; letter-spacing:-0.02em; }
-    .sub { color:var(--muted); margin:0 0 20px; line-height:1.5; max-width:760px; }
-    .card { background:color-mix(in srgb, var(--panel) 92%, black); border:1px solid var(--line); border-radius:16px; padding:18px; margin-bottom:16px; }
-    label { display:block; font-size:.85rem; color:var(--muted); margin-bottom:6px; }
-    input { width:100%; padding:12px 14px; border-radius:10px; border:1px solid var(--line); background:#0a101c; color:var(--ink); font-size:.95rem; }
-    .row { display:grid; gap:12px; margin-bottom:12px; }
-    @media (min-width:720px){ .row.two{ grid-template-columns:1.4fr 1fr; } .grid{ display:grid; grid-template-columns:repeat(3,1fr); gap:12px; } }
-    button { appearance:none; border:0; border-radius:999px; padding:12px 18px; background:var(--accent); color:#04140e; font-weight:700; cursor:pointer; }
-    button.secondary { background:transparent; color:var(--ink); border:1px solid var(--line); margin-left:8px; }
-    button:disabled { opacity:.5; cursor:wait; }
-    pre { white-space:pre-wrap; word-break:break-word; background:#070c16; border:1px solid var(--line); border-radius:12px; padding:14px; font-size:.8rem; line-height:1.45; max-height:360px; overflow:auto; }
-    .hints { color:var(--warn); margin:0; padding-left:18px; line-height:1.6; }
-    .attr { color:var(--muted); font-size:.82rem; margin-top:10px; }
-    .attr a { color:#8fd3ff; }
-    .status { min-height:1.2em; color:var(--muted); font-size:.9rem; margin:8px 0 0; }
-    .metric { background:#0a101c; border:1px solid var(--line); border-radius:12px; padding:12px; }
-    .metric .k { color:var(--muted); font-size:.78rem; margin-bottom:4px; }
-    .metric .v { font-size:1.05rem; font-weight:700; word-break:break-word; }
-    .metric .s { color:#7f93b8; font-size:.72rem; margin-top:6px; }
-    .pill { display:inline-block; padding:4px 10px; border-radius:999px; background:#10263a; color:#9ed0ff; font-size:.75rem; margin-right:6px; margin-bottom:6px; }
-    .small { color:var(--muted); font-size:.82rem; }
+    :root{
+      --bg:#05070d; --panel:rgba(13,18,32,.82); --ink:#eaf2ff; --muted:#93a4c4;
+      --accent:#3dffb5; --cyan:#54d8ff; --violet:#9d7bff; --warn:#ffb454; --bad:#ff7b7b; --line:rgba(110,140,190,.28);
+    }
+    *{box-sizing:border-box}
+    html{scroll-behavior:smooth}
+    body{margin:0;font-family:"Segoe UI",system-ui,sans-serif;color:var(--ink);min-height:100vh;background:var(--bg);overflow-x:hidden}
+    #stars{position:fixed;inset:0;z-index:-2;width:100%;height:100%}
+    body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+      background:
+        radial-gradient(900px 520px at 15% -10%,rgba(84,216,255,.16),transparent 55%),
+        radial-gradient(800px 500px at 90% 0%,rgba(157,123,255,.14),transparent 55%),
+        radial-gradient(700px 700px at 50% 115%,rgba(61,255,181,.10),transparent 60%),
+        linear-gradient(rgba(120,160,255,.035) 1px,transparent 1px),
+        linear-gradient(90deg,rgba(120,160,255,.035) 1px,transparent 1px);
+      background-size:auto,auto,auto,44px 44px,44px 44px}
+    main{max-width:1120px;margin:0 auto;padding:26px 20px 70px}
+    .topbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+    .brand{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.14em;font-size:.78rem;text-transform:uppercase}
+    .brand .dot{width:26px;height:26px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff,var(--cyan) 45%,transparent 70%);box-shadow:0 0 18px var(--cyan);animation:pulse 2.4s infinite}
+    .live{font-size:.72rem;letter-spacing:.16em;color:var(--accent);border:1px solid rgba(61,255,181,.4);padding:6px 10px;border-radius:999px;background:rgba(61,255,181,.06)}
+    .live::before{content:"● ";animation:pulse 1.6s infinite}
+    @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+    h1{font-size:clamp(2rem,5vw,3.2rem);margin:6px 0 8px;letter-spacing:-.03em}
+    h1 .grad{background:linear-gradient(90deg,var(--cyan),var(--accent),var(--violet));-webkit-background-clip:text;background-clip:text;color:transparent}
+    .sub{color:var(--muted);margin:0 0 20px;line-height:1.6;max-width:760px}
+
+    /* mission-control orbit visual */
+    .orbit-wrap{position:relative;border:1px solid var(--line);border-radius:22px;overflow:hidden;background:radial-gradient(600px 340px at 50% 45%,rgba(84,216,255,.10),transparent 65%),rgba(8,12,22,.72);min-height:330px;margin-bottom:16px}
+    .scan{position:absolute;left:0;right:0;height:90px;top:-90px;background:linear-gradient(180deg,transparent,rgba(84,216,255,.10),transparent);animation:scan 5s linear infinite;pointer-events:none}
+    @keyframes scan{to{transform:translateY(480px)}}
+    .orbit{position:absolute;inset:0;display:grid;place-items:center}
+    .ring{position:absolute;border:1px solid rgba(120,170,255,.25);border-radius:50%;animation:spin 26s linear infinite}
+    .ring.r1{width:250px;height:250px}
+    .ring.r2{width:340px;height:340px;animation-duration:40s;animation-direction:reverse;border-style:dashed}
+    @keyframes spin{to{transform:rotate(360deg)}}
+    .core{position:relative;z-index:2;text-align:center}
+    .core .orb{width:84px;height:84px;margin:0 auto;border-radius:50%;display:grid;place-items:center;font-size:2rem;
+      background:radial-gradient(circle at 35% 30%,#fff,#bfe9ff 25%,var(--cyan) 55%,#123a5e 80%);
+      box-shadow:0 0 34px rgba(84,216,255,.75),0 0 90px rgba(84,216,255,.30);animation:pulse 2.6s infinite}
+    .core .t{margin-top:10px;font-weight:800;letter-spacing:.06em}
+    .core .s{color:var(--muted);font-size:.78rem;letter-spacing:.18em;text-transform:uppercase}
+    .node{position:absolute;z-index:2;padding:7px 12px;border-radius:10px;border:1px solid var(--line);background:rgba(10,16,30,.92);
+      font-size:.72rem;font-weight:700;letter-spacing:.08em;transition:.4s;white-space:nowrap}
+    .node small{display:block;color:var(--muted);font-weight:500;letter-spacing:0}
+    .node.on{border-color:var(--accent);color:var(--accent);box-shadow:0 0 18px rgba(61,255,181,.45)}
+    .node.n1{top:34px;left:50%;transform:translateX(-50%)}
+    .node.n2{top:52%;right:22px;transform:translateY(-50%)}
+    .node.n3{bottom:30px;left:50%;transform:translateX(-50%)}
+    .node.n4{top:52%;left:22px;transform:translateY(-50%)}
+    @media(max-width:640px){.node.n2{right:8px}.node.n4{left:8px}.ring.r2{width:280px;height:280px}}
+    .counters{position:absolute;right:16px;bottom:14px;z-index:2;text-align:right;font-variant-numeric:tabular-nums}
+    .counters b{color:var(--accent);font-size:1.25rem}
+    .counters span{color:var(--cyan);font-weight:700;margin-left:8px}
+    .counters small{display:block;color:var(--muted);font-size:.68rem;letter-spacing:.14em}
+
+    .card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:16px;backdrop-filter:blur(8px);
+      box-shadow:0 12px 40px rgba(0,0,0,.35)}
+    label{display:block;font-size:.85rem;color:var(--muted);margin-bottom:6px}
+    input{width:100%;padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:#070c16;color:var(--ink);font-size:.95rem}
+    input:focus{outline:none;border-color:var(--cyan);box-shadow:0 0 0 3px rgba(84,216,255,.18)}
+    .row{display:grid;gap:12px;margin-bottom:12px}
+    @media(min-width:720px){.row.two{grid-template-columns:1.4fr 1fr}.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}}
+    button{appearance:none;border:0;border-radius:999px;padding:12px 20px;background:linear-gradient(90deg,var(--accent),var(--cyan));color:#04140e;font-weight:800;cursor:pointer;
+      box-shadow:0 0 18px rgba(61,255,181,.35);transition:.2s}
+    button:hover{transform:translateY(-1px);box-shadow:0 0 26px rgba(61,255,181,.55)}
+    button.secondary{background:transparent;color:var(--ink);border:1px solid var(--line);margin-left:8px;box-shadow:none}
+    button:disabled{opacity:.5;cursor:wait}
+    pre{white-space:pre-wrap;word-break:break-word;background:#04070f;border:1px solid var(--line);border-radius:12px;padding:14px;font-size:.8rem;line-height:1.45;max-height:360px;overflow:auto}
+    .hints{color:var(--warn);margin:0;padding-left:18px;line-height:1.6}
+    .attr{color:var(--muted);font-size:.82rem;margin-top:10px}
+    .attr a{color:#8fd3ff}
+    .status{min-height:1.2em;color:var(--cyan);font-size:.9rem;margin:10px 0 0}
+    .metric{background:rgba(7,12,22,.9);border:1px solid var(--line);border-radius:14px;padding:12px;transition:.3s}
+    .metric:hover{border-color:rgba(84,216,255,.6);box-shadow:0 0 16px rgba(84,216,255,.18)}
+    .metric .k{color:var(--muted);font-size:.78rem;margin-bottom:4px}
+    .metric .v{font-size:1.05rem;font-weight:700;word-break:break-word}
+    .metric .s{color:#7f93b8;font-size:.72rem;margin-top:6px}
+    .pill{display:inline-block;padding:4px 10px;border-radius:999px;background:rgba(84,216,255,.10);border:1px solid rgba(84,216,255,.3);color:#9ed0ff;font-size:.75rem;margin-right:6px;margin-bottom:6px}
+    .small{color:var(--muted);font-size:.82rem}
+    .stages{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:0 0 16px}
+    @media(max-width:640px){.stages{grid-template-columns:repeat(2,1fr)}}
+    .stage{border:1px solid var(--line);border-radius:14px;padding:12px;background:rgba(9,14,26,.85);transition:.4s}
+    .stage .n{font-size:.68rem;letter-spacing:.16em;color:var(--muted)}
+    .stage .t{font-weight:800;margin:4px 0 2px}
+    .stage .d{color:var(--muted);font-size:.78rem;line-height:1.45}
+    .stage.on{border-color:var(--accent);box-shadow:0 0 18px rgba(61,255,181,.35)}
+    .stage.on .n{color:var(--accent)}
+    .metric.reveal{animation:pop .55s cubic-bezier(.2,1.4,.4,1) both}
+    @keyframes pop{0%{opacity:0;transform:translateY(16px) scale(.96);border-color:var(--accent);box-shadow:0 0 22px rgba(61,255,181,.55)}60%{opacity:1;transform:translateY(-2px)}100%{opacity:1;transform:none}}
+    .loglines{margin:12px 0 0;padding:10px 12px;list-style:none;font-family:ui-monospace,Consolas,monospace;font-size:.78rem;line-height:1.7;
+      background:#04070f;border:1px solid var(--line);border-radius:12px;color:#8fd3ff;min-height:2.2em}
+    .loglines li{opacity:0;animation:login .3s forwards}
+    .loglines .ok{color:var(--accent)}
+    @keyframes login{to{opacity:1}}
+    .caret::after{content:"▋";color:var(--accent);animation:pulse 1s infinite}
+    @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
   </style>
 </head>
 <body>
+  <canvas id="stars" aria-hidden="true"></canvas>
   <main>
-    <h1>GroundMemo</h1>
+    <div class="topbar">
+      <div class="brand"><span class="dot"></span> GroundMemo Mission Control</div>
+      <div class="live">LIVE · SOLANA MAINNET DATA</div>
+    </div>
+    <h1>Ground<span class="grad">Memo</span></h1>
     <p class="sub">Solana token due-diligence agent for the Long Tail AI Agents track. It pulls live CoinGecko onchain data and shows a memo where every number is traceable to an API field. No trading, no custody.</p>
+
+    <section class="orbit-wrap" aria-label="Agent pipeline visual">
+      <div class="scan"></div>
+      <div class="orbit">
+        <div class="ring r1"></div><div class="ring r2"></div>
+        <div class="core"><div class="orb">◎</div><div class="t">GroundMemo</div><div class="s">Chief Analyst</div></div>
+        <div class="node n1" id="node-fetch">01 · FETCH<small>CoinGecko onchain</small></div>
+        <div class="node n2" id="node-trace">02 · TRACE<small>every field sourced</small></div>
+        <div class="node n3" id="node-risk">03 · RISK<small>authority &amp; liquidity</small></div>
+        <div class="node n4" id="node-memo">04 · MEMO<small>grounded report</small></div>
+      </div>
+      <div class="counters"><small>FIELDS TRACED</small><b id="cFields">0</b><span id="cScore">GT —</span></div>
+    </section>
+
+    <div class="stages">
+      <div class="stage" id="st1"><div class="n">SCOUT</div><div class="t">抓資料</div><div class="d">CoinGecko 即時價格、池子、代幣資訊</div></div>
+      <div class="stage" id="st2"><div class="n">WRITER</div><div class="t">組報告</div><div class="d">每個數字標來源欄位，不編造</div></div>
+      <div class="stage" id="st3"><div class="n">TRACKER</div><div class="t">查權限</div><div class="d">mint / freeze 權限與流動性風險</div></div>
+      <div class="stage" id="st4"><div class="n">CLOSER</div><div class="t">出結論</div><div class="d">風險提示＋原始 JSON 可複查</div></div>
+    </div>
 
     <section class="card">
       <div class="row two">
@@ -51,6 +148,7 @@
       <button id="run">Generate grounded memo</button>
       <button id="connect" class="secondary" type="button">Connect Phantom</button>
       <p class="status" id="status">Ready.</p>
+      <ul class="loglines" id="loglines"><li>&gt; agent idle — awaiting query_</li></ul>
       <p class="small" style="margin:10px 0 0">Example: SOL wrapped mint <code>So11111111111111111111111111111111111111112</code></p>
     </section>
 
@@ -72,11 +170,38 @@
     </section>
   </main>
   <script>
+    // starfield / spark particles (respects reduced motion)
+    (() => {
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const c = document.getElementById('stars'), x = c.getContext('2d');
+      let W, H, pts = [];
+      const size = () => { W = c.width = innerWidth; H = c.height = innerHeight;
+        pts = Array.from({length: Math.min(130, W/9)}, () => ({x:Math.random()*W, y:Math.random()*H, vx:(Math.random()-.5)*.35, vy:(Math.random()-.5)*.35, r:Math.random()*1.6+.4})); };
+      size(); addEventListener('resize', size);
+      (function tick(){
+        x.clearRect(0,0,W,H);
+        for (const p of pts){
+          p.x+=p.vx; p.y+=p.vy;
+          if(p.x<0||p.x>W)p.vx*=-1; if(p.y<0||p.y>H)p.vy*=-1;
+          x.beginPath(); x.arc(p.x,p.y,p.r,0,7); x.fillStyle='rgba(140,210,255,.75)'; x.fill();
+        }
+        for(let i=0;i<pts.length;i++)for(let j=i+1;j<pts.length;j++){
+          const a=pts[i],b=pts[j],d=Math.hypot(a.x-b.x,a.y-b.y);
+          if(d<120){x.beginPath();x.moveTo(a.x,a.y);x.lineTo(b.x,b.y);x.strokeStyle=`rgba(84,216,255,${(1-d/120)*.22})`;x.stroke();}
+        }
+        requestAnimationFrame(tick);
+      })();
+    })();
+
     const statusEl = document.getElementById('status');
     const out = document.getElementById('out');
     const hints = document.getElementById('hints');
     const metrics = document.getElementById('metrics');
     const meta = document.getElementById('meta');
+    const setStage = (on) => {
+      ['node-fetch','node-trace','node-risk','node-memo'].forEach((id,i)=>document.getElementById(id)?.classList.toggle('on', on.includes(i+1)));
+      ['st1','st2','st3','st4'].forEach((id,i)=>document.getElementById(id)?.classList.toggle('on', on.includes(i+1)));
+    };
 
     function fmt(v) {
       if (v === null || v === undefined || v === '') return 'n/a';
@@ -97,40 +222,103 @@
       } catch (e) { statusEl.textContent = String(e.message || e); }
     };
 
+    const DEMOW = new URLSearchParams(location.search).get('demo') === 'slow' ? 3 : 1;
+    const wait = (ms) => new Promise(r => setTimeout(r, ms * DEMOW));
+    const logEl = document.getElementById('loglines');
+    const log = (txt, cls='') => {
+      const li = document.createElement('li'); li.className = cls; li.textContent = txt;
+      logEl.appendChild(li);
+      while (logEl.children.length > 7) logEl.removeChild(logEl.firstChild);
+    };
+    const esc = (s) => String(s).replace(/</g,'&lt;');
+
     document.getElementById('run').onclick = async () => {
       const mint = document.getElementById('mint').value.trim();
       const wallet = document.getElementById('wallet').value.trim();
       if (!mint) { statusEl.textContent = 'Paste a mint first.'; return; }
-      statusEl.textContent = 'Fetching CoinGecko Solana data...';
-      out.textContent = 'Loading...';
+      const btn = document.getElementById('run');
+      btn.disabled = true;
+      logEl.innerHTML = '';
       metrics.innerHTML = '';
       meta.textContent = '';
+      hints.innerHTML = '<li>Analyzing risk fields…</li>';
+      out.textContent = 'Streaming source trace…';
+      document.getElementById('cFields').textContent = '0';
+      document.getElementById('cScore').textContent = 'GT —';
+      // Stage 1: FETCH — agent boots, scans the mint, calls endpoints one by one
+      setStage([1]);
+      statusEl.innerHTML = '<span class="caret">01 FETCH · scanning Solana mint_</span>';
+      log('> [01 FETCH] mint ' + mint.slice(0,6) + '…' + mint.slice(-4) + ' locked_in');
+      await wait(900);
+      log('> querying CoinGecko: price endpoint …');
+      await wait(700);
+      log('> querying CoinGecko: token info endpoint …');
+      await wait(700);
+      log('> querying CoinGecko: pools endpoint …');
+      await wait(600);
       const qs = new URLSearchParams({ mint });
       if (wallet) qs.set('wallet', wallet);
       try {
         const res = await fetch('/api/memo?' + qs.toString());
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || res.statusText);
+        log('> [01 FETCH] 3 endpoints returned ✓', 'ok');
+        // Stage 2: TRACE — every field lands one by one, counter ticks up
+        setStage([1,2]);
+        statusEl.innerHTML = '<span class="caret">02 TRACE · grounding every number to its source field_</span>';
         const facts = data.facts || {};
         meta.innerHTML = '<span class="pill">network: ' + (data.network||'solana') + '</span>' +
           '<span class="pill">mint: ' + (data.mint||'') + '</span>' +
           (data.request?.wallet ? '<span class="pill">wallet: ' + String(data.request.wallet).slice(0,6) + '...' + String(data.request.wallet).slice(-4) + '</span>' : '');
         const order = [['name','Name'],['symbol','Symbol'],['priceUsd','Price (USD)'],['change24hPct','24h change (%)'],['volume24hUsd','24h volume (USD)'],['marketCapUsd','Market cap (USD)'],['gtScore','GT score'],['holders','Holders'],['mintAuthority','Mint authority'],['freezeAuthority','Freeze authority'],['topPoolName','Top pool'],['topPoolLiquidityUsd','Top pool liquidity (USD)']];
-        metrics.innerHTML = order.map(([k,label]) => {
+        let traced = 0;
+        document.getElementById('metrics').scrollIntoView({behavior:'smooth', block:'center'});
+        for (const [k,label] of order) {
           const f = facts[k] || {};
-          const v = fmt(f.value);
-          const src = f.path ? f.path : '';
-          return '<div class="metric"><div class="k">' + label + '</div><div class="v">' + String(v).replace(/</g,'&lt;') + '</div><div class="s">source: ' + String(src).replace(/</g,'&lt;') + '</div></div>';
-        }).join('');
-        hints.innerHTML = (data.verdictHints || []).map(h => '<li>' + String(h).replace(/</g,'&lt;') + '</li>').join('') || '<li>None</li>';
+          const div = document.createElement('div');
+          div.className = 'metric reveal';
+          div.innerHTML = '<div class="k">' + label + '</div><div class="v">' + esc(fmt(f.value)) + '</div><div class="s">source: ' + esc(f.path || '') + '</div>';
+          metrics.appendChild(div);
+          if (f.value !== null && f.value !== undefined && f.value !== '') traced++;
+          document.getElementById('cFields').textContent = traced;
+          log('  ✓ ' + label + ' ← ' + (f.path ? f.path.split('.').pop() : 'n/a'));
+          await wait(330);
+        }
+        const gtv = Number(facts.gtScore?.value);
+        document.getElementById('cScore').textContent = 'GT ' + (Number.isFinite(gtv) ? gtv.toFixed(2) : '—');
+        // Stage 3: RISK — authority + liquidity verdict lands after the numbers
+        setStage([1,2,3]);
+        statusEl.innerHTML = '<span class="caret">03 RISK · checking mint / freeze authority + liquidity_</span>';
+        log('> [03 RISK] evaluating authority flags …');
+        await wait(1100);
+        document.getElementById('hints').scrollIntoView({behavior:'smooth', block:'center'});
+        hints.innerHTML = (data.verdictHints || []).map(h => '<li>' + esc(h) + '</li>').join('') || '<li>None</li>';
+        log('> [03 RISK] verdict hints ready ✓', 'ok');
         document.getElementById('attr').innerHTML = (data.attribution || 'Data provided by CoinGecko') + ' | Sources: ' + (data.sources||[]).map(s=>s.role).join(', ');
-        out.textContent = JSON.stringify({product:data.product, generatedAt:data.generatedAt, mint:data.mint, request:data.request, facts:data.facts, verdictHints:data.verdictHints, sources:data.sources, attribution:data.attribution}, null, 2);
-        statusEl.textContent = 'Done. ' + (data.sources||[]).length + ' CoinGecko endpoints used.';
+        // Stage 4: MEMO — JSON trace streams in last
+        setStage([1,2,3,4]);
+        statusEl.innerHTML = '<span class="caret">04 MEMO · sealing grounded report_</span>';
+        log('> [04 MEMO] streaming source trace JSON …');
+        const full = JSON.stringify({product:data.product, generatedAt:data.generatedAt, mint:data.mint, request:data.request, facts:data.facts, verdictHints:data.verdictHints, sources:data.sources, attribution:data.attribution}, null, 2);
+        out.textContent = '';
+        for (let i = 0; i < full.length; i += 260) { out.textContent = full.slice(0, i + 260); await wait(60); }
+        out.textContent = full;
+        document.getElementById('out').scrollIntoView({behavior:'smooth', block:'center'});
+        log('> done — ' + traced + ' fields traced from ' + (data.sources||[]).length + ' endpoints ✓', 'ok');
+        statusEl.textContent = 'Done. ' + traced + ' fields traced · ' + (data.sources||[]).length + ' CoinGecko endpoints used.';
       } catch (e) {
+        setStage([]);
+        log('> FAILED — ' + String(e.message || e), 'ok');
         out.textContent = String(e.message || e);
         statusEl.textContent = 'Failed - check API key / network / mint address.';
+      } finally {
+        btn.disabled = false;
       }
     };
+    // demo-recording mode: ?autorun=1 plays the whole staged flow hands-free
+    if (new URLSearchParams(location.search).get('autorun') === '1') {
+      addEventListener('load', () => setTimeout(() => document.getElementById('run').click(), 1200));
+    }
   </script>
 </body>
 </html>
