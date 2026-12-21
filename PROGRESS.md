@@ -1,7 +1,10 @@
 # 進度（PROGRESS）
 
 ## 現在在哪
-- 階段 0（交接文件）+ 階段 1（免費簡版 API）進行中，2026-12-22 開始。
+- 階段 0 完成、階段 1 免費簡版已上線：https://groundmemo-muse.lovekry19950411.workers.dev （2026-12-22）
+- 用法：`GET /api/memo/<solana_mint>` 或 `GET /memo?mint=<mint>`，根路徑回傳服務說明。
+- 實測：USDC mint 風險分數 1、無紅旗；BONK 分數 7、紅旗「Mutable metadata」。RugCheck 與 DexScreener 正常；GoPlus 從 Cloudflare 出口回 no_data（疑似擋機房 IP），已降級處理不影響回傳，之後評估換源或加 key。
+- 上游偶有 429（共享出口限流），已加一次重試與 5 分鐘邊緣快取。
 
 ## 已完成
 - 2026-12-22：GitHub 整理完成（刪 7 個空模板、封存 9 個半成品、建 growth-archive 索引與首頁展示）。
