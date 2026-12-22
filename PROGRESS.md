@@ -2,6 +2,7 @@
 
 ## 現在在哪
 - 階段 0、1 完成，免費簡版已上線：https://groundmemo-muse.lovekry19950411.workers.dev （2026-12-22）
+- 分店 1 Base 代幣盡調已上線（2026-12-22，feature/base-memo）：免費 `GET /api/base/memo/<合約地址>`、付費 `GET /api/base/memo/full/<合約地址>`（x402 US$0.05，收款地址不變）。驗證：Base USDC 免費 200 分數 0；未付款 402 金額/收款/builder-code 正確；假簽名 402 `invalid_exact_evm_payload_signature` 不結算；Solana 免費版 200 未受影響（中途修復一個路由 bug，見 commit 34fee64）。資料源 DexScreener+GoPlus EVM+Base RPC，GoPlus 從 Cloudflare 出口仍常回 no_data、DexScreener 偶爾 429，都已降級標明。
 - 階段 2 收款已部署上線（2026-12-22）：付費版 status live。線上驗證：免費版 200；付費未付款 402 + PAYMENT-REQUIRED 正確；假簽名打線上回 `invalid_exact_evm_payload_signature`、未收費（證明 CDP JWT 被 facilitator 接受、key 有效）。真實結算已完成（2026-12-22）：使用者轉 1 USDC 到 Muse 代理錢包 0xF353ec94fA1d54B87df14D4F6b8767fD7Ae1D762，Muse 以 x402 付 US$0.05 買完整版成功，結算 tx 0xfecdd44f0f3bd9a1422a943b2ac4d081eb903bf917a4db9c883ba8fc5d7e8c4a，代理錢包剩 0.95 USDC。教訓：x402 買家是 AI 代理，不要讓使用者手動簽名測試；測試頁曾有 JS 字串換行 bug。Bazaar/Agentic.Market 已索引（2026-12-22 discovery search 查 groundmemo 有本服務，payTo 正確）。
 - 使用者已把 `CDP_API_KEY_ID`、`CDP_API_KEY_SECRET` 兩個 Secret 貼進 Cloudflare `groundmemo-muse`（先加成 plain_text，2026-12-22 已改成 secret_text；值不可見，Worker 以 env 讀取）。
 
@@ -34,4 +35,4 @@
 - 2026-12-22：第一次真實 x402 結算成功（US$0.05，tx 0xfecdd44f0f3bd9a1422a943b2ac4d081eb903bf917a4db9c883ba8fc5d7e8c4a），里程碑入檔 MILESTONES.md，之後新功能走 feature 分支。
 
 ## 待辦想法（先不要開坑）
-- Base 代幣盡調分店、錢包持倉風險掃描、MCP 入口、B20 穩定幣（有收入後再評估）。
+- 錢包持倉風險掃描、B20 穩定幣（有收入後再評估）。
