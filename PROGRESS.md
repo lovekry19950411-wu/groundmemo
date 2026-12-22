@@ -21,7 +21,7 @@
 
 ## 下一步
 1. 保持結算活躍（30 天無結算會被 Bazaar 目錄移除）；衝第一筆外部付費。
-2. x402scan 上架：`/openapi.json` 與 `/.well-known/x402` 已上線（2026-12-22）；註冊需 SIWX 簽名（代理錢包可簽）或使用者確認後提交。info.contact 未放私人信箱（用 GitHub 連結），待使用者決定是否公開信箱。
+2. x402scan 上架：`/openapi.json` 與 `/.well-known/x402` 已上線（2026-12-22）；已註冊成功（2026-12-22，SIWX 以代理錢包簽名，resource id 4a4d4872-a31c-49f2-a1c7-2e305e7e7fd6，origin id 7c279e86-a379-43fa-b33f-c3ecc5e82515）。info.contact 未放私人信箱（用 GitHub 連結），待使用者決定是否公開信箱。
 3. 分支策略自首次結算里程碑起生效：`main` 為已驗證版本，新功能走 `feature/*` 分支驗證後再合併（見 MILESTONES.md）。
 4. GoPlus 從 Cloudflare 出口回 no_data，之後評估換源或加 key（完整版已標明降級）。
 
