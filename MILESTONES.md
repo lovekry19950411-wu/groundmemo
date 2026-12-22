@@ -27,6 +27,11 @@ GroundMemo 完成第一筆真實主網付款結算，整條鏈跑通：AI 代理
 - MCP 包裝上線：遠端 `POST /mcp`＋本機 stdio 版，MCP 客戶端可直接把 GroundMemo 當工具調用。
 - 收款地址累計 0.1 USDC，代理錢包剩 0.9 USDC。外部付費仍為 0，下一步衝第一筆外部付費與補助申請。
 
+## 2026-12-22 — Builder Code 歸因鏈上實證＋discovery 零警告
+
+- 用公開 Base RPC 查 Base 結算交易 [`0x466444f373e81289216dcfc369412ecabc5794e6e19e37de977310b1aa204f52`](https://basescan.org/tx/0x466444f373e81289216dcfc369412ecabc5794e6e19e37de977310b1aa204f52)（block 73649385）：calldata 尾段 ERC-8021 suffix 明文帶著我們的 Builder Code `bc_avoov9dz` 和 facilitator 服務碼 `cdp_facil`。對照第一筆結算（整合 Builder Code 之前）只有 `cdp_facil`。結論：補助歸因真的寫在鏈上，不是只有宣告。
+- Discovery 用 `@agentcash/discovery` 驗證到零警告：補 favicon、`/llms.txt`、ERC-8004 註冊檔端點、OpenAPI 強化。ownershipProofs 待收款錢包免費簽名後補（步驟見 `erc8004-registration.md`）。
+
 ## 分支策略（自此里程碑起）
 - `main`：已驗證、可部署的版本。此里程碑 commit 為第一個已驗證基準點。
 - 之後新功能一律走 feature 分支（`feature/<名稱>`），驗證通過再合併回 `main`；整合中的工作可先進 `develop` 分支。
