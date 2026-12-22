@@ -1097,7 +1097,7 @@ export default {
     if (mint !== null) {
       if (!MINT_RE.test(mint))
         return json({ error: "invalid_mint", message: "Expected a Solana mint address (base58, 32-44 chars)." }, 400);
-      const data = kind === "base" ? await baseMemoData(mint) : await memoData(mint);
+      const data = await memoData(mint);
       if (data.error)
         return json(
           { error: "all_sources_unavailable", mint, sources: data.sources, message: "All data sources failed or returned no data. Try again later; no fee was charged.", disclaimer: DISCLAIMER },
