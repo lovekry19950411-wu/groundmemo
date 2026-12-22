@@ -966,6 +966,72 @@ function wellKnownX402() {
   };
 }
 
+
+// ---------- MCP (遠端 endpoint: POST /mcp, JSON-RPC 2.0 / Streamable HTTP 簡化版) ----------
+const MCP_TOOLS = [
+  {
+    name: "groundmemo_solana_free_memo",
+    description: "Free Solana token risk memo: risk score (0-100, higher=riskier), top 3 red flags, price/liquidity, authorities, source trace. Use before buying/listing/accepting a Solana token for a quick check. Full memo (holders, LP, all flags, reasons) costs US$0.05 via x402 at GET /api/memo/full/<mint>. Informational only, not investment advice.",
+    inputSchema: { type: "object", properties: { mint: { type: "string", description: "Solana token mint address (base58)" } }, required: ["mint"] },
+  },
+  {
+    name: "groundmemo_base_free_memo",
+    description: "Free Base token risk memo: transparent risk score (0-100, higher=riskier), top 3 red flags, price/liquidity, contract basics, source trace. Use before buying/listing/accepting a Base token. Full memo (holders, LP, contract checks, all flags, reasons) costs US$0.05 via x402 at GET /api/base/memo/full/<contract>. Informational only, not investment advice.",
+    inputSchema: { type: "object", properties: { address: { type: "string", description: "Base token contract address (0x + 40 hex)" } }, required: ["address"] },
+  },
+  {
+    name: "groundmemo_paid_memo_info",
+    description: "How to buy a GroundMemo full memo via x402 (US$0.05, Base USDC): endpoints, payment terms, what the full memo includes. Call this when the free memo is not enough and you have an x402-capable wallet.",
+    inputSchema: { type: "object", properties: { chain: { type: "string", enum: ["solana", "base"], description: "Which chain's full memo" } }, required: ["chain"] },
+  },
+];
+async function mcpCallTool(name, args) {
+  if (name === "groundmemo_solana_free_memo") {
+    if (!MINT_RE.test(args?.mint || "")) throw new Error("invalid mint");
+    const d = await memoData(args.mint);
+    if (d.error) throw new Error("all_sources_unavailable");
+    return d.free;
+  }
+  if (name === "groundmemo_base_free_memo") {
+    if (!EVM_RE.test(args?.address || "")) throw new Error("invalid address");
+    const d = await baseMemoData(args.address);
+    if (d.error) throw new Error("all_sources_unavailable");
+    return d.free;
+  }
+  if (name === "groundmemo_paid_memo_info") {
+    return args?.chain === "base" ? basePaidInfo() : paidInfo();
+  }
+  throw new Error("unknown tool: " + name);
+}
+async function handleMcp(request) {
+  let rpc;
+  try { rpc = await request.json(); } catch { return json({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } }, 400, NO_STORE); }
+  const reply = (result) => json({ jsonrpc: "2.0", id: rpc.id ?? null, result }, 200, NO_STORE);
+  const fail = (code, message) => json({ jsonrpc: "2.0", id: rpc.id ?? null, error: { code, message } }, 200, NO_STORE);
+  if (rpc.method === "initialize") {
+    return reply({
+      protocolVersion: rpc.params?.protocolVersion || "2025-03-26",
+      capabilities: { tools: {} },
+      serverInfo: { name: "groundmemo", version: "0.3.0" },
+      instructions: "GroundMemo token due-diligence for AI agents. Free Solana/Base risk memos via tools; full memos US$0.05 via x402 (see groundmemo_paid_memo_info). Informational only, not investment advice.",
+    });
+  }
+  if (rpc.method === "notifications/initialized" || rpc.method === "notifications/cancelled") {
+    return new Response(null, { status: 202, headers: { "access-control-allow-origin": "*" } });
+  }
+  if (rpc.method === "ping") return reply({});
+  if (rpc.method === "tools/list") return reply({ tools: MCP_TOOLS });
+  if (rpc.method === "tools/call") {
+    try {
+      const out = await mcpCallTool(rpc.params?.name, rpc.params?.arguments || {});
+      return reply({ content: [{ type: "text", text: JSON.stringify(out, null, 2) }], structuredContent: out, isError: false });
+    } catch (e) {
+      return reply({ content: [{ type: "text", text: String(e && e.message ? e.message : e) }], isError: true });
+    }
+  }
+  return fail(-32601, "Method not found: " + rpc.method);
+}
+
 // ---------- routing ----------
 
 const TEST_PAY_HTML = `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GroundMemo 付費測試 v2</title><style>body{font-family:system-ui,sans-serif;margin:24px;line-height:1.6}button{font-size:18px;padding:14px 22px;border-radius:12px;border:0;background:#0052ff;color:#fff}button:disabled{background:#999}#st{font-size:17px;font-weight:600;background:#fff7e0;border:1px solid #e5c15c;border-radius:12px;padding:12px}pre{white-space:pre-wrap;word-break:break-all;background:#f4f4f5;padding:12px;border-radius:12px;font-size:12px}</style></head><body><h2>GroundMemo 付費完整版測試 v2</h2><p>用 Base 錢包簽名付 US$0.05，拿到完整盡調報告。錢進收款地址，手續費由結算方負擔。</p><button id="b">連接錢包並付 US$0.05</button><p id="st">檢查錢包中…</p><pre id="out"></pre><script>
@@ -1022,13 +1088,17 @@ export default {
         status: 204,
         headers: {
           "access-control-allow-origin": "*",
-          "access-control-allow-methods": "GET, OPTIONS",
+          "access-control-allow-methods": "GET, POST, OPTIONS",
           "access-control-allow-headers": "PAYMENT-SIGNATURE, X-PAYMENT, content-type",
           "access-control-expose-headers": "PAYMENT-REQUIRED, PAYMENT-RESPONSE, X-PAYMENT-RESPONSE",
         },
       });
     }
 
+    if (path === "/mcp") {
+      if (request.method === "POST") return handleMcp(request);
+      return json({ service: "groundmemo-mcp", transport: "streamable-http (JSON-RPC 2.0)", usage: "POST /mcp with initialize, tools/list, tools/call", tools: MCP_TOOLS.map((t) => t.name), disclaimer: DISCLAIMER });
+    }
     if (path === "/openapi.json") return json(openApiDoc());
     if (path === "/.well-known/x402") return json(wellKnownX402());
     if (path === "/test-pay") {
@@ -1045,6 +1115,7 @@ export default {
           also: "GET /memo?mint=<solana_mint>",
           paid_full_memo: "GET /api/memo/full/<solana_mint> (x402 v2; unpaid call returns 402 + PAYMENT-REQUIRED)",
           discovery: "GET /openapi.json and GET /.well-known/x402", builder_code: BUILDER_CODE,
+          mcp: "POST /mcp (JSON-RPC: initialize, tools/list, tools/call; free Solana/Base memo tools)",
           example_mint_usdc: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
           base_free_memo: "GET /api/base/memo/<base_token_contract>",
           base_paid_full_memo: "GET /api/base/memo/full/<base_token_contract> (x402 v2; unpaid returns 402)",
