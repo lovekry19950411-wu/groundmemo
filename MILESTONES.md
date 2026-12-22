@@ -21,6 +21,12 @@ GroundMemo 完成第一筆真實主網付款結算，整條鏈跑通：AI 代理
 - x402 的買家是 AI 代理：付費測試應由代理錢包簽名付款，不要讓使用者手動操作錢包測試。
 - 任何 private key、CDP secret 只存放在 Cloudflare Worker secrets / 代理錢包本機保管，永不進 repo。
 
+## 2026-12-22 — Base 分店首筆結算＋MCP 上線
+
+- Base 代幣盡調分店完成第一筆真實結算：代理錢包付 US$0.05，tx [`0x466444f373e81289216dcfc369412ecabc5794e6e19e37de977310b1aa204f52`](https://basescan.org/tx/0x466444f373e81289216dcfc369412ecabc5794e6e19e37de977310b1aa204f52)，calldata 帶 Builder Code `bc_avoov9dz` 歸因，CDP discovery 已索引 Base 資源。
+- MCP 包裝上線：遠端 `POST /mcp`＋本機 stdio 版，MCP 客戶端可直接把 GroundMemo 當工具調用。
+- 收款地址累計 0.1 USDC，代理錢包剩 0.9 USDC。外部付費仍為 0，下一步衝第一筆外部付費與補助申請。
+
 ## 分支策略（自此里程碑起）
 - `main`：已驗證、可部署的版本。此里程碑 commit 為第一個已驗證基準點。
 - 之後新功能一律走 feature 分支（`feature/<名稱>`），驗證通過再合併回 `main`；整合中的工作可先進 `develop` 分支。
