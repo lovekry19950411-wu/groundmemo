@@ -1,23 +1,39 @@
-// GroundMemo free memo API (Cloudflare Worker: groundmemo-muse)
-// Solana token due-diligence memo for AI agents. Free tier.
+// GroundMemo memo API (Cloudflare Worker: groundmemo-muse)
+// Solana token due-diligence memo for AI agents.
+// Free tier: GET /api/memo/<mint> (score + top 3 red flags).
+// Paid full memo: GET /api/memo/full/<mint>, x402 v2, US$0.05 in Base USDC,
+// verified/settled via Coinbase CDP facilitator. Failure = no charge, no delivery.
 // Data: RugCheck + DexScreener + GoPlus (all free). Single-source failure degrades gracefully.
-// Paid full memo via x402 (US$0.05, Base USDC) is stage 2, not yet live.
+// CDP credentials come from Worker secrets CDP_API_KEY_ID / CDP_API_KEY_SECRET (never in code).
 
 const DISCLAIMER =
   "Informational risk signals only. Not investment advice. A low score does not mean a token is safe or will not go to zero.";
 const PAY_TO = "0xc97785f7eeabaffde32436842ad4824cb4141f8b";
 const PRICE_USD = "0.05";
 
-function json(data, status = 200) {
+// x402 v2 / Base mainnet USDC
+const X402_NETWORK = "eip155:8453";
+const X402_ASSET = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"; // Base USDC
+const X402_AMOUNT = "50000"; // 0.05 USDC, 6 decimals
+const X402_MAX_TIMEOUT = 300;
+const FACILITATOR = "https://api.cdp.coinbase.com/platform/v2/x402";
+const FACILITATOR_HOST = "api.cdp.coinbase.com";
+const RESOURCE_DESCRIPTION =
+  "GroundMemo full Solana token due-diligence memo for AI agents: RugCheck risk score, all red flags with per-item reasons, holder concentration, LP detail, per-pool DexScreener detail, Token-2022 checks, and source trace. Informational only, not investment advice.";
+
+function json(data, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(data, null, 2), {
     status,
     headers: {
       "content-type": "application/json; charset=utf-8",
       "access-control-allow-origin": "*",
+      "access-control-expose-headers": "PAYMENT-REQUIRED, PAYMENT-RESPONSE, X-PAYMENT-RESPONSE",
       "cache-control": "public, max-age=300",
+      ...extraHeaders,
     },
   });
 }
+const NO_STORE = { "cache-control": "private, no-store" };
 
 async function fetchJson(url, timeoutMs = 8000, retries = 1) {
   for (let attempt = 0; attempt <= retries; attempt++) {
@@ -26,7 +42,7 @@ async function fetchJson(url, timeoutMs = 8000, retries = 1) {
     try {
       const r = await fetch(url, {
         signal: ctrl.signal,
-        headers: { accept: "application/json", "user-agent": "groundmemo-muse/0.1" },
+        headers: { accept: "application/json", "user-agent": "groundmemo-muse/0.2" },
         cf: { cacheTtl: 300, cacheEverything: true },
       });
       if (r.status === 429 && attempt < retries) {
@@ -48,11 +64,23 @@ async function fetchJson(url, timeoutMs = 8000, retries = 1) {
 }
 
 const MINT_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+const num = (x) => (typeof x === "number" && Number.isFinite(x) ? x : null);
 
-async function memo(mint) {
+// ---------- memo data (free + full computed together) ----------
+async function memoData(mint) {
   const sources = {};
   const redFlags = [];
   const fields = {};
+  const full = {
+    holder_concentration: null,
+    lp_detail: null,
+    pools: null,
+    token2022_checks: null,
+    scoring_reasons: [],
+    source_trace: [],
+  };
+  const trace = (source, endpoint, status, contributed) =>
+    full.source_trace.push({ source, endpoint, status, contributed });
 
   const [rug, dex, goplus] = await Promise.all([
     fetchJson(`https://api.rugcheck.xyz/v1/tokens/${mint}/report`),
@@ -60,61 +88,96 @@ async function memo(mint) {
     fetchJson(`https://api.gopluslabs.io/api/v1/solana/token_security?contract_addresses=${mint}`),
   ]);
 
-  // RugCheck: score (higher = riskier), risks[], lpLockedPct
+  // RugCheck
   let riskScore = null;
   if (rug.ok && rug.data) {
     sources.rugcheck = "ok";
-    riskScore =
-      typeof rug.data.score_normalised === "number" ? rug.data.score_normalised : rug.data.score ?? null;
-    fields.lp_locked_pct = rug.data.lpLockedPct ?? null;
-    if (rug.data.tokenMeta) {
-      fields.name = rug.data.tokenMeta.name || null;
-      fields.symbol = rug.data.tokenMeta.symbol || null;
-      fields.metadata_mutable = rug.data.tokenMeta.mutable ?? null;
+    const d = rug.data;
+    riskScore = typeof d.score_normalised === "number" ? d.score_normalised : d.score ?? null;
+    fields.lp_locked_pct = d.lpLockedPct ?? null;
+    if (d.tokenMeta) {
+      fields.name = d.tokenMeta.name || null;
+      fields.symbol = d.tokenMeta.symbol || null;
+      fields.metadata_mutable = d.tokenMeta.mutable ?? null;
     }
-    if (rug.data.token) {
-      fields.mint_authority_active = Boolean(rug.data.token.mintAuthority);
-      fields.freeze_authority_active = Boolean(rug.data.token.freezeAuthority);
+    if (d.token) {
+      fields.mint_authority_active = Boolean(d.token.mintAuthority);
+      fields.freeze_authority_active = Boolean(d.token.freezeAuthority);
+      fields.supply = d.token.supply ?? null;
+      fields.decimals = d.token.decimals ?? null;
     }
-    if (typeof rug.data.price === "number" && rug.data.price > 0) fields.price_usd = rug.data.price;
-    if (typeof rug.data.totalMarketLiquidity === "number" && rug.data.totalMarketLiquidity > 0)
-      fields.liquidity_usd = rug.data.totalMarketLiquidity;
-    if (rug.data.rugged === true) {
+    if (num(d.price) > 0) fields.price_usd = d.price;
+    if (num(d.totalMarketLiquidity) > 0) fields.liquidity_usd = d.totalMarketLiquidity;
+    if (d.rugged === true)
       redFlags.push({ flag: "rugged", level: "danger", detail: "RugCheck marks this token as rugged.", source: "rugcheck" });
+    if (d.transferFee && d.transferFee.pct > 0)
+      redFlags.push({ flag: "transfer_fee", level: "danger", detail: `Transfer fee of ${d.transferFee.pct}% detected.`, source: "rugcheck" });
+    for (const r of d.risks || [])
+      redFlags.push({ flag: r.name || "rugcheck_risk", level: r.level || null, detail: r.description || null, value: r.value ?? null, score_contribution: r.score ?? null, source: "rugcheck" });
+
+    // full: holders
+    const holders = Array.isArray(d.topHolders) ? d.topHolders : null;
+    if (holders && holders.length) {
+      const pcts = holders.map((h) => num(h.pct)).filter((x) => x !== null);
+      const sumTop = (n) => (pcts.length ? Math.round(pcts.slice(0, n).reduce((a, b) => a + b, 0) * 100) / 100 : null);
+      full.holder_concentration = {
+        total_holders: d.totalHolders ?? null,
+        top1_pct: sumTop(1),
+        top5_pct: sumTop(5),
+        top10_pct: sumTop(10),
+        top_holders: holders.slice(0, 20).map((h) => ({
+          address: h.address ?? null,
+          pct: num(h.pct),
+          amount: h.amount ?? h.uiAmount ?? null,
+          insider: h.insider ?? null,
+        })),
+        note: "pct is percent of supply per RugCheck. LP/pool accounts may be included; interpret with lp_detail.",
+      };
+      if (full.holder_concentration.top10_pct !== null && full.holder_concentration.top10_pct > 50)
+        redFlags.push({ flag: "holder_concentration", level: "warn", detail: `Top 10 holders hold about ${full.holder_concentration.top10_pct}% of supply (may include LP accounts).`, source: "rugcheck" });
+    } else {
+      full.holder_concentration = { total_holders: d.totalHolders ?? null, note: "RugCheck returned no topHolders for this mint." };
     }
-    if (rug.data.transferFee && rug.data.transferFee.pct > 0) {
-      redFlags.push({
-        flag: "transfer_fee",
-        level: "danger",
-        detail: `Transfer fee of ${rug.data.transferFee.pct}% detected.`,
-        source: "rugcheck",
-      });
-    }
-    for (const r of rug.data.risks || []) {
-      redFlags.push({
-        flag: r.name || "rugcheck_risk",
-        level: r.level || null,
-        detail: r.description || null,
-        source: "rugcheck",
-      });
-    }
+    // full: LP / markets
+    const markets = Array.isArray(d.markets) ? d.markets : null;
+    full.lp_detail = {
+      lp_locked_pct: d.lpLockedPct ?? null,
+      total_market_liquidity_usd: num(d.totalMarketLiquidity),
+      markets: markets
+        ? markets.slice(0, 20).map((m) => ({
+            market_type: m.marketType ?? null,
+            pubkey: m.pubkey ?? null,
+            liquidity_a: m.liquidityA ?? null,
+            liquidity_b: m.liquidityB ?? null,
+            lp_locked_pct: m.lp?.lpLockedPct ?? null,
+            lp_locked_usd: m.lp?.lpLockedUSD ?? null,
+            lp_unlocked: m.lp?.lpUnlocked ?? null,
+            lp_current_supply: m.lp?.lpCurrentSupply ?? null,
+          }))
+        : null,
+      note: markets ? undefined : "RugCheck returned no markets detail for this mint.",
+    };
+    if (fields.lp_locked_pct !== null && fields.lp_locked_pct < 50 && num(d.totalMarketLiquidity) > 0)
+      redFlags.push({ flag: "lp_mostly_unlocked", level: "warn", detail: `Only about ${Math.round(fields.lp_locked_pct)}% of LP is locked per RugCheck.`, source: "rugcheck" });
+    trace("rugcheck", "GET https://api.rugcheck.xyz/v1/tokens/{mint}/report", "ok",
+      ["risk_score", "red_flags", "lp_locked_pct", "holder_concentration", "lp_detail", "authorities"]);
   } else {
     sources.rugcheck = rug.status ? `http_${rug.status}` : "unavailable";
+    trace("rugcheck", "GET https://api.rugcheck.xyz/v1/tokens/{mint}/report", sources.rugcheck, []);
   }
 
-  // DexScreener: pairs, price, liquidity, pool age, txns
+  // DexScreener
   const dexPairs = dex.ok ? (Array.isArray(dex.data) ? dex.data : dex.data?.pairs) : null;
   if (dexPairs && dexPairs.length) {
     sources.dexscreener = "ok";
     const pairs = dexPairs.filter((p) => p.chainId === "solana");
-    const best = pairs.sort(
-      (a, b) => ((b.liquidity && b.liquidity.usd) || 0) - ((a.liquidity && a.liquidity.usd) || 0)
-    )[0];
+    const sorted = [...pairs].sort((a, b) => ((b.liquidity && b.liquidity.usd) || 0) - ((a.liquidity && a.liquidity.usd) || 0));
+    const best = sorted[0];
     if (best) {
-      fields.name = best.baseToken?.name ?? null;
-      fields.symbol = best.baseToken?.symbol ?? null;
-      fields.price_usd = best.priceUsd ? Number(best.priceUsd) : null;
-      fields.liquidity_usd = best.liquidity?.usd ?? null;
+      fields.name = best.baseToken?.name ?? fields.name ?? null;
+      fields.symbol = best.baseToken?.symbol ?? fields.symbol ?? null;
+      fields.price_usd = best.priceUsd ? Number(best.priceUsd) : fields.price_usd ?? null;
+      fields.liquidity_usd = best.liquidity?.usd ?? fields.liquidity_usd ?? null;
       fields.volume_h24_usd = best.volume?.h24 ?? null;
       fields.market_cap_usd = best.marketCap ?? best.fdv ?? null;
       fields.pool_count = pairs.length;
@@ -122,42 +185,41 @@ async function memo(mint) {
         dex: best.dexId,
         pair_address: best.pairAddress,
         created_at: best.pairCreatedAt ? new Date(best.pairCreatedAt).toISOString() : null,
-        age_days: best.pairCreatedAt
-          ? Math.floor((Date.now() - best.pairCreatedAt) / 86400000)
-          : null,
+        age_days: best.pairCreatedAt ? Math.floor((Date.now() - best.pairCreatedAt) / 86400000) : null,
       };
       const tx = best.txns?.h24;
       if (tx) fields.txns_h24 = { buys: tx.buys, sells: tx.sells };
-      if (fields.liquidity_usd !== null && fields.liquidity_usd < 10000) {
-        redFlags.push({
-          flag: "low_liquidity",
-          level: "warn",
-          detail: `Top pool liquidity is about $${Math.round(fields.liquidity_usd)} (< $10k).`,
-          source: "dexscreener",
-        });
-      }
-      if (fields.top_pool.age_days !== null && fields.top_pool.age_days < 7) {
-        redFlags.push({
-          flag: "young_pool",
-          level: "warn",
-          detail: `Top pool is ${fields.top_pool.age_days} day(s) old.`,
-          source: "dexscreener",
-        });
-      }
+      if (fields.liquidity_usd !== null && fields.liquidity_usd < 10000)
+        redFlags.push({ flag: "low_liquidity", level: "warn", detail: `Top pool liquidity is about $${Math.round(fields.liquidity_usd)} (< $10k).`, source: "dexscreener" });
+      if (fields.top_pool.age_days !== null && fields.top_pool.age_days < 7)
+        redFlags.push({ flag: "young_pool", level: "warn", detail: `Top pool is ${fields.top_pool.age_days} day(s) old.`, source: "dexscreener" });
     }
+    full.pools = sorted.slice(0, 30).map((p) => ({
+      dex: p.dexId ?? null,
+      pair_address: p.pairAddress ?? null,
+      base_symbol: p.baseToken?.symbol ?? null,
+      quote_symbol: p.quoteToken?.symbol ?? null,
+      price_usd: p.priceUsd ? Number(p.priceUsd) : null,
+      liquidity_usd: p.liquidity?.usd ?? null,
+      volume_h24_usd: p.volume?.h24 ?? null,
+      txns_h24: p.txns?.h24 ? { buys: p.txns.h24.buys, sells: p.txns.h24.sells } : null,
+      price_change_h24_pct: p.priceChange?.h24 ?? null,
+      market_cap_usd: p.marketCap ?? p.fdv ?? null,
+      created_at: p.pairCreatedAt ? new Date(p.pairCreatedAt).toISOString() : null,
+      age_days: p.pairCreatedAt ? Math.floor((Date.now() - p.pairCreatedAt) / 86400000) : null,
+      url: p.url ?? null,
+    }));
+    trace("dexscreener", "GET https://api.dexscreener.com/tokens/v1/solana/{mint}", "ok",
+      ["price_usd", "liquidity_usd", "volume_h24_usd", "pools", "top_pool"]);
   } else {
     sources.dexscreener = dex.ok ? "no_pairs" : dex.status ? `http_${dex.status}` : "unavailable";
-    if (sources.dexscreener === "no_pairs") {
-      redFlags.push({
-        flag: "no_dex_pool",
-        level: "warn",
-        detail: "No Solana DEX pool found on DexScreener (may be on a bonding curve or illiquid).",
-        source: "dexscreener",
-      });
-    }
+    if (sources.dexscreener === "no_pairs")
+      redFlags.push({ flag: "no_dex_pool", level: "warn", detail: "No Solana DEX pool found on DexScreener (may be on a bonding curve or illiquid).", source: "dexscreener" });
+    full.pools = [];
+    trace("dexscreener", "GET https://api.dexscreener.com/tokens/v1/solana/{mint}", sources.dexscreener, []);
   }
 
-  // GoPlus: authorities + Token-2022 traps + holders
+  // GoPlus
   const goplusEntry =
     goplus.ok && goplus.data && goplus.data.result
       ? goplus.data.result[mint] || Object.values(goplus.data.result)[0]
@@ -166,9 +228,9 @@ async function memo(mint) {
     sources.goplus = "ok";
     const g = goplusEntry;
     const on = (x) => (x && x.status === "1" ? true : x && x.status === "0" ? false : null);
-    fields.mint_authority_active = on(g.mintable);
-    fields.freeze_authority_active = on(g.freezable);
-    fields.metadata_mutable = on(g.metadata_mutable);
+    fields.mint_authority_active = on(g.mintable) ?? fields.mint_authority_active ?? null;
+    fields.freeze_authority_active = on(g.freezable) ?? fields.freeze_authority_active ?? null;
+    fields.metadata_mutable = on(g.metadata_mutable) ?? fields.metadata_mutable ?? null;
     fields.holder_count = g.holder_count ? Number(g.holder_count) : null;
     fields.trusted_token = g.trusted_token === 1;
     if (!fields.name && g.metadata) {
@@ -182,115 +244,490 @@ async function memo(mint) {
     if (on(g.closable)) traps.push("closable");
     if (g.non_transferable === "1") traps.push("non_transferable");
     fields.token2022_traps = traps;
-    if (fields.mint_authority_active) {
-      redFlags.push({
-        flag: "mint_authority_active",
-        level: "warn",
-        detail: "Mint authority is still active; supply can be increased.",
-        source: "goplus",
-      });
-    }
-    if (fields.freeze_authority_active) {
-      redFlags.push({
-        flag: "freeze_authority_active",
-        level: "warn",
-        detail: "Freeze authority is still active; holder accounts can be frozen.",
-        source: "goplus",
-      });
-    }
-    for (const t of traps) {
-      redFlags.push({
-        flag: `token2022_${t}`,
-        level: "danger",
-        detail: `Token-2022 extension detected: ${t}.`,
-        source: "goplus",
-      });
-    }
+    full.token2022_checks = {
+      mintable: on(g.mintable),
+      freezable: on(g.freezable),
+      metadata_mutable: on(g.metadata_mutable),
+      balance_mutable_authority: on(g.balance_mutable_authority),
+      closable: on(g.closable),
+      non_transferable: g.non_transferable === "1" ? true : g.non_transferable === "0" ? false : null,
+      transfer_fee: g.transfer_fee && Object.keys(g.transfer_fee).length ? g.transfer_fee : null,
+      transfer_hook: Array.isArray(g.transfer_hook) && g.transfer_hook.length ? g.transfer_hook : null,
+      default_account_state: g.default_account_state ?? null,
+      trusted_token: fields.trusted_token,
+      holder_count: fields.holder_count,
+      traps_detected: traps,
+    };
+    if (fields.mint_authority_active)
+      redFlags.push({ flag: "mint_authority_active", level: "warn", detail: "Mint authority is still active; supply can be increased.", source: "goplus" });
+    if (fields.freeze_authority_active)
+      redFlags.push({ flag: "freeze_authority_active", level: "warn", detail: "Freeze authority is still active; holder accounts can be frozen.", source: "goplus" });
+    for (const t of traps)
+      redFlags.push({ flag: `token2022_${t}`, level: "danger", detail: `Token-2022 extension detected: ${t}.`, source: "goplus" });
+    trace("goplus", "GET https://api.gopluslabs.io/api/v1/solana/token_security?contract_addresses={mint}", "ok",
+      ["authorities", "token2022_checks", "holder_count"]);
   } else {
     sources.goplus = goplus.ok ? "no_data" : goplus.status ? `http_${goplus.status}` : "unavailable";
+    full.token2022_checks = {
+      status: sources.goplus,
+      note: "GoPlus returned no data from this egress; Token-2022 checks are incomplete. RugCheck transfer-fee signal still applies.",
+      traps_detected: fields.token2022_traps ?? null,
+    };
+    trace("goplus", "GET https://api.gopluslabs.io/api/v1/solana/token_security?contract_addresses={mint}", sources.goplus, []);
   }
 
   const available = Object.values(sources).filter((s) => s === "ok").length;
-  if (available === 0) {
-    return json(
-      {
-        error: "all_sources_unavailable",
-        mint,
-        sources,
-        message: "All data sources failed or returned no data. Try again later; no fee was charged.",
-        disclaimer: DISCLAIMER,
-      },
-      502
-    );
-  }
+  if (available === 0) return { error: true, sources };
 
   const levelRank = { danger: 0, warn: 1 };
   redFlags.sort((a, b) => (levelRank[a.level] ?? 2) - (levelRank[b.level] ?? 2));
 
-  return json({
+  full.scoring_reasons = [
+    {
+      item: "risk_score",
+      value: riskScore,
+      reason:
+        riskScore === null
+          ? "RugCheck had no normalised score for this mint; score is null, not zero."
+          : `RugCheck normalised score ${riskScore}/100 (higher = riskier). It aggregates the risks listed below.`,
+      source: "rugcheck",
+    },
+    ...redFlags.map((f) => ({
+      item: f.flag,
+      level: f.level,
+      reason: f.detail,
+      score_contribution: f.score_contribution ?? null,
+      source: f.source,
+    })),
+    {
+      item: "authorities",
+      value: { mint: fields.mint_authority_active ?? null, freeze: fields.freeze_authority_active ?? null, metadata_mutable: fields.metadata_mutable ?? null },
+      reason: "Active mint/freeze authority or mutable metadata means the issuer can still change supply, freeze accounts, or alter metadata.",
+      source: sources.goplus === "ok" ? "goplus" : "rugcheck",
+    },
+    {
+      item: "liquidity",
+      value: fields.liquidity_usd ?? null,
+      reason: "Top-pool liquidity in USD (DexScreener). Thin liquidity means exits move price a lot.",
+      source: "dexscreener",
+    },
+  ];
+
+  const base = {
     service: "groundmemo",
-    tier: "free",
     mint,
     generated_at: new Date().toISOString(),
     risk_score: riskScore,
     risk_score_note: "0-100 from RugCheck normalised score. Higher means riskier. Null means RugCheck had no score.",
-    top_red_flags: redFlags.slice(0, 3),
-    red_flag_count: redFlags.length,
     fields,
     sources,
-    paid_full_memo: {
-      status: "coming_soon_stage2",
-      price_usd: PRICE_USD,
-      protocol: "x402",
-      network: "base",
-      asset: "USDC",
-      pay_to: PAY_TO,
-      includes: "holder concentration, LP detail, full Token-2022 checks, per-pool detail, per-item scoring reasons, source trace",
-    },
     disclaimer: DISCLAIMER,
-  });
+  };
+  return {
+    error: false,
+    free: {
+      ...base,
+      tier: "free",
+      top_red_flags: redFlags.slice(0, 3).map(({ flag, level, detail, source }) => ({ flag, level, detail, source })),
+      red_flag_count: redFlags.length,
+      paid_full_memo: paidInfo(),
+    },
+    full: {
+      ...base,
+      tier: "full",
+      red_flags: redFlags,
+      red_flag_count: redFlags.length,
+      holder_concentration: full.holder_concentration,
+      lp_detail: full.lp_detail,
+      pools: full.pools,
+      token2022_checks: full.token2022_checks,
+      scoring_reasons: full.scoring_reasons,
+      source_trace: full.source_trace,
+      degraded_sources: Object.entries(sources).filter(([, v]) => v !== "ok").map(([k, v]) => ({ source: k, status: v })),
+    },
+  };
 }
 
+function paidInfo() {
+  return {
+    status: "live",
+    endpoint: "GET /api/memo/full/<solana_mint>",
+    also: "GET /api/memo/full?mint=<solana_mint>",
+    price_usd: PRICE_USD,
+    protocol: "x402",
+    x402_version: 2,
+    network: X402_NETWORK,
+    asset: X402_ASSET,
+    asset_symbol: "USDC (Base)",
+    amount_atomic: X402_AMOUNT,
+    pay_to: PAY_TO,
+    how: "Call the endpoint unpaid to get HTTP 402 with a PAYMENT-REQUIRED header, sign the exact-scheme payment, retry with PAYMENT-SIGNATURE. Failed verification/settlement is not charged and returns no full memo.",
+    includes:
+      "all red flags, holder concentration, LP detail, per-pool detail, full Token-2022 checks, per-item scoring reasons, source trace",
+  };
+}
+
+// ---------- x402 v2 ----------
+const b64encode = (obj) => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(obj))));
+function b64decodeJson(s) {
+  const bin = atob(s.trim());
+  const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+
+function paymentRequirements() {
+  return {
+    scheme: "exact",
+    network: X402_NETWORK,
+    amount: X402_AMOUNT,
+    asset: X402_ASSET,
+    payTo: PAY_TO,
+    maxTimeoutSeconds: X402_MAX_TIMEOUT,
+    extra: { name: "USD Coin", version: "2" },
+  };
+}
+
+function bazaarExtension() {
+  return {
+    info: {
+      input: { type: "http", method: "GET", queryParams: { mint: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v" } },
+      output: {
+        type: "json",
+        example: {
+          service: "groundmemo",
+          tier: "full",
+          mint: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+          risk_score: 1,
+          red_flags: [],
+          disclaimer: DISCLAIMER,
+        },
+      },
+    },
+    schema: {
+      $schema: "https://json-schema.org/draft/2020-12/schema",
+      type: "object",
+      properties: {
+        input: {
+          type: "object",
+          additionalProperties: false,
+          required: ["type", "method", "queryParams"],
+          properties: {
+            type: { const: "http", type: "string" },
+            method: { enum: ["GET"], type: "string" },
+            queryParams: {
+              type: "object",
+              additionalProperties: false,
+              required: ["mint"],
+              properties: {
+                mint: {
+                  type: "string",
+                  pattern: "^[1-9A-HJ-NP-Za-km-z]{32,44}$",
+                  description: "Solana token mint address. Also accepted as the last path segment: /api/memo/full/<mint>.",
+                },
+              },
+            },
+          },
+        },
+        output: {
+          type: "object",
+          required: ["type"],
+          properties: {
+            type: { type: "string" },
+            example: { type: "object" },
+          },
+        },
+      },
+      required: ["input"],
+    },
+  };
+}
+
+function paymentRequired(resourceUrl, error) {
+  return {
+    x402Version: 2,
+    error: error || "Payment required",
+    resource: {
+      url: resourceUrl,
+      description: RESOURCE_DESCRIPTION,
+      mimeType: "application/json",
+      serviceName: "GroundMemo",
+    },
+    accepts: [paymentRequirements()],
+    extensions: { bazaar: bazaarExtension() },
+  };
+}
+
+function paymentRequiredResponse(resourceUrl, error) {
+  const pr = paymentRequired(resourceUrl, error);
+  return json(
+    { ...pr, paid_full_memo: paidInfo(), disclaimer: DISCLAIMER },
+    402,
+    { ...NO_STORE, "PAYMENT-REQUIRED": b64encode(pr) }
+  );
+}
+
+// CDP JWT (Ed25519 / EdDSA), per-request, scoped to method+host+path.
+function b64url(bytes) {
+  let s = "";
+  for (const b of new Uint8Array(bytes)) s += String.fromCharCode(b);
+  return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+const b64urlJson = (o) => b64url(new TextEncoder().encode(JSON.stringify(o)));
+
+async function importCdpKey(secret) {
+  const clean = String(secret).replace(/-----BEGIN [^-]+-----/g, "").replace(/-----END [^-]+-----/g, "").replace(/\s+/g, "");
+  const raw = Uint8Array.from(atob(clean), (c) => c.charCodeAt(0));
+  // CDP Ed25519 secret: base64(32-byte seed || 32-byte public key), or 32-byte seed, or PKCS#8 DER.
+  let pkcs8 = null;
+  if (raw.length === 64 || raw.length === 32) {
+    const seed = raw.slice(0, 32);
+    pkcs8 = new Uint8Array([0x30, 0x2e, 0x02, 0x01, 0x00, 0x30, 0x05, 0x06, 0x03, 0x2b, 0x65, 0x70, 0x04, 0x22, 0x04, 0x20, ...seed]);
+  } else {
+    pkcs8 = raw; // assume PKCS#8 DER
+  }
+  return crypto.subtle.importKey("pkcs8", pkcs8, { name: "Ed25519" }, false, ["sign"]);
+}
+
+async function cdpJwt(env, method, path) {
+  const keyId = env.CDP_API_KEY_ID;
+  const secret = env.CDP_API_KEY_SECRET;
+  if (!keyId || !secret) throw new Error("cdp_credentials_missing");
+  const now = Math.floor(Date.now() / 1000);
+  const nonce = [...crypto.getRandomValues(new Uint8Array(16))].map((b) => b.toString(16).padStart(2, "0")).join("");
+  const header = { alg: "EdDSA", typ: "JWT", kid: keyId, nonce };
+  const uri = `${method} ${FACILITATOR_HOST}${path}`;
+  const claims = { sub: keyId, iss: "cdp", aud: ["cdp_service"], nbf: now, exp: now + 120, uri, uris: [uri] };
+  const signingInput = `${b64urlJson(header)}.${b64urlJson(claims)}`;
+  const key = await importCdpKey(secret);
+  const sig = await crypto.subtle.sign({ name: "Ed25519" }, key, new TextEncoder().encode(signingInput));
+  return `${signingInput}.${b64url(sig)}`;
+}
+
+async function facilitatorCall(env, action, paymentPayload, requirements) {
+  const path = `/platform/v2/x402/${action}`;
+  const jwt = await cdpJwt(env, "POST", path);
+  const r = await fetch(`${FACILITATOR}/${action}`, {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${jwt}` },
+    body: JSON.stringify({ x402Version: 2, paymentPayload, paymentRequirements: requirements }),
+  });
+  const text = await r.text();
+  let data = null;
+  try { data = JSON.parse(text); } catch { /* keep null */ }
+  return { status: r.status, data, extensionResponses: r.headers.get("EXTENSION-RESPONSES") };
+}
+
+// Accept v2 PAYMENT-SIGNATURE; also legacy v1 X-PAYMENT (transformed to v2 for the facilitator).
+function parsePaymentHeader(request) {
+  const v2 = request.headers.get("PAYMENT-SIGNATURE");
+  if (v2) return { payload: b64decodeJson(v2), version: 2 };
+  const v1 = request.headers.get("X-PAYMENT");
+  if (v1) {
+    const p = b64decodeJson(v1);
+    return {
+      version: 1,
+      payload: {
+        x402Version: 2,
+        accepted: paymentRequirements(),
+        payload: p.payload || p,
+      },
+    };
+  }
+  return null;
+}
+
+async function paidMemo(request, env, mint) {
+  const resourceUrl = new URL(request.url).toString();
+  let parsed = null;
+  try {
+    parsed = parsePaymentHeader(request);
+  } catch {
+    return paymentRequiredResponse(resourceUrl, "Invalid payment header encoding");
+  }
+  if (!parsed) return paymentRequiredResponse(resourceUrl);
+
+  const requirements = paymentRequirements();
+  const payload = parsed.payload;
+  // Server-side sanity: the accepted option must match what we charge. The facilitator
+  // re-checks signature/funds, but never settle a payload aimed at someone else.
+  const acc = payload.accepted || {};
+  if (
+    acc.scheme !== requirements.scheme ||
+    acc.network !== requirements.network ||
+    String(acc.amount) !== requirements.amount ||
+    String(acc.asset || "").toLowerCase() !== requirements.asset.toLowerCase() ||
+    String(acc.payTo || "").toLowerCase() !== requirements.payTo.toLowerCase()
+  ) {
+    return paymentRequiredResponse(resourceUrl, "Payment does not match the required amount, asset, network, or payTo");
+  }
+  // Ensure Bazaar discovery metadata rides along to the facilitator.
+  if (!payload.resource) payload.resource = paymentRequired(resourceUrl).resource;
+  if (!payload.extensions || !payload.extensions.bazaar) {
+    payload.extensions = { ...(payload.extensions || {}), bazaar: bazaarExtension() };
+  }
+
+  let verify;
+  try {
+    verify = await facilitatorCall(env, "verify", payload, requirements);
+  } catch (e) {
+    return json({ error: "facilitator_unavailable", stage: "verify", message: "Payment could not be verified; no charge was made.", disclaimer: DISCLAIMER }, 502, NO_STORE);
+  }
+  const v = verify.data || {};
+  if (verify.status !== 200 || v.isValid !== true) {
+    return paymentRequiredResponse(
+      resourceUrl,
+      `Payment verification failed${v.invalidReason ? `: ${v.invalidReason}` : ""}. No charge was made.`
+    );
+  }
+
+  // Verified: build the memo before settling, so a data failure never charges.
+  const data = await memoData(mint);
+  if (data.error) {
+    return json(
+      { error: "all_sources_unavailable", mint, sources: data.sources, message: "All data sources failed. Payment was verified but NOT settled; no fee was charged.", disclaimer: DISCLAIMER },
+      502,
+      NO_STORE
+    );
+  }
+
+  let settle;
+  try {
+    settle = await facilitatorCall(env, "settle", payload, requirements);
+  } catch (e) {
+    return json({ error: "facilitator_unavailable", stage: "settle", message: "Settlement could not be completed; full memo not delivered. Do not retry with the same authorization if it may have settled; sign a fresh payment.", disclaimer: DISCLAIMER }, 502, NO_STORE);
+  }
+  const s = settle.data || {};
+  if (settle.status !== 200 || s.success !== true) {
+    return paymentRequiredResponse(
+      resourceUrl,
+      `Payment settlement failed${s.errorReason ? `: ${s.errorReason}` : ""}. Full memo not delivered.`
+    );
+  }
+
+  const receipt = {
+    success: true,
+    transaction: s.transaction || null,
+    network: s.network || X402_NETWORK,
+    payer: s.payer || v.payer || null,
+  };
+  return json(
+    { ...data.full, payment: { ...receipt, amount_atomic: X402_AMOUNT, asset: X402_ASSET, pay_to: PAY_TO, price_usd: PRICE_USD } },
+    200,
+    { ...NO_STORE, "PAYMENT-RESPONSE": b64encode(receipt), "X-PAYMENT-RESPONSE": b64encode(receipt) }
+  );
+}
+
+// ---------- routing ----------
+
+const TEST_PAY_HTML = `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GroundMemo 付費測試 v2</title><style>body{font-family:system-ui,sans-serif;margin:24px;line-height:1.6}button{font-size:18px;padding:14px 22px;border-radius:12px;border:0;background:#0052ff;color:#fff}button:disabled{background:#999}#st{font-size:17px;font-weight:600;background:#fff7e0;border:1px solid #e5c15c;border-radius:12px;padding:12px}pre{white-space:pre-wrap;word-break:break-all;background:#f4f4f5;padding:12px;border-radius:12px;font-size:12px}</style></head><body><h2>GroundMemo 付費完整版測試 v2</h2><p>用 Base 錢包簽名付 US$0.05，拿到完整盡調報告。錢進收款地址，手續費由結算方負擔。</p><button id="b">連接錢包並付 US$0.05</button><p id="st">檢查錢包中…</p><pre id="out"></pre><script>
+const MINT="EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
+const st=document.getElementById("st"),out=document.getElementById("out"),btn=document.getElementById("b");
+const b64=o=>btoa(unescape(encodeURIComponent(JSON.stringify(o))));
+let provider=null,providerName="";
+function setProvider(p,name){if(p&&!provider){provider=p;providerName=name||"錢包";st.textContent="錢包已偵測到（"+providerName+"），可以按按鈕。";}}
+window.addEventListener("eip6963:announceProvider",e=>{try{setProvider(e.detail.provider,e.detail.info&&e.detail.info.name);}catch(err){}});
+window.dispatchEvent(new Event("eip6963:requestProvider"));
+window.addEventListener("ethereum#initialized",()=>setProvider(window.ethereum,"錢包"),{once:true});
+let tries=0;const poll=setInterval(()=>{tries++;if(window.ethereum){setProvider(window.ethereum,window.ethereum.isMetaMask?"MetaMask":(window.ethereum.isCoinbaseWallet?"Coinbase/Base 錢包":"錢包"));clearInterval(poll);}else if(tries>=20){clearInterval(poll);if(!provider)st.textContent="沒偵測到錢包。電腦：先到 chrome://extensions 把 MetaMask 重新啟用（跟開這頁同一個設定檔），再重新整理。手機：要在錢包 App 的內建瀏覽器打開，不要用 Gmail 或一般瀏覽器。";}},250);
+window.onerror=m=>{st.textContent="頁面出錯："+m+"（截圖給 Muse）";};
+function withTimeout(p,ms,msg){return Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error(msg)),ms))]);}
+btn.onclick=async()=>{
+ btn.disabled=true;st.textContent="按鈕已按下，處理中…";
+ try{
+  if(!provider&&window.ethereum)setProvider(window.ethereum,"錢包");
+  if(!provider){st.textContent="找不到錢包。電腦請先啟用 MetaMask 擴充功能再重新整理；手機請在錢包 App 內建瀏覽器打開。";btn.disabled=false;return;}
+  st.textContent="連接錢包中…如果沒跳出視窗，點瀏覽器工具列的錢包圖示，看有沒有待確認的視窗。";
+  const accts=await withTimeout(provider.request({method:"eth_requestAccounts"}),45000,"錢包 45 秒沒回應。請點工具列錢包圖示確認，或換一個錢包再試。");
+  const from=accts[0];
+  try{await provider.request({method:"wallet_switchEthereumChain",params:[{chainId:"0x2105"}]});}catch(e){}
+  st.textContent="已連接 "+from+"，取得報價中…";
+  const url="/api/memo/full/"+MINT;
+  const r1=await fetch(url); const j1=await r1.json();
+  const acc=j1.accepts[0];
+  const nonce="0x"+[...crypto.getRandomValues(new Uint8Array(32))].map(x=>x.toString(16).padStart(2,"0")).join("");
+  const now=Math.floor(Date.now()/1000);
+  const auth={from,to:acc.payTo,value:acc.amount,validAfter:String(now-60),validBefore:String(now+300),nonce};
+  const typed={types:{EIP712Domain:[{name:"name",type:"string"},{name:"version",type:"string"},{name:"chainId",type:"uint256"},{name:"verifyingContract",type:"address"}],TransferWithAuthorization:[{name:"from",type:"address"},{name:"to",type:"address"},{name:"value",type:"uint256"},{name:"validAfter",type:"uint256"},{name:"validBefore",type:"uint256"},{name:"nonce",type:"bytes32"}]},primaryType:"TransferWithAuthorization",domain:{name:acc.extra.name,version:acc.extra.version,chainId:8453,verifyingContract:acc.asset},message:auth};
+  st.textContent="請在錢包確認簽名（US$0.05）…沒跳視窗就點工具列錢包圖示。";
+  const sig=await withTimeout(provider.request({method:"eth_signTypedData_v4",params:[from,JSON.stringify(typed)]}),120000,"簽名等太久已逾時，沒有付款。再按一次按鈕重試。");
+  const payload={x402Version:2,resource:j1.resource,accepted:acc,payload:{signature:sig,authorization:auth},extensions:j1.extensions};
+  st.textContent="付款結算中，請稍等…";
+  const r2=await fetch(url,{headers:{"PAYMENT-SIGNATURE":b64(payload)}});
+  const txt=await r2.text();
+  let pr=r2.headers.get("PAYMENT-RESPONSE"); let prd="";
+  if(pr){try{prd=JSON.stringify(JSON.parse(atob(pr)),null,2);}catch(e){}}
+  st.textContent=r2.status===200?"成功！完整報告如下，結算紀錄在最上面。":"失敗（HTTP "+r2.status+"），沒有拿到報告，截圖給 Muse 看。";
+  out.textContent=(prd?("結算紀錄:\n"+prd+"\n\n"):"")+txt.slice(0,6000);
+ }catch(e){st.textContent="出錯："+(e&&e.message?e.message:e)+"（截圖給 Muse）";}
+ btn.disabled=false;
+};
+</script></body></html>`;
+
 export default {
-  async fetch(request) {
+  async fetch(request, env) {
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, "") || "/";
+
+    if (request.method === "OPTIONS") {
+      return new Response(null, {
+        status: 204,
+        headers: {
+          "access-control-allow-origin": "*",
+          "access-control-allow-methods": "GET, OPTIONS",
+          "access-control-allow-headers": "PAYMENT-SIGNATURE, X-PAYMENT, content-type",
+          "access-control-expose-headers": "PAYMENT-REQUIRED, PAYMENT-RESPONSE, X-PAYMENT-RESPONSE",
+        },
+      });
+    }
+
+    if (path === "/test-pay") {
+      return new Response(TEST_PAY_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+    }
 
     if (path === "/" || path === "/api" || path === "/api/health") {
       return json({
         service: "groundmemo",
         description:
-          "Solana token due-diligence memo API for AI agents. Free tier: risk score, top red flags, basic fields, source trace.",
+          "Solana token due-diligence memo API for AI agents. Free tier: risk score, top red flags, basic fields, source trace. Paid full memo via x402 (US$0.05, Base USDC).",
         usage: {
           free_memo: "GET /api/memo/<solana_mint>",
           also: "GET /memo?mint=<solana_mint>",
+          paid_full_memo: "GET /api/memo/full/<solana_mint> (x402 v2; unpaid call returns 402 + PAYMENT-REQUIRED)",
           example_mint_usdc: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
         },
-        paid_full_memo: {
-          status: "coming_soon_stage2",
-          price_usd: PRICE_USD,
-          protocol: "x402",
-          network: "base",
-          asset: "USDC",
-          pay_to: PAY_TO,
-        },
+        paid_full_memo: paidInfo(),
         data_sources: ["rugcheck", "dexscreener", "goplus"],
         disclaimer: DISCLAIMER,
       });
     }
 
+    // Paid full memo
     let mint = null;
+    const mf = path.match(/^\/(?:api\/)?memo\/full\/([1-9A-HJ-NP-Za-km-z]{32,44})$/);
+    if (mf) mint = mf[1];
+    else if (path === "/api/memo/full" || path === "/memo/full") mint = url.searchParams.get("mint");
+    if (mint !== null) {
+      if (!MINT_RE.test(mint || ""))
+        return json({ error: "invalid_mint", message: "Expected a Solana mint address (base58, 32-44 chars)." }, 400, NO_STORE);
+      return paidMemo(request, env || {}, mint);
+    }
+
+    // Free memo
     const m = path.match(/^\/(?:api\/)?memo\/([1-9A-HJ-NP-Za-km-z]{32,44})$/);
     if (m) mint = m[1];
     else if (path === "/memo" || path === "/api/memo") mint = url.searchParams.get("mint");
-
     if (mint !== null) {
-      if (!MINT_RE.test(mint)) {
+      if (!MINT_RE.test(mint))
         return json({ error: "invalid_mint", message: "Expected a Solana mint address (base58, 32-44 chars)." }, 400);
-      }
-      return memo(mint);
+      const data = await memoData(mint);
+      if (data.error)
+        return json(
+          { error: "all_sources_unavailable", mint, sources: data.sources, message: "All data sources failed or returned no data. Try again later; no fee was charged.", disclaimer: DISCLAIMER },
+          502
+        );
+      return json(data.free);
     }
 
-    return json({ error: "not_found", usage: "GET /api/memo/<solana_mint>" }, 404);
+    return json({ error: "not_found", usage: "GET /api/memo/<solana_mint> (free) or GET /api/memo/full/<solana_mint> (x402 paid)" }, 404);
   },
 };

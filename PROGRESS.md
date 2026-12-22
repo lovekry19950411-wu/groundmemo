@@ -1,20 +1,36 @@
 # 進度（PROGRESS）
 
 ## 現在在哪
-- 階段 0 完成、階段 1 免費簡版已上線：https://groundmemo-muse.lovekry19950411.workers.dev （2026-12-22）
-- 用法：`GET /api/memo/<solana_mint>` 或 `GET /memo?mint=<mint>`，根路徑回傳服務說明。
-- 實測：USDC mint 風險分數 1、無紅旗；BONK 分數 7、紅旗「Mutable metadata」。RugCheck 與 DexScreener 正常；GoPlus 從 Cloudflare 出口回 no_data（疑似擋機房 IP），已降級處理不影響回傳，之後評估換源或加 key。
-- 上游偶有 429（共享出口限流），已加一次重試與 5 分鐘邊緣快取。
+- 階段 0、1 完成，免費簡版已上線：https://groundmemo-muse.lovekry19950411.workers.dev （2026-12-22）
+- 階段 2 收款已部署上線（2026-12-22）：付費版 status live。線上驗證：免費版 200；付費未付款 402 + PAYMENT-REQUIRED 正確；假簽名打線上回 `invalid_exact_evm_payload_signature`、未收費（證明 CDP JWT 被 facilitator 接受、key 有效）。真實結算已完成（2026-12-22）：使用者轉 1 USDC 到 Muse 代理錢包 0xF353ec94fA1d54B87df14D4F6b8767fD7Ae1D762，Muse 以 x402 付 US$0.05 買完整版成功，結算 tx 0xfecdd44f0f3bd9a1422a943b2ac4d081eb903bf917a4db9c883ba8fc5d7e8c4a，代理錢包剩 0.95 USDC。教訓：x402 買家是 AI 代理，不要讓使用者手動簽名測試；測試頁曾有 JS 字串換行 bug。下一步查 Bazaar/Agentic.Market 是否已索引。
+- 使用者已把 `CDP_API_KEY_ID`、`CDP_API_KEY_SECRET` 兩個 Secret 貼進 Cloudflare `groundmemo-muse`（先加成 plain_text，2026-12-22 已改成 secret_text；值不可見，Worker 以 env 讀取）。
+
+## 階段 2 已實作（worker/worker.js，單檔無依賴）
+- 付費完整版：`GET /api/memo/full/<mint>`（或 `?mint=`）。未付款回 402 + `PAYMENT-REQUIRED` header（base64，x402Version 2，accepts: exact / eip155:8453 / amount 50000 / Base USDC 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913 / payTo 收款地址 / maxTimeoutSeconds 300 / extra {name:"USD Coin",version:"2"}），body 同步附 accepts 與用法，含 Bazaar discovery extension（info+schema，description 262 字元 <500 上限）。
+- 付款流程：`PAYMENT-SIGNATURE`（v2）先檢查 accepted 與定價一致（不一致直接 402、不打 facilitator）→ CDP facilitator `/platform/v2/x402/verify` → 產生完整 memo（全源失敗回 502、不結算）→ `/settle` → 200 + `PAYMENT-RESPONSE`（附 v1 名 `X-PAYMENT-RESPONSE`）。verify/settle 失敗不交付、不重複結算。402 與付費回應 `cache-control: private, no-store`。
+- v1 相容：接受 `X-PAYMENT` header，轉成 v2 payload 送 facilitator；402 的 accepts 只放 v2（v1 的 maxAmountRequired 格式會干擾 v2 client 選項與 facilitator 驗證，取捨見回報）。
+- CDP JWT：Worker 內 WebCrypto Ed25519（EdDSA，kid/nonce header，sub/iss=cdp/aud=cdp_service/uri+uris 綁 method+host+path，120 秒）。Secret 支援 base64(seed||pub 64B)、32B seed、PKCS#8 DER、PEM 包裝。
+- 完整版欄位：全部 red_flags（不截斷）、holder_concentration（top1/5/10% + top20）、lp_detail（markets 明細）、pools（DexScreener 全部池摘要）、token2022_checks、scoring_reasons、source_trace、degraded_sources。免費版與根路徑 paid 狀態改 live 並寫清用法。
+- 本機驗證（mock 上游+mock facilitator，2026-12-22）：root/free 200；未付款 402 且 PAYMENT-REQUIRED 可解碼欄位正確；假簽名 verify 失敗回 402 且未呼叫 settle；好簽名 200 完整欄位齊、PAYMENT-RESPONSE 正確；JWT 簽章以公鑰驗證通過、claims 正確；v1 X-PAYMENT 可通；錯誤 payTo 在打 facilitator 前被擋。
+
+## 部署（待使用者核准 Cloudflare 連接器後執行）
+1. `node ~/workspace/groundmemo-build/deploy.mjs` 產生 /tmp/cf-deploy.json（腳本會先確認兩個 secret 名稱存在、PUT 時 keep_bindings secret_text/plain_text、部署後再確認 secret 還在，缺任一就中止報錯；只動 groundmemo-muse）。
+2. `/opt/hatch/bin/cloudflare execute --arguments-json "$(cat /tmp/cf-deploy.json)"`
+3. 部署後驗證：免費版 200；付費未付款 402 + 解碼 PAYMENT-REQUIRED；假簽名 402 且不結算（同時證明 CDP JWT 被 facilitator 接受＝回業務錯誤而非認證錯誤）。
+4. Commit 進 groundmemo repo（github-pat helper put-file，逐檔：worker/worker.js、PROGRESS.md、deploy.mjs）。
+
+## 下一步
+1. 查 Bazaar/Agentic.Market discovery 是否已索引本服務（首次結算後約 10-15 分鐘），確認 agent 搜得到；30 天無結算會被目錄移除，需保持活躍。
+2. 推廣上架：提交 x402scan 與其他 agent 目錄，補 `/openapi.json` 與 `/.well-known/x402` 讓目錄更容易讀懂服務。
+3. 分支策略自首次結算里程碑起生效：`main` 為已驗證版本，新功能走 `feature/*` 分支驗證後再合併（見 MILESTONES.md）。
+4. GoPlus 從 Cloudflare 出口回 no_data，之後評估換源或加 key（完整版已標明降級）。
 
 ## 已完成
 - 2026-12-22：GitHub 整理完成（刪 7 個空模板、封存 9 個半成品、建 growth-archive 索引與首頁展示）。
 - 2026-12-22：使用者決策：x402 方向、定價 US$0.05、Base 收款地址、Cloudflare 部署、Worker 名稱 groundmemo-muse。
-- 2026-12-22：三源 API 查證可用（RugCheck summary、DexScreener tokens、GoPlus solana token_security，均以 USDC mint 實測）。
-
-## 下一步
-1. 部署免費簡版 Worker（groundmemo-muse）並公開測試。
-2. 階段 2：x402 付費完整版。缺：CDP facilitator key（使用者申請）、bazaar metadata、第一筆主網結算驗證。
-3. 推廣：社群分享簡版範例、提交 x402scan。
+- 2026-12-22：三源 API 查證可用；免費簡版上線實測（USDC 分數 1 無紅旗、BONK 分數 7）。
+- 2026-12-22：使用者申請 CDP key 並貼入 Worker secrets。
+- 2026-12-22：第一次真實 x402 結算成功（US$0.05，tx 0xfecdd44f0f3bd9a1422a943b2ac4d081eb903bf917a4db9c883ba8fc5d7e8c4a），里程碑入檔 MILESTONES.md，之後新功能走 feature 分支。
 
 ## 待辦想法（先不要開坑）
-- Base 代幣盡調分店、錢包持倉風險掃描、MCP 入口。
+- Base 代幣盡調分店、錢包持倉風險掃描、MCP 入口、B20 穩定幣（有收入後再評估）。
