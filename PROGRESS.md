@@ -1,6 +1,12 @@
 # 進度（PROGRESS）
 
 ## 現在在哪
+- 零成本補強包（2026-12-22，feature/discovery-polish）：discovery 驗證滿分、Builder Code 歸因鏈上實證、awesome-x402 投稿（待核准）、ERC-8004 註冊說明文件完成。細節：
+  - Discovery：`@agentcash/discovery@1.7.5` 的 `discover` 初查只有 1 個警告（缺 favicon）；補了 `/favicon.svg`（含 `/favicon.ico`）、`/llms.txt`、`/.well-known/agent-registration.json`（ERC-8004 註冊檔）、OpenAPI 強化（x-discovery 骨架、tags、雙鏈 guidance、版本 0.3.1）與 `/.well-known/x402` 補 llms/mcp 連結。部署後 `discover` **零警告**（4 條路由：2 免費、2 付費 US$0.05 x402），兩個付費端點 `check` 都通過。`x-discovery.ownershipProofs` 先放空陣列：證明必須由收款錢包對 origin 做 personal_sign（免費、不上鏈），不能偽造；步驟寫在 `erc8004-registration.md` 附帶段，等使用者手機簽完把簽名給 Muse 補上。
+  - 線上驗證（部署後）：Solana/Base 免費版都 200（Base 免費版當下 base_rpc 429、goplus no_data，已降級標明仍回 200）；兩個付費版未付款都 402，PAYMENT-REQUIRED header 解碼與 body accepts 一致（exact/eip155:8453/50000/Base USDC/payTo 正確、builder-code a=bc_avoov9dz）；假簽名都回 402 `invalid_exact_evm_payload_signature`、無 PAYMENT-RESPONSE、未結算未收費。
+  - Builder Code 歸因實證（公開 Base RPC 查 tx）：Base 結算 tx `0x466444f373e81289216dcfc369412ecabc5794e6e19e37de977310b1aa204f52`（block 73649385，receipt 成功）calldata 尾段 ERC-8021 suffix 明文含 `bc_avoov9dz`（byte offset 296）與 facilitator 服務碼 `cdp_facil`，結尾是 `8021` 重複標記。對照組：第一筆 Solana 結算 tx（Builder Code 整合前）calldata 只有 `cdp_facil`、沒有我們的 code。結論：歸因真的在鏈上，不是只有 402 回應宣告。
+  - awesome-x402 投稿：官方 GitHub 連接器 fork `xpaysh/awesome-x402` 被擋（403 Resource not accessible by integration）；改開 issue 投稿，送出時核准逾時未送出（approval_expired，動作未執行），需使用者核准後再送。草稿存 `awesome-x402-submission.md`（建議分類 Ecosystem Projects → DeFi & Finance）。
+  - ERC-8004：只寫說明文件 `erc8004-registration.md`（官方 IdentityRegistry Base 主網 `0x8004A169FB4a3325136EB29fA0ceB6D2e539a432`、agentURI 已上線、使用者手機 BaseScan Write Contract 步驟），未代替簽名、未花錢。等使用者送出 register 交易後，Muse 補 registrations 並驗證。
 - 階段 0、1 完成，免費簡版已上線：https://groundmemo-muse.lovekry19950411.workers.dev （2026-12-22）
 - MCP 包裝已上線（2026-12-22，feature/mcp-wrapper 驗證後合併 main）：遠端 `POST /mcp`（JSON-RPC initialize/tools/list/tools/call，三個工具：免費查 Solana、免費查 Base、付費完整版 x402 說明），本機 stdio 版在 `mcp/server.mjs`、中文接法在 `mcp/README.md`。線上驗證：initialize/tools/list 正常、tools/call 查 Base USDC 回 memo、Solana/Base 免費版 200、Base 付費未付款 402。
 - Base 版第一筆真實結算完成（2026-12-22）：代理錢包付 US$0.05 買 Base 完整版成功，tx 0x466444f373e81289216dcfc369412ecabc5794e6e19e37de977310b1aa204f52，結算 calldata 帶 Builder Code `bc_avoov9dz` 歸因 suffix，收款地址累計 0.1 USDC、代理錢包剩 0.9 USDC。CDP discovery 已索引 Base 資源 `/api/base/memo/full/:address`。中途一次全資料源 429 回 502 未結算未收費（正確行為），重試成功。
