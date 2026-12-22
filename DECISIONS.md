@@ -7,3 +7,5 @@
 - 2026-12-22：資料層改 RugCheck + DexScreener + GoPlus 三源免費版，拿掉 CoinGecko Pro 黑客松 key 依賴（會過期、商用條款風險）。
 - 停損：上線+目錄+推廣滿 6 週付費仍為 0 且免費查詢沒成長，轉建議三（Reward Gateway 賣服務）。
 - 安全原則：助記詞/私鑰永不提供給任何 AI；轉出由使用者手機操作；任何 key/token 不寫進程式碼或文件。
+- 2026-12-22：下一步 1+2 使用者拍板：(1) Base 代幣盡調分店先做，理由是 Base 補助有「exclusively on Base」條件，Solana 版結算在 Base、查的卻是 Solana，有資格解釋風險；Base 版讓補助敘事完整，也證明模板能複製。(2) MCP 包裝，讓 MCP 客戶端把 GroundMemo 當工具調用，衝免費使用量（補助看 traction）。兩件都走 feature 分支、中文 commit、驗證後合併 main。
+- 2026-12-22：Base 版風險分數用透明加總制（每個紅旗標明加幾分，總分上限 100），不用黑箱模型；資料源 DexScreener（Base 池）+ GoPlus EVM（合約檢查/holders/LP）+ Base 公開 RPC（合約存在、name/symbol/owner 鏈上真值），單源失敗降級標明。
