@@ -901,26 +901,36 @@ function openApiDoc() {
     openapi: "3.1.0",
     info: {
       title: "GroundMemo",
-      version: "0.3.0",
-      description: RESOURCE_DESCRIPTION + " Free tier available at /api/memo/{mint}. Builder Code: " + BUILDER_CODE + ".",
+      version: "0.3.1",
+      description: "Token due-diligence memo API for AI agents covering Solana and Base tokens. Free tier: risk score and top 3 red flags. Paid full memo: US$0.05 via x402 (Base USDC) with all red flags and reasons, holder concentration, LP detail, per-pool detail, contract/Token-2022 checks, and source trace. MCP endpoint: POST /mcp. Builder Code: " + BUILDER_CODE + ". Informational only, not investment advice.",
       contact: { name: "GroundMemo", url: "https://github.com/lovekry19950411-wu/groundmemo" },
-      "x-guidance": "Use the free memo for a quick risk score and top red flags. Use the paid full memo (US$0.05 via x402, Base USDC) before buying, listing, or accepting a Solana token when you need holder concentration, LP detail, all red flags with reasons, Token-2022 checks, and source trace. Informational only, not investment advice.",
+      "x-guidance": "Start with the free memo for a quick risk score and top red flags: GET /api/memo/{mint} for Solana, GET /api/base/memo/{address} for Base. Before buying, listing, or accepting a token, buy the full memo (US$0.05 via x402 v2, exact scheme, Base USDC on eip155:8453): GET /api/memo/full/{mint} or GET /api/base/memo/full/{address}. Call unpaid first to receive HTTP 402 with a PAYMENT-REQUIRED header, sign, then retry with PAYMENT-SIGNATURE. MCP clients can POST /mcp (initialize, tools/list, tools/call). See /llms.txt for a plain-text summary. Informational only, not investment advice; a low score does not mean a token is safe.",
     },
     servers: [{ url: ORIGIN }],
+    // ownershipProofs must be an EIP-191 personal_sign of ORIGIN by the payTo wallet;
+    // it is added only after the wallet owner signs (never forged server-side).
+    "x-discovery": { ownershipProofs: [], payTo: PAY_TO, builderCode: BUILDER_CODE, llmsTxt: ORIGIN + "/llms.txt", mcp: ORIGIN + "/mcp" },
+    externalDocs: { description: "GroundMemo source and handoff docs", url: "https://github.com/lovekry19950411-wu/groundmemo" },
+    tags: [
+      { name: "Solana", description: "Solana token due-diligence memos" },
+      { name: "Base", description: "Base token due-diligence memos" },
+    ],
     paths: {
       "/api/memo/{mint}": { get: {
-        operationId: "freeMemo", summary: "Free Solana token risk memo (score + top 3 red flags)",
+        operationId: "freeMemo", summary: "Free Solana token risk memo (score + top 3 red flags)", tags: ["Solana"],
+        description: "Free quick check: RugCheck-based risk score (0-100, higher=riskier), top 3 red flags, price/liquidity and authorities. No payment or API key.",
         parameters: [mintParam], security: [],
         responses: { "200": { description: "Free memo JSON", content: { "application/json": { schema: memoSchema } } } },
       } },
       "/api/base/memo/{address}": { get: {
-        operationId: "freeBaseMemo", summary: "Free Base token risk memo (score + top 3 red flags)",
+        operationId: "freeBaseMemo", summary: "Free Base token risk memo (score + top 3 red flags)", tags: ["Base"],
+        description: "Free quick check: transparent additive risk score (0-100, higher=riskier), top 3 red flags, price/liquidity and contract basics from DexScreener, GoPlus and Base RPC. No payment or API key.",
         parameters: [{ name: "address", in: "path", required: true, description: "Base token contract address.", schema: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$" }, example: X402_ASSET }],
         security: [],
         responses: { "200": { description: "Free Base memo JSON", content: { "application/json": { schema: memoSchema } } } },
       } },
       "/api/base/memo/full/{address}": { get: {
-        operationId: "fullBaseMemo", summary: "Paid full Base token due-diligence memo (x402, US$0.05)",
+        operationId: "fullBaseMemo", summary: "Paid full Base token due-diligence memo (x402, US$0.05)", tags: ["Base"],
         description: BASE_RESOURCE_DESCRIPTION,
         parameters: [{ name: "address", in: "path", required: true, description: "Base token contract address.", schema: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$" }, example: X402_ASSET }],
         security: [{ x402: [] }],
@@ -931,7 +941,7 @@ function openApiDoc() {
         },
       } },
       "/api/memo/full/{mint}": { get: {
-        operationId: "fullMemo", summary: "Paid full Solana token due-diligence memo (x402, US$0.05)",
+        operationId: "fullMemo", summary: "Paid full Solana token due-diligence memo (x402, US$0.05)", tags: ["Solana"],
         description: RESOURCE_DESCRIPTION,
         parameters: [mintParam],
         security: [{ x402: [] }],
@@ -955,6 +965,10 @@ function wellKnownX402() {
     description: RESOURCE_DESCRIPTION,
     builderCode: BUILDER_CODE,
     openapi: ORIGIN + "/openapi.json",
+    llmsTxt: ORIGIN + "/llms.txt",
+    mcp: ORIGIN + "/mcp",
+    agentRegistration: ORIGIN + "/.well-known/agent-registration.json",
+    ownershipProofs: [],
     resources: [ORIGIN + "/api/memo/full/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", ORIGIN + "/api/base/memo/full/" + X402_ASSET],
     endpoints: [
       { method: "GET", path: "/api/memo/{mint}", price: "free", description: "Risk score + top 3 red flags" },
@@ -966,6 +980,58 @@ function wellKnownX402() {
   };
 }
 
+
+// ---------- discovery extras (llms.txt / favicon / ERC-8004 registration file) ----------
+const FAVICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#0052ff"/><text x="32" y="43" font-family="Arial,sans-serif" font-size="32" font-weight="700" fill="#fff" text-anchor="middle">G</text></svg>`;
+function llmsTxt() {
+  return [
+    "# GroundMemo",
+    "",
+    "> Token due-diligence memo API for AI agents: Solana and Base token risk memos. Free quick check, paid full memo via x402 (US$0.05, Base USDC). Informational only, not investment advice; a low score does not mean a token is safe.",
+    "",
+    "## Free endpoints (no API key)",
+    `- GET ${ORIGIN}/api/memo/<solana_mint> - Solana risk score (0-100, higher=riskier) + top 3 red flags`,
+    `- GET ${ORIGIN}/api/base/memo/<base_contract> - Base risk score + top 3 red flags`,
+    "",
+    "## Paid full memo (x402 v2, exact scheme, eip155:8453, Base USDC, US$0.05)",
+    `- GET ${ORIGIN}/api/memo/full/<solana_mint>`,
+    `- GET ${ORIGIN}/api/base/memo/full/<base_contract>`,
+    "How to pay: call unpaid to get HTTP 402 with a PAYMENT-REQUIRED header, sign the exact-scheme payment, retry with the PAYMENT-SIGNATURE header. Failed verification/settlement is not charged and returns no full memo.",
+    `payTo: ${PAY_TO}`,
+    `Builder Code: ${BUILDER_CODE}`,
+    "Full memo includes: all red flags with per-item reasons, holder concentration, LP detail, per-pool detail, contract / Token-2022 checks, scoring reasons, source trace, degraded-source notes.",
+    "",
+    "## Machine-readable discovery",
+    `- OpenAPI: ${ORIGIN}/openapi.json`,
+    `- x402 well-known: ${ORIGIN}/.well-known/x402`,
+    `- MCP (POST, JSON-RPC initialize/tools/list/tools/call): ${ORIGIN}/mcp`,
+    `- ERC-8004 agent registration file: ${ORIGIN}/.well-known/agent-registration.json`,
+    "",
+    "## Source",
+    "- GitHub: https://github.com/lovekry19950411-wu/groundmemo",
+    "",
+  ].join("\n");
+}
+function agentRegistration() {
+  // ERC-8004 registration-v1 file. `registrations` stays empty until the owner
+  // registers on Base and we record the assigned agentId here.
+  return {
+    type: "https://eips.ethereum.org/EIPS/eip-8004#registration-v1",
+    name: "GroundMemo",
+    description:
+      "Token due-diligence memo API for AI agents: Solana and Base token risk memos (free quick check; full memo US$0.05 via x402 in Base USDC). Informational only, not investment advice.",
+    image: ORIGIN + "/favicon.svg",
+    services: [
+      { name: "web", endpoint: ORIGIN + "/" },
+      { name: "MCP", endpoint: ORIGIN + "/mcp", version: "2025-03-26" },
+      { name: "x402", endpoint: ORIGIN + "/.well-known/x402" },
+    ],
+    x402Support: true,
+    active: true,
+    registrations: [],
+    supportedTrust: ["reputation"],
+  };
+}
 
 // ---------- MCP (遠端 endpoint: POST /mcp, JSON-RPC 2.0 / Streamable HTTP 簡化版) ----------
 const MCP_TOOLS = [
@@ -1012,7 +1078,7 @@ async function handleMcp(request) {
     return reply({
       protocolVersion: rpc.params?.protocolVersion || "2025-03-26",
       capabilities: { tools: {} },
-      serverInfo: { name: "groundmemo", version: "0.3.0" },
+      serverInfo: { name: "groundmemo", version: "0.3.1" },
       instructions: "GroundMemo token due-diligence for AI agents. Free Solana/Base risk memos via tools; full memos US$0.05 via x402 (see groundmemo_paid_memo_info). Informational only, not investment advice.",
     });
   }
@@ -1101,6 +1167,13 @@ export default {
     }
     if (path === "/openapi.json") return json(openApiDoc());
     if (path === "/.well-known/x402") return json(wellKnownX402());
+    if (path === "/.well-known/agent-registration.json") return json(agentRegistration());
+    if (path === "/llms.txt") {
+      return new Response(llmsTxt(), { headers: { "content-type": "text/plain; charset=utf-8", "access-control-allow-origin": "*", "cache-control": "public, max-age=300" } });
+    }
+    if (path === "/favicon.svg" || path === "/favicon.ico") {
+      return new Response(FAVICON_SVG, { headers: { "content-type": "image/svg+xml", "access-control-allow-origin": "*", "cache-control": "public, max-age=86400" } });
+    }
     if (path === "/test-pay") {
       return new Response(TEST_PAY_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
     }
@@ -1114,7 +1187,7 @@ export default {
           free_memo: "GET /api/memo/<solana_mint>",
           also: "GET /memo?mint=<solana_mint>",
           paid_full_memo: "GET /api/memo/full/<solana_mint> (x402 v2; unpaid call returns 402 + PAYMENT-REQUIRED)",
-          discovery: "GET /openapi.json and GET /.well-known/x402", builder_code: BUILDER_CODE,
+          discovery: "GET /openapi.json, GET /.well-known/x402, GET /llms.txt, GET /.well-known/agent-registration.json", builder_code: BUILDER_CODE,
           mcp: "POST /mcp (JSON-RPC: initialize, tools/list, tools/call; free Solana/Base memo tools)",
           example_mint_usdc: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
           base_free_memo: "GET /api/base/memo/<base_token_contract>",
