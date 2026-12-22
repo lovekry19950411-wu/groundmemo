@@ -18,6 +18,7 @@ const X402_AMOUNT = "50000"; // 0.05 USDC, 6 decimals
 const X402_MAX_TIMEOUT = 300;
 const FACILITATOR = "https://api.cdp.coinbase.com/platform/v2/x402";
 const FACILITATOR_HOST = "api.cdp.coinbase.com";
+const BUILDER_CODE = "bc_avoov9dz"; // Base Builder Code (registered via api.base.dev for payTo wallet, 2026-12-22)
 const RESOURCE_DESCRIPTION =
   "GroundMemo full Solana token due-diligence memo for AI agents: RugCheck risk score, all red flags with per-item reasons, holder concentration, LP detail, per-pool DexScreener detail, Token-2022 checks, and source trace. Informational only, not investment advice.";
 
@@ -442,6 +443,21 @@ function bazaarExtension() {
   };
 }
 
+function builderCodeExtension() {
+  return {
+    info: { a: BUILDER_CODE },
+    schema: {
+      $schema: "https://json-schema.org/draft/2020-12/schema",
+      type: "object",
+      properties: {
+        a: { type: "string", pattern: "^[a-z0-9_]{1,32}$", description: "App builder code (ERC-8021) of the service exposing this endpoint." },
+        s: { type: "array", items: { type: "string", pattern: "^[a-z0-9_]{1,32}$" }, description: "Optional client service code(s)." },
+      },
+      required: ["a"],
+    },
+  };
+}
+
 function paymentRequired(resourceUrl, error) {
   return {
     x402Version: 2,
@@ -453,7 +469,7 @@ function paymentRequired(resourceUrl, error) {
       serviceName: "GroundMemo",
     },
     accepts: [paymentRequirements()],
-    extensions: { bazaar: bazaarExtension() },
+    extensions: { bazaar: bazaarExtension(), "builder-code": builderCodeExtension() },
   };
 }
 
@@ -562,9 +578,14 @@ async function paidMemo(request, env, mint) {
   }
   // Ensure Bazaar discovery metadata rides along to the facilitator.
   if (!payload.resource) payload.resource = paymentRequired(resourceUrl).resource;
-  if (!payload.extensions || !payload.extensions.bazaar) {
-    payload.extensions = { ...(payload.extensions || {}), bazaar: bazaarExtension() };
-  }
+  payload.extensions = { ...(payload.extensions || {}) };
+  if (!payload.extensions.bazaar) payload.extensions.bazaar = bazaarExtension();
+  // Server-owned app code: always declare ours so settlement calldata carries attribution.
+  const clientS = payload.extensions["builder-code"]?.info?.s;
+  payload.extensions["builder-code"] = {
+    info: { a: BUILDER_CODE, ...(Array.isArray(clientS) && clientS.length ? { s: clientS.slice(0, 5) } : {}) },
+    schema: builderCodeExtension().schema,
+  };
 
   let verify;
   try {
@@ -615,6 +636,62 @@ async function paidMemo(request, env, mint) {
     200,
     { ...NO_STORE, "PAYMENT-RESPONSE": b64encode(receipt), "X-PAYMENT-RESPONSE": b64encode(receipt) }
   );
+}
+
+
+// ---------- discovery (openapi.json / .well-known/x402) ----------
+const ORIGIN = "https://groundmemo-muse.lovekry19950411.workers.dev";
+function openApiDoc() {
+  const mintParam = { name: "mint", in: "path", required: true, description: "Solana token mint address (base58).", schema: { type: "string", pattern: "^[1-9A-HJ-NP-Za-km-z]{32,44}$" }, example: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v" };
+  const memoSchema = { type: "object", properties: { service: { type: "string" }, tier: { type: "string" }, mint: { type: "string" }, risk_score: { type: ["number", "null"] }, disclaimer: { type: "string" } } };
+  return {
+    openapi: "3.1.0",
+    info: {
+      title: "GroundMemo",
+      version: "0.2.0",
+      description: RESOURCE_DESCRIPTION + " Free tier available at /api/memo/{mint}. Builder Code: " + BUILDER_CODE + ".",
+      contact: { name: "GroundMemo", url: "https://github.com/lovekry19950411-wu/groundmemo" },
+      "x-guidance": "Use the free memo for a quick risk score and top red flags. Use the paid full memo (US$0.05 via x402, Base USDC) before buying, listing, or accepting a Solana token when you need holder concentration, LP detail, all red flags with reasons, Token-2022 checks, and source trace. Informational only, not investment advice.",
+    },
+    servers: [{ url: ORIGIN }],
+    paths: {
+      "/api/memo/{mint}": { get: {
+        operationId: "freeMemo", summary: "Free Solana token risk memo (score + top 3 red flags)",
+        parameters: [mintParam], security: [],
+        responses: { "200": { description: "Free memo JSON", content: { "application/json": { schema: memoSchema } } } },
+      } },
+      "/api/memo/full/{mint}": { get: {
+        operationId: "fullMemo", summary: "Paid full Solana token due-diligence memo (x402, US$0.05)",
+        description: RESOURCE_DESCRIPTION,
+        parameters: [mintParam],
+        security: [{ x402: [] }],
+        "x-payment-info": {
+          price: { mode: "fixed", currency: "USD", amount: "0.05" },
+          protocols: [{ x402: {} }],
+        },
+        responses: {
+          "200": { description: "Full memo JSON after x402 settlement", content: { "application/json": { schema: memoSchema } } },
+          "402": { description: "Payment required: PAYMENT-REQUIRED header carries x402 v2 terms (exact, eip155:8453, Base USDC, amount 50000 atomic, payTo " + PAY_TO + "). Sign and retry with PAYMENT-SIGNATURE." },
+        },
+      } },
+    },
+    components: { securitySchemes: { x402: { type: "http", scheme: "x402", description: "x402 v2 payment: call unpaid for 402 + PAYMENT-REQUIRED, sign exact-scheme Base USDC payment, retry with PAYMENT-SIGNATURE." } } },
+  };
+}
+function wellKnownX402() {
+  return {
+    version: 1,
+    service: "GroundMemo",
+    description: RESOURCE_DESCRIPTION,
+    builderCode: BUILDER_CODE,
+    openapi: ORIGIN + "/openapi.json",
+    resources: [ORIGIN + "/api/memo/full/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"],
+    endpoints: [
+      { method: "GET", path: "/api/memo/{mint}", price: "free", description: "Risk score + top 3 red flags" },
+      { method: "GET", path: "/api/memo/full/{mint}", price: "0.05", currency: "USD", protocol: "x402", network: X402_NETWORK, asset: X402_ASSET, payTo: PAY_TO, description: "Full due-diligence memo" },
+    ],
+    contact: { github: "https://github.com/lovekry19950411-wu/groundmemo", x: "https://x.com/OpenBotHQ" },
+  };
 }
 
 // ---------- routing ----------
@@ -680,6 +757,8 @@ export default {
       });
     }
 
+    if (path === "/openapi.json") return json(openApiDoc());
+    if (path === "/.well-known/x402") return json(wellKnownX402());
     if (path === "/test-pay") {
       return new Response(TEST_PAY_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
     }
@@ -693,6 +772,7 @@ export default {
           free_memo: "GET /api/memo/<solana_mint>",
           also: "GET /memo?mint=<solana_mint>",
           paid_full_memo: "GET /api/memo/full/<solana_mint> (x402 v2; unpaid call returns 402 + PAYMENT-REQUIRED)",
+          discovery: "GET /openapi.json and GET /.well-known/x402", builder_code: BUILDER_CODE,
           example_mint_usdc: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
         },
         paid_full_memo: paidInfo(),
