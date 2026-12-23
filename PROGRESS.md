@@ -54,3 +54,11 @@
 - 部署 groundmemo-muse，secrets 保留；線上免費 200（steakUSDC APY 3.37%、TVL US$22、風險分 45、Merkl no_direct_campaign 誠實標明）、付費未付款 402。
 - 代理錢包自付首筆結算 US$0.01 成功 tx 0x46f3b6376556c686708e624958747bc4ca4393d74a3fa15a056dd92710b3aa8d，收款累計 0.13 USDC，尚無外部付費。
 - Morpho Actions key 已申請等回覆；CDP Onramp 入金→Earn 一條龍記為後續（台灣可用性/規則未查，先不做）。
+- Earn 推廣盤點（2026-12-23）：Bazaar 已索引 Earn 付費資源；Agentic.Market 尚未同步 Earn（僅 Solana/Base 兩條）；x402scan checkDiscovery found、10 資源含 Earn；MCP Registry 尚未發布，已備 mcp/server.json 並通過官方 schema 驗證，待使用者 GitHub device login 後 publish。X 推文草稿待使用者確認未發。詳見 earn-promotion.md。
+- Glama claim 調查（2026-12-23）：官方 Registry 發布後 Glama 每小時同步為 connector、免人工審核；公開搜尋尚查不到 GroundMemo 的 Glama 頁（站內 API 需登入 key，未登入查證）。claim 免費自助：使用者本人登入 Glama、連結 GitHub `lovekry19950411-wu`、按 Claim with GitHub 即可，不需 repo `glama.json`／badge。詳見 `glama-claim.md`。下一步：發布滿約 1 小時後查 Glama connectors 是否出現，再由使用者 claim。
+
+## Earn 橋網頁前端＋追蹤器（2026-12-23 上線）
+- 人類用戶入口 `GET /earn`：深色 fintech 手機 UI（照宣傳影片風格），連錢包/貼地址、Onramp 入金入口、免費 Earn 檢查、未簽名存款包（`POST /api/earn/deposit-plan`，逐筆在用戶錢包簽）、抽成揭露（目前不收 referral fee、Builder Code 只歸因、不保管不代簽、APY 浮動非投資建議）。
+- Onramp：`POST /api/onramp/session` 骨架完成但預設關閉（`ONRAMP_ENABLED` 未設回 501 誠實標示未開通）；啟用前需確認 CDP 專案 Onramp 權限、Domain Allowlist/redirectUrl，並補錢包簽名驗證＋CORS 白名單（見 onramp-bridge.md 安全要求）。
+- 追蹤器：`POST /api/track` 事件白名單計數（page_view/connect_wallet/earn_check/onramp_click/onramp_not_configured/deposit_plan/deposit_sign_click），存 KV `groundmemo-muse-tracker`（binding TRACKER），`GET /api/track` 看計數。不收個資、不放 cookie、不存 IP/UA/錢包地址。KV 最終一致性＋read-modify-write，計數為約略值。
+- 部署 groundmemo-muse（只動它，CDP secrets 保留，deploy.mjs 新增 tracker KV find-or-create 與 binding）。線上驗證：/earn 200、tracker KV 計數增加、onramp 未開通 501、deposit-plan steakUSDC 2 calls、Earn 免費 200/付費未付款 402 未受影響。
