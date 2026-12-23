@@ -12,3 +12,4 @@
 - 2026-12-22：使用者核准交易前雙店各 US$0.01：A 店 x402 賣家盡調（付錢前查服務）、B 店套件供應鏈盡調（安裝前查套件，先只 npm，OSV.dev + npm registry + deps.dev 免費源）。沿交易鏈開店、不隨機開；兩店同 x402 管線、同收款地址，部署需使用者核准 Cloudflare 後一次上。
 - 2026-12-23：資源有限不擴散多鏈，專注 Base、以交易為中心；Solana 既有店保留不擴。Base AI 功能優先序見 base-ai-functions-eval.md，P0 交易安全三件套（簽名解讀/簽名前模擬/allowance 檢查，各 US$0.01）先開。
 - 2026-12-23：P0 四店（持倉 X 光/再平衡偏離/限額守門/報價滑點，各 US$0.01）依 Coinbase for Agents 盤點開店，補齊交易生命週期；資料源免費（Base RPC/Alchemy + DexScreener + 純計算），不保管不代簽不給投資建議。
+- 2026-12-23：後端接著做四項：MCP x402/payment 協議對齊（付費工具 groundmemo_full_check）＋payment-identifier optional 冪等（KV 快取 15 分鐘、同 id 不同指紋 409）＋交易後驗證店（US$0.01，補一條龍最後一格）＋打包檢查 bundle（US$0.03，低於單買總和、單段失敗降級不全掛）。前端不動。目錄同步實查：Bazaar 目前只索引 Solana/Base/Earn 三資源，其餘待 facilitator 同步，結算回應帶回 EXTENSION-RESPONSES 供診斷。

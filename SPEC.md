@@ -41,3 +41,9 @@
 - 再平衡偏離：免費 `GET /api/rebalance/check?holdings=SYM:USD,...&targets=SYM:PCT,...[&threshold_pct=]` + 付費 `/full`；純計算偏離與回目標買賣金額，不下單。
 - 限額守門：免費 `GET /api/guardrail/check?amount_usd=&single_limit_usd=&daily_limit_usd=[&daily_spent_usd=&token=&recipient=&token_allowlist=&recipient_allowlist=]` + 付費 `/full`；pass/block + headroom，純計算不追蹤花費不強制執行。
 - 報價滑點：免費 `GET /api/quote/check?token_in=&token_out=&amount_in=[&slippage_bps=]` + 付費 `/full`；DexScreener 價格/流動性估計預期輸出與價格衝擊，非 router 報價不保證成交價。
+
+## 協議對齊＋交易後驗證＋打包檢查（2026-12-23，Base only）
+- MCP x402：付費工具 `groundmemo_full_check`（kind 指定檢查種類）未付款回 tool result `isError:true`＋`structuredContent`/`content[0].text` 同一份 PaymentRequired；買家把 PaymentPayload 放 `params._meta["x402/payment"]` 重試；成功回結果＋`result._meta["x402/payment-response"]` 收據。免費工具不變。
+- payment-identifier：402 宣告 optional extension；買家可在 PaymentPayload extensions 帶 `info.id`（16–128 字、英數/-/_）。同 id＋同請求指紋（條款/資源/付款人）15 分鐘內回快取回應不重複結算；同 id 不同指紋回 409；格式錯誤回 400。無 id 照常處理。
+- 交易後驗證店：免費 `GET /api/tx/check?hash=<0x64hex>`＋付費 `/full` US$0.01；查 Base 交易狀態（成功/reverted/pending或查無）、確認數、gas 費、ERC-20 Transfer 事件、與預期 to/from/value/token 收款金額比對。查無不宣稱失敗（可能尚未上鏈）。
+- 打包檢查 bundle：免費 `GET /api/bundle/check?address=<wallet>[&spender=&token=&amount_usd=&single_limit_usd=&daily_limit_usd=&token_in=&token_out=&amount_in=]`＋付費 `/full` US$0.03；一次跑持倉 X 光（必跑）＋Earn 檢查＋選配 allowance/限額守門/報價滑點。單段失敗標明降級、其餘照回；全段失敗才不結算。
