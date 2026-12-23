@@ -47,3 +47,11 @@
 - payment-identifier：402 宣告 optional extension；買家可在 PaymentPayload extensions 帶 `info.id`（16–128 字、英數/-/_）。同 id＋同請求指紋（條款/資源/付款人）15 分鐘內回快取回應不重複結算；同 id 不同指紋回 409；格式錯誤回 400。無 id 照常處理。
 - 交易後驗證店：免費 `GET /api/tx/check?hash=<0x64hex>`＋付費 `/full` US$0.01；查 Base 交易狀態（成功/reverted/pending或查無）、確認數、gas 費、ERC-20 Transfer 事件、與預期 to/from/value/token 收款金額比對。查無不宣稱失敗（可能尚未上鏈）。
 - 打包檢查 bundle：免費 `GET /api/bundle/check?address=<wallet>[&spender=&token=&amount_usd=&single_limit_usd=&daily_limit_usd=&token_in=&token_out=&amount_in=]`＋付費 `/full` US$0.03；一次跑持倉 X 光（必跑）＋Earn 檢查＋選配 allowance/限額守門/報價滑點。單段失敗標明降級、其餘照回；全段失敗才不結算。
+
+## P1 四店＋目錄描述優化（2026-12-23，Base only，各 US$0.01，未部署）
+- 動能過熱 momentum：免費 `GET /api/momentum/check?token=<Base合約>`＋付費 `/full`；DexScreener 價格變化 5m/1h/6h/24h、量、流動性、買賣筆數算 overheating score 與紅旗（急漲/急跌、量價背離、分布出貨、低流動性、買賣失衡、量/流動性 churn）。DexScreener 失敗或無池：免費版回降級 200（分數 null、標明來源），付費版不結算。
+- DCA 計畫包 dca：免費 `GET /api/dca/check?amount_usd=&periods=&interval_days=[&token=&start_price_usd=]`＋付費 `/full`；`amount_usd` 為總預算，純計算每期金額、期間、平均成本情境（不變/+50%/+100%/-30%/-50% 線性路徑）對照一次買入、守門提醒（限額/滑點/簽名前檢查 next_steps）。不下單、不保管；無 start_price 時情境以 $1 正規化並標明。
+- 簡報打包 briefing：免費 `GET /api/briefing/check?address=<錢包>[&tokens=]`＋付費 `/full`；串 portfolio X-ray＋Earn 檢查摘要成晨間簡報（集中度、閒置 USDC、Earn APY 範圍/最低風險 vault、今日待辦檢查清單）。單段失敗標明 degraded 繼續回；兩段全失敗免費版降級 200、付費版不結算。Earn 摘要不構成存款建議。
+- 觀察清單快照 watchlist：免費 `GET /api/watchlist/check?tokens=<逗號Base合約 max10>`＋付費 `/full`；DexScreener 批次快照價格/24h變化/流動性/量，異常標記（大漲跌、低流動性、量 churn、無池）。來源失敗免費版降級 200、付費版不結算；全無池付費版回 not_found 不結算。
+- 四店沿用既有付款骨架：KIND_001（10000 atomic）、Builder Code、payment-identifier、MCP `groundmemo_full_check` kind 擴充（momentum/dca/briefing/watchlist）＋四個 MCP 免費工具、discovery（OpenAPI 0.10.0＋x-guidance、/.well-known/x402、llms.txt、root、agent-registration）。
+- 目錄描述優化：既有十四間＋新四間 resource description 一律以「Use this when...」開頭寫清何時用我，帶 agent / pre-trade / check before 關鍵字，長度 <500 字元（實測 353–423）。
