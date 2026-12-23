@@ -10,3 +10,4 @@
 - 2026-12-22：下一步 1+2 使用者拍板：(1) Base 代幣盡調分店先做，理由是 Base 補助有「exclusively on Base」條件，Solana 版結算在 Base、查的卻是 Solana，有資格解釋風險；Base 版讓補助敘事完整，也證明模板能複製。(2) MCP 包裝，讓 MCP 客戶端把 GroundMemo 當工具調用，衝免費使用量（補助看 traction）。兩件都走 feature 分支、中文 commit、驗證後合併 main。
 - 2026-12-22：Base 版風險分數用透明加總制（每個紅旗標明加幾分，總分上限 100），不用黑箱模型；資料源 DexScreener（Base 池）+ GoPlus EVM（合約檢查/holders/LP）+ Base 公開 RPC（合約存在、name/symbol/owner 鏈上真值），單源失敗降級標明。
 - 2026-12-22：使用者核准交易前雙店各 US$0.01：A 店 x402 賣家盡調（付錢前查服務）、B 店套件供應鏈盡調（安裝前查套件，先只 npm，OSV.dev + npm registry + deps.dev 免費源）。沿交易鏈開店、不隨機開；兩店同 x402 管線、同收款地址，部署需使用者核准 Cloudflare 後一次上。
+- 2026-12-23：資源有限不擴散多鏈，專注 Base、以交易為中心；Solana 既有店保留不擴。Base AI 功能優先序見 base-ai-functions-eval.md，P0 交易安全三件套（簽名解讀/簽名前模擬/allowance 檢查，各 US$0.01）先開。

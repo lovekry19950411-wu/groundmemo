@@ -378,8 +378,8 @@ function b64decodeJson(s) {
 
 const PRICE_001 = "0.01";
 const AMOUNT_001 = "10000"; // 0.01 USDC, 6 decimals
-const kindAmount = (kind) => (kind === "seller" || kind === "package" || kind === "earn") ? AMOUNT_001 : X402_AMOUNT;
-const kindPrice = (kind) => (kind === "seller" || kind === "package" || kind === "earn") ? PRICE_001 : PRICE_USD;
+const kindAmount = (kind) => (kind === "seller" || kind === "package" || kind === "earn" || kind === "sign" || kind === "simulate" || kind === "allowance") ? AMOUNT_001 : X402_AMOUNT;
+const kindPrice = (kind) => (kind === "seller" || kind === "package" || kind === "earn" || kind === "sign" || kind === "simulate" || kind === "allowance") ? PRICE_001 : PRICE_USD;
 function paymentRequirements(amount = X402_AMOUNT) {
   return {
     scheme: "exact",
@@ -466,21 +466,31 @@ const kindDescription = (kind) =>
   kind === "base" ? BASE_RESOURCE_DESCRIPTION :
   kind === "seller" ? SELLER_RESOURCE_DESCRIPTION :
   kind === "package" ? PACKAGE_RESOURCE_DESCRIPTION :
-  kind === "earn" ? EARN_RESOURCE_DESCRIPTION : RESOURCE_DESCRIPTION;
+  kind === "earn" ? EARN_RESOURCE_DESCRIPTION :
+  kind === "sign" ? SIGN_RESOURCE_DESCRIPTION :
+  kind === "simulate" ? SIM_RESOURCE_DESCRIPTION :
+  kind === "allowance" ? ALLOWANCE_RESOURCE_DESCRIPTION : RESOURCE_DESCRIPTION;
 const kindBazaar = (kind) =>
   kind === "base" ? baseBazaarExtension() :
   kind === "seller" ? sellerBazaarExtension() :
   kind === "package" ? packageBazaarExtension() :
-  kind === "earn" ? earnBazaarExtension() : bazaarExtension();
+  kind === "earn" ? earnBazaarExtension() :
+  kind === "sign" ? signBazaarExtension() :
+  kind === "simulate" ? simBazaarExtension() :
+  kind === "allowance" ? allowanceBazaarExtension() : bazaarExtension();
 const kindPaidInfo = (kind) =>
   kind === "base" ? basePaidInfo() :
   kind === "seller" ? sellerPaidInfo() :
   kind === "package" ? packagePaidInfo() :
-  kind === "earn" ? earnPaidInfo() : paidInfo();
+  kind === "earn" ? earnPaidInfo() :
+  kind === "sign" ? signPaidInfo() :
+  kind === "simulate" ? simPaidInfo() :
+  kind === "allowance" ? allowancePaidInfo() : paidInfo();
 const kindDisclaimer = (kind) =>
   kind === "seller" ? SELLER_DISCLAIMER :
   kind === "package" ? PACKAGE_DISCLAIMER :
-  kind === "earn" ? EARN_DISCLAIMER : DISCLAIMER;
+  kind === "earn" ? EARN_DISCLAIMER :
+  (kind === "sign" || kind === "simulate" || kind === "allowance") ? TX_DISCLAIMER : DISCLAIMER;
 
 function paymentRequired(resourceUrl, error, kind) {
   return {
@@ -630,6 +640,9 @@ async function paidMemo(request, env, mint, kind = "solana") {
     : kind === "seller" ? await sellerCheckData(mint)
     : kind === "package" ? await packageCheckData(mint.name, mint.ecosystem, mint.version)
     : kind === "earn" ? await earnCheckData(mint, true)
+    : kind === "sign" ? await signCheckData(mint)
+    : kind === "simulate" ? await simulateCheckData(mint)
+    : kind === "allowance" ? await allowanceCheckData(mint)
     : await memoData(mint);
   if (data.error) {
     if (data.invalid)
@@ -683,22 +696,37 @@ async function paidMemo(request, env, mint, kind = "solana") {
 // ---------- Base token memo (分店 1: Base 代幣盡調) ----------
 const EVM_RE = /^0x[0-9a-fA-F]{40}$/;
 const BASE_RPC = "https://mainnet.base.org";
+// Public Base RPC fallbacks: mainnet.base.org rate-limits shared egress (HTTP 429),
+// which made Base shops return 502. HTTP/network/rate-limit failures try the next
+// endpoint; a JSON-RPC error (e.g. eth_call revert) is a real answer and returns at once.
+const BASE_RPCS = [BASE_RPC, "https://base-rpc.publicnode.com", "https://base.llamarpc.com", "https://1rpc.io/base"];
 
 async function rpcCall(method, params) {
-  try {
-    const ctrl = new AbortController();
-    const t = setTimeout(() => ctrl.abort(), 8000);
-    const r = await fetch(BASE_RPC, {
-      method: "POST", signal: ctrl.signal,
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
-    });
-    clearTimeout(t);
-    if (!r.ok) return { ok: false, status: r.status };
-    const j = await r.json();
-    if (j.error) return { ok: false, error: j.error.message || "rpc_error" };
-    return { ok: true, result: j.result };
-  } catch (e) { return { ok: false, error: String(e && e.name ? e.name : e) }; }
+  let last = { ok: false, error: "rpc_unavailable" };
+  for (let pass = 0; pass < 2; pass++) {
+   if (pass) await new Promise((res) => setTimeout(res, 900));
+   for (const endpoint of BASE_RPCS) {
+    try {
+      const ctrl = new AbortController();
+      const t = setTimeout(() => ctrl.abort(), 6000);
+      const r = await fetch(endpoint, {
+        method: "POST", signal: ctrl.signal,
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+      });
+      clearTimeout(t);
+      if (!r.ok) { last = { ok: false, status: r.status }; continue; }
+      const j = await r.json();
+      if (j.error) {
+        const msg = j.error.message || "rpc_error";
+        if (j.error.code === -32005 || /rate|limit|too many|capacity/i.test(msg)) { last = { ok: false, error: msg }; continue; }
+        return { ok: false, error: msg, errorData: typeof j.error.data === "string" ? j.error.data : null };
+      }
+      return { ok: true, result: j.result };
+    } catch (e) { last = { ok: false, error: String(e && e.name ? e.name : e) }; }
+   }
+  }
+  return last;
 }
 const ethCall = (to, data) => rpcCall("eth_call", [{ to, data }, "latest"]);
 function decodeString(hex) {
@@ -2257,8 +2285,391 @@ async function earnCheckData(rawInput, includeDepositPlan = false) {
 }
 
 
+
+// ---------- 交易安全三件套 (2026-12-23): 簽名解讀 / 簽名前模擬 / allowance 檢查 ----------
+// Base only (資源有限不擴多鏈; Solana 既有店保留不擴)。免費簡版 + 付費完整版 US$0.01。
+// 唯讀 Base RPC; 不保管、不代簽、不給投資建議。撤銷包為未簽名交易, 用戶自簽。
+const TX_DISCLAIMER =
+  "Informational pre-signing signals only. Not a safety guarantee and not financial advice. Simulation and decoding cannot prove a transaction or signature is safe; verify addresses, amounts and deadlines yourself before signing. GroundMemo never holds funds or keys and never signs for you.";
+const PERMIT2 = "0x000000000022D473030F116dDEE9F6B43aC78BA3";
+const KNOWN_BASE_TOKENS = {
+  "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913": { symbol: "USDC", name: "USD Coin", decimals: 6 },
+  "0x4200000000000000000000000000000000000006": { symbol: "WETH", name: "Wrapped Ether", decimals: 18 },
+  "0x50c5725949a0c94c80f5d1b970a56892c53ae4a4": { symbol: "cbETH", name: "Coinbase Wrapped Staked ETH", decimals: 18 },
+  "0x2ae3f1ec7f1f6f63ce5cd61c8d2317c79391d63": { symbol: "cbBTC", name: "Coinbase Wrapped BTC", decimals: 8 },
+};
+const MAX_UINT256 = (1n << 256n) - 1n;
+const MAX_UINT160 = (1n << 160n) - 1n;
+const padAddr = (a) => String(a).toLowerCase().replace(/^0x/, "").padStart(64, "0");
+const wordAt = (hex, i) => (hex && hex.length >= 2 + (i + 1) * 64 ? hex.slice(2 + i * 64, 2 + (i + 1) * 64) : null);
+const wordUint = (hex, i) => { const w = wordAt(hex, i); try { return w ? BigInt("0x" + w) : null; } catch { return null; } };
+const wordAddr = (hex, i) => { const w = wordAt(hex, i); return w ? "0x" + w.slice(-40) : null; };
+function atomicHuman(v, decimals) {
+  if (v === null || v === undefined || decimals === null || decimals === undefined) return null;
+  const s = BigInt(v).toString().padStart(decimals + 1, "0");
+  const whole = s.slice(0, s.length - decimals) || "0";
+  const frac = decimals ? s.slice(s.length - decimals).replace(/0+$/, "") : "";
+  return frac ? `${whole}.${frac}` : whole;
+}
+async function isContract(addr) {
+  const r = await rpcCall("eth_getCode", [addr, "latest"]);
+  if (!r.ok) return { ok: false, status: r.error || `http_${r.status}` };
+  return { ok: true, contract: typeof r.result === "string" && r.result !== "0x" && r.result.length > 2, code_bytes: r.result ? (r.result.length - 2) / 2 : 0 };
+}
+async function tokenMeta(token) {
+  const known = KNOWN_BASE_TOKENS[String(token).toLowerCase()];
+  if (known) return { ...known, source: "known_base_token" };
+  const sym = await ethCall(token, "0x95d89b41");
+  const dec = await ethCall(token, "0x313ce567");
+  const nm = await ethCall(token, "0x06fdde03");
+  const d = dec.ok ? wordUint(dec.result, 0) : null;
+  return {
+    symbol: sym.ok ? decodeString(sym.result) : null,
+    name: nm.ok ? decodeString(nm.result) : null,
+    decimals: d !== null && d <= 36n ? Number(d) : null,
+    source: sym.ok || dec.ok ? "base_rpc" : "unavailable",
+  };
+}
+function shopPaidInfo(kind, endpoint, freeEndpoint, includes) {
+  return { status: "live", endpoint, free_endpoint: freeEndpoint, price_usd: PRICE_001, protocol: "x402", x402_version: 2,
+    network: X402_NETWORK, asset: X402_ASSET, asset_symbol: "USDC (Base)", amount_atomic: AMOUNT_001, pay_to: PAY_TO,
+    how: "Call the endpoint unpaid to get HTTP 402 with a PAYMENT-REQUIRED header, sign the exact-scheme payment, retry with PAYMENT-SIGNATURE. Failed verification/settlement is not charged.",
+    includes };
+}
+function shopBazaar(example, queryProps, required) {
+  return { info: { input: { type: "http", method: "GET", queryParams: example.input }, output: { type: "json", example: example.output } },
+    schema: { $schema: "https://json-schema.org/draft/2020-12/schema", type: "object",
+      properties: { input: { type: "object", additionalProperties: false, required: ["type", "method", "queryParams"],
+        properties: { type: { const: "http", type: "string" }, method: { enum: ["GET"], type: "string" },
+          queryParams: { type: "object", additionalProperties: false, required, properties: queryProps } } },
+        output: { type: "object", required: ["type"], properties: { type: { type: "string" }, example: { type: "object" } } } },
+      required: ["input"] } };
+}
+
+// ----- 1) EIP-712 / permit 簽名解讀 -----
+const SIGN_RESOURCE_DESCRIPTION =
+  "GroundMemo full EIP-712 signature explainer for AI agents on Base: decode a typed-data signing request (Permit, TransferWithAuthorization, Permit2 PermitSingle/PermitBatch and generic typed data) before signing - who can spend whose tokens, how much, deadline/expiry, chainId and verifyingContract checks, spender contract-vs-EOA, unlimited-approval red flags with per-item reasons and source trace. Informational only, not a safety guarantee.";
+const signPaidInfo = () => shopPaidInfo("sign",
+  "GET /api/sign/check/full?payload=<base64url_json_typed_data>", "GET /api/sign/check?payload=<base64url_json_typed_data>",
+  "plain-English explanation of what signing grants, field-by-field decode, all red flags with reasons, spender/verifyingContract contract checks via Base RPC, token metadata, source trace");
+const signBazaarExtension = () => shopBazaar(
+  { input: { payload: "eyJkb21haW4iOnt9fQ" },
+    output: { service: "groundmemo", check: "eip712_signature", tier: "full", primary_type: "Permit", risk_score: 10, red_flags: [], disclaimer: TX_DISCLAIMER } },
+  { payload: { type: "string", maxLength: 20000, description: "EIP-712 typed data as base64url-encoded JSON ({domain, primaryType, types, message}) or URL-encoded JSON." } },
+  ["payload"]);
+
+function parseTypedData(raw) {
+  if (!raw || typeof raw !== "string" || raw.length > 20000) return { error: "invalid_payload", message: "Expected ?payload=<base64url JSON typed data>, max 20000 chars." };
+  let obj = null;
+  try { obj = JSON.parse(raw); } catch { /* try base64url */ }
+  if (!obj) {
+    try {
+      const b64 = raw.replace(/-/g, "+").replace(/_/g, "/");
+      obj = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))));
+    } catch { return { error: "invalid_payload", message: "payload is neither JSON nor base64url-encoded JSON typed data." }; }
+  }
+  if (!obj || typeof obj !== "object" || !obj.message || typeof obj.message !== "object")
+    return { error: "invalid_payload", message: "Typed data must be an object with domain, primaryType, types and message." };
+  return { typed: obj };
+}
+const asBig = (x) => { try { return x === null || x === undefined ? null : BigInt(x); } catch { return null; } };
+async function signCheckData(rawPayload) {
+  const p = parseTypedData(rawPayload);
+  if (p.error) return { error: true, invalid: p.error, sources: {} };
+  const td = p.typed, domain = td.domain || {}, msg = td.message || {};
+  const primaryType = String(td.primaryType || "unknown");
+  const flags = [], reasons = [], trace = [], sources = { typed_data: "ok" };
+  const addFlag = (flag, level, detail, source, score) => { flags.push({ flag, level, detail, source, score_contribution: score }); reasons.push({ item: flag, reason: detail, source }); };
+  const now = Math.floor(Date.now() / 1000);
+  const chainId = domain.chainId !== undefined ? Number(domain.chainId) : null;
+  const verifying = EVM_RE.test(domain.verifyingContract || "") ? domain.verifyingContract : null;
+  if (chainId === null) addFlag("no_chain_id", "warn", "Domain has no chainId; the signature may be replayable across chains. Do not sign without knowing which chain it is for.", "typed_data", 20);
+  else if (chainId !== 8453) addFlag("wrong_chain", "danger", `Domain chainId is ${chainId}, not Base (8453). Signing this does not authorize anything on Base; it may authorize spending on chain ${chainId}.`, "typed_data", 40);
+  if (!verifying) addFlag("no_verifying_contract", "warn", "Domain has no valid verifyingContract; cannot verify which contract will accept this signature.", "typed_data", 15);
+
+  // Recognized shapes
+  let kind = "generic", spender = null, owner = null, amount = null, deadline = null, token = verifying;
+  const details = Array.isArray(msg.details) ? msg.details : (msg.details && typeof msg.details === "object" ? [msg.details] : null);
+  if (primaryType === "Permit" && msg.spender) {
+    kind = "erc20_permit"; spender = msg.spender; owner = msg.owner || null; amount = asBig(msg.value); deadline = asBig(msg.deadline);
+  } else if (primaryType === "TransferWithAuthorization" || primaryType === "ReceiveWithAuthorization") {
+    kind = "eip3009_authorization"; spender = msg.to || null; owner = msg.from || null; amount = asBig(msg.value); deadline = asBig(msg.validBefore);
+    const va = asBig(msg.validAfter);
+    if (va !== null && va > BigInt(now + 3600)) addFlag("not_yet_valid", "info", `Authorization only becomes valid after ${new Date(Number(va) * 1000).toISOString()}.`, "typed_data", 0);
+  } else if ((primaryType === "PermitSingle" || primaryType === "PermitBatch") && details) {
+    kind = "permit2"; spender = msg.spender || null; deadline = asBig(msg.sigDeadline);
+    token = details[0]?.token || verifying;
+    amount = details.reduce((s, d) => { const a = asBig(d.amount); return a === null ? s : (s === null ? a : s + a); }, null);
+    if (details.some((d) => asBig(d.amount) === MAX_UINT160))
+      addFlag("unlimited_permit2_amount", "danger", "Permit2 amount is the maximum uint160: effectively unlimited spending of this token by the spender until expiration.", "typed_data", 45);
+    for (const d of details) {
+      const exp = asBig(d.expiration);
+      if (exp !== null && exp > BigInt(now + 365 * 86400))
+        addFlag("far_future_expiration", "warn", `Permit2 allowance expiration is over a year away (${new Date(Number(exp) * 1000).toISOString()}); long-lived allowances stay risky if the spender is compromised.`, "typed_data", 10);
+    }
+  } else if (msg.spender) { spender = msg.spender; owner = msg.owner || null; amount = asBig(msg.value ?? msg.amount); deadline = asBig(msg.deadline ?? msg.expiry ?? msg.expiration); }
+
+  if (amount !== null && (amount === MAX_UINT256 || amount >= (1n << 255n)))
+    addFlag("unlimited_amount", "danger", "Amount is effectively unlimited (max uint256 range): signing lets the spender move your entire balance of this token, now and in the future.", "typed_data", 45);
+  if (spender && /^0x0{40}$/i.test(spender))
+    addFlag("zero_spender", "warn", "Spender/recipient is the zero address; this signature is likely useless or a trick. Do not sign.", "typed_data", 20);
+  if (deadline !== null) {
+    if (deadline <= BigInt(now)) addFlag("expired", "info", `Deadline ${new Date(Number(deadline) * 1000).toISOString()} has already passed; this signature should no longer be usable.`, "typed_data", 0);
+    else if (deadline > BigInt(now + 365 * 86400)) addFlag("far_future_deadline", "warn", `Deadline is over a year away (${new Date(Number(deadline) * 1000).toISOString()}); the signature stays usable for a long time if leaked.`, "typed_data", 10);
+  } else if (kind !== "generic") {
+    addFlag("no_deadline", "warn", "No deadline/expiry found in the message; the signature may never expire.", "typed_data", 15);
+  }
+  if (kind === "generic")
+    addFlag("unrecognized_type", "info", `Primary type "${primaryType}" is not a recognized Permit / TransferWithAuthorization / Permit2 shape; fields are decoded generically. Read every field before signing.`, "typed_data", 5);
+
+  // On-chain checks (Base only)
+  let spenderCheck = null, verifyingCheck = null, meta = null;
+  if (chainId === 8453 || chainId === null) {
+    if (spender && EVM_RE.test(spender)) spenderCheck = await isContract(spender);
+    if (verifying) verifyingCheck = await isContract(verifying);
+    if (token && EVM_RE.test(token)) meta = await tokenMeta(token);
+    sources.base_rpc = (spenderCheck?.ok || verifyingCheck?.ok || meta?.source === "base_rpc") ? "ok" : "unavailable";
+    trace.push({ source: "base_rpc", endpoint: "eth_getCode / eth_call name,symbol,decimals (Base)", status: sources.base_rpc, contributed: ["spender_is_contract", "verifying_contract_is_contract", "token_metadata"] });
+    if (spenderCheck?.ok && !spenderCheck.contract && (kind === "erc20_permit" || kind === "permit2"))
+      addFlag("spender_is_eoa", "warn", "Spender is an externally-owned account (no contract code on Base), not a protocol contract. Approving a personal wallet is a common drain pattern.", "base_rpc", 25);
+    if (verifyingCheck?.ok && !verifyingCheck.contract)
+      addFlag("verifying_not_contract", "danger", "verifyingContract has no code on Base; the domain does not point at a real Base contract.", "base_rpc", 35);
+  } else {
+    sources.base_rpc = "skipped_wrong_chain";
+    trace.push({ source: "base_rpc", endpoint: "eth_getCode (Base)", status: "skipped_wrong_chain", contributed: [] });
+  }
+  const known = token ? KNOWN_BASE_TOKENS[String(token).toLowerCase()] : null;
+  if (verifying && chainId === 8453 && !known && kind !== "permit2")
+    addFlag("unknown_token_contract", "info", "verifyingContract is not a well-known Base token (USDC/WETH/cbETH/cbBTC). Confirm it is the token contract you expect; lookalike tokens exist.", "typed_data", 5);
+
+  const score = Math.min(100, flags.reduce((s, f) => s + (f.score_contribution || 0), 0));
+  const amountHuman = amount !== null && meta?.decimals !== null && meta?.decimals !== undefined ? atomicHuman(amount, meta.decimals) : null;
+  const explanation =
+    kind === "erc20_permit" ? `Signing grants ${spender} permission to spend up to ${amountHuman ?? amount?.toString() ?? "?"} ${meta?.symbol || "tokens"} from ${owner || "the owner"} via ERC-20 permit, until the deadline. It does not move funds by itself, but the spender can then transferFrom at any time before expiry.` :
+    kind === "eip3009_authorization" ? `Signing authorizes a one-time transfer of ${amountHuman ?? amount?.toString() ?? "?"} ${meta?.symbol || "tokens"} from ${owner || "the sender"} to ${spender} (EIP-3009, the same mechanism x402 payments use). Once submitted on-chain the transfer executes; it is not a standing allowance.` :
+    kind === "permit2" ? `Signing grants ${spender} a Permit2 allowance to spend ${amountHuman ?? amount?.toString() ?? "?"} ${meta?.symbol || "tokens"} (per-token amounts/expirations in details) until expiration. Permit2 allowances are separate from ERC-20 allowances and must be revoked separately.` :
+    `Signing typed data of type ${primaryType} for domain "${domain.name || "unknown"}". Fields are decoded below; no recognized spending pattern was matched, which does not mean it is harmless.`;
+  const fields = { primary_type: primaryType, recognized_kind: kind, domain_name: domain.name || null, domain_version: domain.version || null,
+    chain_id: chainId, verifying_contract: verifying, token, token_symbol: meta?.symbol || null, token_name: meta?.name || null,
+    owner, spender_or_recipient: spender, amount_atomic: amount?.toString() ?? null, amount_human: amountHuman,
+    deadline_unix: deadline?.toString() ?? null, deadline_iso: deadline !== null && deadline < 4102444800n ? new Date(Number(deadline) * 1000).toISOString() : null,
+    spender_is_contract: spenderCheck?.ok ? spenderCheck.contract : null,
+    verifying_is_contract: verifyingCheck?.ok ? verifyingCheck.contract : null };
+  const free = { service: "groundmemo", check: "eip712_signature", tier: "free", ...fields, explanation,
+    risk_score: score, top_red_flags: flags.slice(0, 3), red_flag_count: flags.length,
+    sources, paid_full_check: signPaidInfo(), disclaimer: TX_DISCLAIMER };
+  const full = { service: "groundmemo", check: "eip712_signature", tier: "full", ...fields, explanation,
+    risk_score: score, red_flags: flags, scoring_reasons: reasons,
+    message_fields: msg, permit2_details: details,
+    checks: { spender: spenderCheck, verifying_contract: verifyingCheck, token_metadata: meta },
+    next_steps: ["If any danger flag is present, do not sign until you can explain it.",
+      "After signing a permit, verify the resulting allowance with GET /api/allowance/check and revoke when done."],
+    sources, source_trace: trace,
+    degraded_sources: Object.entries(sources).filter(([, v]) => v !== "ok").map(([k, v]) => ({ source: k, status: v })),
+    disclaimer: TX_DISCLAIMER };
+  return { free, full, sources };
+}
+
+// ----- 2) 簽名前交易模擬 -----
+const SIM_RESOURCE_DESCRIPTION =
+  "GroundMemo full pre-signing transaction simulation for AI agents on Base: eth_call + gas estimation against latest Base state, would-revert detection with decoded revert reason, calldata selector decoding (approve/transfer/permit/deposit/withdraw/multicall and more), unlimited-approve and EOA-target red flags with per-item reasons and source trace. Check a transaction before signing it. Informational only, not a safety guarantee.";
+const simPaidInfo = () => shopPaidInfo("simulate",
+  "GET /api/simulate/check/full?to=<contract>&data=<0x_calldata>[&from=<wallet>&value=<wei>]", "GET /api/simulate/check?to=<contract>&data=<0x_calldata>",
+  "simulation outcome, decoded revert reason, calldata argument decoding, gas estimate, target contract check, all red flags with reasons, source trace");
+const simBazaarExtension = () => shopBazaar(
+  { input: { to: X402_ASSET, data: "0x095ea7b3" },
+    output: { service: "groundmemo", check: "tx_simulation", tier: "full", would_succeed: true, risk_score: 10, red_flags: [], disclaimer: TX_DISCLAIMER } },
+  { to: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$", description: "Target contract address on Base." },
+    data: { type: "string", pattern: "^0x([0-9a-fA-F]{2})*$", maxLength: 50000, description: "Calldata hex (0x...). Use 0x for a plain transfer." },
+    from: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$", description: "Optional sender wallet; improves simulation accuracy (balances/allowances)." },
+    value: { type: "string", pattern: "^[0-9]+$", description: "Optional native ETH value in wei (decimal string)." } },
+  ["to", "data"]);
+const SELECTORS = {
+  "0xa9059cbb": "transfer(address,uint256)", "0x23b872dd": "transferFrom(address,address,uint256)",
+  "0x095ea7b3": "approve(address,uint256)", "0xd505accf": "permit(address,address,uint256,uint256,uint8,bytes32,bytes32)",
+  "0x6e553f65": "deposit(uint256,address)", "0xb460af94": "withdraw(uint256,address,address)",
+  "0xba087652": "redeem(uint256,address,address)", "0xac9650d8": "multicall(bytes[])",
+  "0x38ed1739": "swapExactTokensForTokens(uint256,uint256,address[],address,uint256)",
+  "0x04e45aaf": "exactInputSingle((address,address,uint24,address,uint256,uint256,uint160))",
+  "0xa22cb465": "setApprovalForAll(address,bool)", "0x42842e0e": "safeTransferFrom(address,address,uint256)",
+  "0xd0e30db0": "deposit()", "0x2e1a7d4d": "withdraw(uint256)",
+};
+function decodeRevert(data) {
+  if (!data || data === "0x") return null;
+  if (data.startsWith("0x08c379a0")) { const s = decodeString("0x" + data.slice(10)); return s ? `Error("${s}")` : "Error(string)"; }
+  if (data.startsWith("0x4e487b71")) { const c = wordUint(data.slice(0, 2) + data.slice(10).padStart(64, "0"), 0); return `Panic(${c?.toString() ?? "?"})`; }
+  return `custom error ${data.slice(0, 10)}`;
+}
+function validateSimInput(q) {
+  const to = q.get("to") || "", data = q.get("data") || "0x", from = q.get("from"), value = q.get("value");
+  if (!EVM_RE.test(to)) return { error: "invalid_to", message: "Expected ?to=<Base contract address 0x+40hex>." };
+  if (!/^0x([0-9a-fA-F]{2})*$/.test(data) || data.length > 50000) return { error: "invalid_data", message: "Expected ?data=<0x calldata hex>, max 50000 chars." };
+  if (from && !EVM_RE.test(from)) return { error: "invalid_from", message: "from must be a 0x+40hex address." };
+  if (value && !/^[0-9]{1,30}$/.test(value)) return { error: "invalid_value", message: "value must be a decimal wei string." };
+  return { to, data: data.toLowerCase(), from: from || null, value: value || "0" };
+}
+async function simulateCheckData(input) {
+  const flags = [], reasons = [], trace = [], sources = {};
+  const addFlag = (flag, level, detail, source, score) => { flags.push({ flag, level, detail, source, score_contribution: score }); reasons.push({ item: flag, reason: detail, source }); };
+  const selector = input.data.length >= 10 ? input.data.slice(0, 10) : null;
+  const fnName = selector ? SELECTORS[selector] || null : null;
+  const argsHex = selector ? "0x" + input.data.slice(10) : "0x";
+  let decoded = null;
+  if (fnName === "approve(address,uint256)") {
+    const spender = wordAddr(argsHex, 0), amt = wordUint(argsHex, 1);
+    decoded = { spender, amount_atomic: amt?.toString() ?? null };
+    if (amt !== null && (amt === MAX_UINT256 || amt >= (1n << 255n)))
+      addFlag("unlimited_approve", "danger", `This transaction approves ${spender} to spend an unlimited amount of the token at ${input.to}. Prefer an exact-amount approval and revoke afterwards.`, "calldata", 45);
+    else if (amt !== null && amt > 0n)
+      addFlag("token_approval", "info", `This transaction grants ${spender} an allowance of ${amt.toString()} atomic units of the token at ${input.to}. Check it later with /api/allowance/check.`, "calldata", 5);
+  } else if (fnName === "transfer(address,uint256)") {
+    decoded = { recipient: wordAddr(argsHex, 0), amount_atomic: wordUint(argsHex, 1)?.toString() ?? null };
+  } else if (fnName === "transferFrom(address,address,uint256)") {
+    decoded = { from: wordAddr(argsHex, 0), recipient: wordAddr(argsHex, 1), amount_atomic: wordUint(argsHex, 2)?.toString() ?? null };
+  } else if (fnName === "setApprovalForAll(address,bool)") {
+    decoded = { operator: wordAddr(argsHex, 0), approved: wordUint(argsHex, 1) === 1n };
+    if (decoded.approved) addFlag("approval_for_all", "danger", `This grants ${decoded.operator} operator rights over ALL tokens in this collection/contract. This is a common drain pattern.`, "calldata", 45);
+  } else if (fnName === "permit(address,address,uint256,uint256,uint8,bytes32,bytes32)") {
+    decoded = { owner: wordAddr(argsHex, 0), spender: wordAddr(argsHex, 1), amount_atomic: wordUint(argsHex, 2)?.toString() ?? null, deadline: wordUint(argsHex, 3)?.toString() ?? null };
+  } else if (fnName && fnName.startsWith("deposit(")) {
+    decoded = { amount_atomic: wordUint(argsHex, 0)?.toString() ?? null, receiver: wordAddr(argsHex, 1) };
+  } else if (fnName && (fnName.startsWith("withdraw(") || fnName.startsWith("redeem("))) {
+    decoded = { amount_atomic: wordUint(argsHex, 0)?.toString() ?? null, receiver: wordAddr(argsHex, 1), owner: wordAddr(argsHex, 2) };
+  }
+  if (selector && !fnName)
+    addFlag("unknown_selector", "info", `Calldata selector ${selector} is not in GroundMemo's known-function list; the call's intent could not be decoded. Verify the contract and method yourself.`, "calldata", 10);
+  if (BigInt(input.value) > 0n)
+    addFlag("sends_native_eth", "info", `This transaction also sends ${atomicHuman(BigInt(input.value), 18)} ETH to ${input.to}.`, "calldata", 5);
+
+  const callObj = { to: input.to, data: input.data, value: "0x" + BigInt(input.value).toString(16) };
+  if (input.from) callObj.from = input.from;
+  const callR = await rpcCall("eth_call", [callObj, "latest"]);
+  const gasR = await rpcCall("eth_estimateGas", [callObj]);
+  const codeR = await isContract(input.to);
+  const blockR = await rpcCall("eth_blockNumber", []);
+  sources.base_rpc = callR.ok || gasR.ok ? "ok" : "unavailable";
+  trace.push({ source: "base_rpc", endpoint: "eth_call + eth_estimateGas + eth_getCode (Base latest)", status: sources.base_rpc, contributed: ["would_succeed", "revert_reason", "gas_estimate", "target_is_contract"] });
+  if (!callR.ok && !gasR.ok) return { error: true, sources };
+  const revertData = !callR.ok ? (callR.errorData || null) : null;
+  const wouldSucceed = callR.ok;
+  if (!wouldSucceed)
+    addFlag("would_revert", "warn", `Simulated against latest Base state, this call reverts${callR.error ? `: ${callR.error}` : ""}. Sending it as-is would likely fail and still cost gas. Common causes: insufficient balance/allowance, wrong parameters, or a paused contract.`, "base_rpc", 20);
+  if (codeR.ok && !codeR.contract && input.data !== "0x")
+    addFlag("target_is_eoa", "warn", "Target has no contract code on Base but calldata is non-empty; the call does nothing useful and any ETH sent goes to a plain wallet.", "base_rpc", 25);
+  const gas = gasR.ok ? Number(BigInt(gasR.result)) : null;
+  if (gas !== null && gas > 2000000)
+    addFlag("very_high_gas", "warn", `Estimated gas is about ${gas.toLocaleString("en-US")}, unusually high; the call may loop over many items or be mis-parameterized.`, "base_rpc", 10);
+  if (!input.from)
+    addFlag("no_sender_given", "info", "No from address given; simulation ran without a real sender, so balance/allowance-dependent paths may differ when you sign. Pass &from=<wallet> for a closer simulation.", "input", 0);
+
+  const score = Math.min(100, flags.reduce((s, f) => s + (f.score_contribution || 0), 0));
+  const fields = { chain: "base", chain_id: 8453, to: input.to, from: input.from, value_wei: input.value,
+    selector, function: fnName, decoded_args: decoded, would_succeed: wouldSucceed,
+    gas_estimate: gas, target_is_contract: codeR.ok ? codeR.contract : null,
+    block_number: blockR.ok ? Number(BigInt(blockR.result)) : null };
+  const free = { service: "groundmemo", check: "tx_simulation", tier: "free", ...fields,
+    risk_score: score, top_red_flags: flags.slice(0, 3), red_flag_count: flags.length,
+    sources, paid_full_check: simPaidInfo(), disclaimer: TX_DISCLAIMER };
+  const full = { service: "groundmemo", check: "tx_simulation", tier: "full", ...fields,
+    risk_score: score, red_flags: flags, scoring_reasons: reasons,
+    simulation: { eth_call_ok: callR.ok, return_data: callR.ok ? callR.result : null,
+      revert_error: callR.ok ? null : callR.error || null, revert_decoded: decodeRevert(revertData),
+      estimate_gas_ok: gasR.ok, estimate_gas_error: gasR.ok ? null : gasR.error || null },
+    limits: "eth_call at latest state only: no state overrides, no internal-call trace, no balance-change diff. State can change between simulation and inclusion; a passing simulation does not guarantee the signed transaction succeeds or is safe.",
+    sources, source_trace: trace,
+    degraded_sources: Object.entries(sources).filter(([, v]) => v !== "ok").map(([k, v]) => ({ source: k, status: v })),
+    disclaimer: TX_DISCLAIMER };
+  return { free, full, sources };
+}
+
+// ----- 3) Allowance 授權檢查 -----
+const ALLOWANCE_RESOURCE_DESCRIPTION =
+  "GroundMemo full token allowance check for AI agents on Base: ERC-20 allowance and Permit2 allowance for an owner/spender pair, balance comparison, unlimited-approval red flags with per-item reasons, and an unsigned revoke transaction (approve spender 0) you sign yourself. Check and clean up approvals after trading or depositing. Informational only, not a safety guarantee.";
+const allowancePaidInfo = () => shopPaidInfo("allowance",
+  "GET /api/allowance/check/full?owner=<wallet>&spender=<contract>[&token=<token>]", "GET /api/allowance/check?owner=<wallet>&spender=<contract>[&token=<token>]",
+  "exact ERC-20 + Permit2 allowance amounts and expirations, balance comparison, spender contract check, all red flags with reasons, unsigned revoke transaction plan, source trace");
+const allowanceBazaarExtension = () => shopBazaar(
+  { input: { owner: PAY_TO, spender: PERMIT2, token: X402_ASSET },
+    output: { service: "groundmemo", check: "token_allowance", tier: "full", allowance_atomic: "0", risk_score: 0, red_flags: [], disclaimer: TX_DISCLAIMER } },
+  { owner: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$", description: "Wallet that granted the allowance." },
+    spender: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$", description: "Spender contract/wallet to check." },
+    token: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$", description: "Token contract on Base (default Base USDC)." } },
+  ["owner", "spender"]);
+function validateAllowanceInput(q) {
+  const owner = q.get("owner") || "", spender = q.get("spender") || "", token = q.get("token") || X402_ASSET;
+  if (!EVM_RE.test(owner)) return { error: "invalid_owner", message: "Expected ?owner=<wallet 0x+40hex>." };
+  if (!EVM_RE.test(spender)) return { error: "invalid_spender", message: "Expected ?spender=<contract 0x+40hex>." };
+  if (!EVM_RE.test(token)) return { error: "invalid_token", message: "token must be a Base token contract 0x+40hex (default Base USDC)." };
+  return { owner, spender, token };
+}
+async function allowanceCheckData(input) {
+  const flags = [], reasons = [], trace = [], sources = {};
+  const addFlag = (flag, level, detail, source, score) => { flags.push({ flag, level, detail, source, score_contribution: score }); reasons.push({ item: flag, reason: detail, source }); };
+  const allowR = await ethCall(input.token, "0xdd62ed3e" + padAddr(input.owner) + padAddr(input.spender));
+  const balR = await ethCall(input.token, "0x70a08231" + padAddr(input.owner));
+  const p2R = await ethCall(PERMIT2, "0x927da105" + padAddr(input.owner) + padAddr(input.token) + padAddr(input.spender));
+  const spenderCode = await isContract(input.spender);
+  const meta = await tokenMeta(input.token);
+  sources.base_rpc = allowR.ok ? "ok" : "unavailable";
+  trace.push({ source: "base_rpc", endpoint: "eth_call allowance/balanceOf + Permit2 allowance + eth_getCode (Base)", status: sources.base_rpc, contributed: ["allowance", "balance", "permit2_allowance", "spender_is_contract"] });
+  if (!allowR.ok) return { error: true, sources };
+  const allowance = wordUint(allowR.result, 0) ?? 0n;
+  const balance = balR.ok ? wordUint(balR.result, 0) : null;
+  const p2Amount = p2R.ok ? wordUint(p2R.result, 0) : null;
+  const p2Expiration = p2R.ok ? wordUint(p2R.result, 1) : null;
+  const p2Nonce = p2R.ok ? wordUint(p2R.result, 2) : null;
+  const dec = meta.decimals;
+  if (allowance === MAX_UINT256 || allowance >= (1n << 255n))
+    addFlag("unlimited_allowance", "danger", `${input.spender} can spend an unlimited amount of ${meta.symbol || "this token"} from ${input.owner}. If the spender is compromised, the whole balance can be drained. Revoke or reduce it.`, "base_rpc", 50);
+  else if (allowance > 0n && balance !== null && allowance > balance)
+    addFlag("allowance_exceeds_balance", "warn", `Allowance (${atomicHuman(allowance, dec) ?? allowance.toString()} ${meta.symbol || ""}) exceeds current balance (${atomicHuman(balance, dec) ?? balance.toString()}); future deposits are also exposed until it is reduced.`, "base_rpc", 20);
+  else if (allowance > 0n)
+    addFlag("active_allowance", "info", `${input.spender} can still spend up to ${atomicHuman(allowance, dec) ?? allowance.toString()} ${meta.symbol || "tokens"} from ${input.owner}. Revoke when the task is done.`, "base_rpc", 5);
+  if (p2Amount !== null && p2Amount > 0n) {
+    const expIso = p2Expiration !== null && p2Expiration > 0n && p2Expiration < 4102444800n ? new Date(Number(p2Expiration) * 1000).toISOString() : null;
+    if (p2Amount === MAX_UINT160)
+      addFlag("unlimited_permit2_allowance", "danger", `Permit2 allowance for ${input.spender} is the maximum uint160 (effectively unlimited)${expIso ? ` until ${expIso}` : ""}. Permit2 allowances are separate from ERC-20 allowances.`, "base_rpc", 45);
+    else
+      addFlag("active_permit2_allowance", "warn", `Permit2 allowance of ${atomicHuman(p2Amount, dec) ?? p2Amount.toString()} ${meta.symbol || "tokens"} to ${input.spender}${expIso ? ` until ${expIso}` : ""}. Check Permit2 separately when cleaning approvals.`, "base_rpc", 15);
+  }
+  if (spenderCode.ok && !spenderCode.contract && allowance > 0n)
+    addFlag("spender_is_eoa", "warn", "Spender has no contract code on Base (plain wallet) yet holds an allowance. Approving a personal wallet is a common drain pattern; revoke unless you know exactly why.", "base_rpc", 25);
+  if (allowance === 0n && (p2Amount === null || p2Amount === 0n))
+    reasons.push({ item: "no_allowance", reason: "No ERC-20 or Permit2 allowance found for this owner/spender/token on Base at latest state.", source: "base_rpc" });
+
+  const score = Math.min(100, flags.reduce((s, f) => s + (f.score_contribution || 0), 0));
+  const fields = { chain: "base", chain_id: 8453, owner: input.owner, spender: input.spender, token: input.token,
+    token_symbol: meta.symbol, token_name: meta.name, token_decimals: dec,
+    allowance_atomic: allowance.toString(), allowance_human: atomicHuman(allowance, dec),
+    balance_atomic: balance?.toString() ?? null, balance_human: balance !== null ? atomicHuman(balance, dec) : null,
+    permit2_allowance_atomic: p2Amount?.toString() ?? null,
+    permit2_allowance_human: p2Amount !== null ? atomicHuman(p2Amount, dec) : null,
+    permit2_expiration_unix: p2Expiration?.toString() ?? null,
+    spender_is_contract: spenderCode.ok ? spenderCode.contract : null };
+  const free = { service: "groundmemo", check: "token_allowance", tier: "free", ...fields,
+    risk_score: score, top_red_flags: flags.slice(0, 3), red_flag_count: flags.length,
+    sources, paid_full_check: allowancePaidInfo(), disclaimer: TX_DISCLAIMER };
+  const full = { service: "groundmemo", check: "token_allowance", tier: "full", ...fields,
+    risk_score: score, red_flags: flags, scoring_reasons: reasons,
+    permit2: { contract: PERMIT2, amount_atomic: p2Amount?.toString() ?? null,
+      expiration_unix: p2Expiration?.toString() ?? null, nonce: p2Nonce?.toString() ?? null,
+      note: "Permit2 allowance is separate from ERC-20 allowance; revoking one does not revoke the other." },
+    revoke_plan: allowance > 0n ? {
+      description: "Unsigned ERC-20 revoke transaction. Sign and send it yourself from the owner wallet; GroundMemo never signs or sends for you.",
+      chain_id: 8453, to: input.token, value: "0",
+      data: "0x095ea7b3" + padAddr(input.spender) + "0".repeat(64),
+      function: "approve(address,uint256)", args: { spender: input.spender, amount: "0" },
+    } : null,
+    sources, source_trace: trace,
+    degraded_sources: Object.entries(sources).filter(([, v]) => v !== "ok").map(([k, v]) => ({ source: k, status: v })),
+    disclaimer: TX_DISCLAIMER };
+  return { free, full, sources };
+}
+
+
 // ---------- discovery (openapi.json / .well-known/x402) ----------
 const ORIGIN = "https://groundmemo-muse.lovekry19950411.workers.dev";
+const BufferishB64 = (o) => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 function openApiDoc() {
   const mintParam = { name: "mint", in: "path", required: true, description: "Solana token mint address (base58).", schema: { type: "string", pattern: "^[1-9A-HJ-NP-Za-km-z]{32,44}$" }, example: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v" };
   const memoSchema = { type: "object", properties: { service: { type: "string" }, tier: { type: "string" }, mint: { type: "string" }, risk_score: { type: ["number", "null"] }, disclaimer: { type: "string" } } };
@@ -2266,10 +2677,10 @@ function openApiDoc() {
     openapi: "3.1.0",
     info: {
       title: "GroundMemo",
-      version: "0.6.1",
-      description: "Pre-transaction due-diligence API for AI agents: Solana and Base token memos, x402 seller checks (check a service before paying it), npm package supply-chain checks (check a package before installing it), and Base Earn vault checks (check a yield vault before depositing, with Merkl trailing-24h average reward APR; full check can build an unsigned deposit plan you sign yourself, no custody, no referral fee currently). Free tier: risk score and top 3 red flags. Paid full token memo: US$0.05 via x402 (Base USDC); paid full seller/package/earn check: US$0.01. MCP endpoint: POST /mcp. Builder Code: " + BUILDER_CODE + ". Informational only, not investment advice or a safety guarantee.",
+      version: "0.7.0",
+      description: "Pre-transaction due-diligence API for AI agents: Solana and Base token memos, x402 seller checks (check a service before paying it), npm package supply-chain checks (check a package before installing it), Base Earn vault checks (check a yield vault before depositing, with Merkl trailing-24h average reward APR; full check can build an unsigned deposit plan you sign yourself, no custody, no referral fee currently), and Base transaction-safety checks: EIP-712/permit signature explainer, pre-signing transaction simulation, and ERC-20 + Permit2 allowance checks with unsigned revoke plans. Free tier: risk score and top 3 red flags. Paid full token memo: US$0.05 via x402 (Base USDC); paid full seller/package/earn/sign/simulate/allowance check: US$0.01. MCP endpoint: POST /mcp. Builder Code: " + BUILDER_CODE + ". Informational only, not investment advice or a safety guarantee.",
       contact: { name: "GroundMemo", url: "https://github.com/lovekry19950411-wu/groundmemo" },
-      "x-guidance": "Before depositing into a Base Earn yield vault, check it first: GET /api/earn/check?asset=USDC (free) or the full check GET /api/earn/check/full?asset=USDC&address=<wallet>&amount=<whole_units> (US$0.01 via x402; vault APY/TVL/withdrawal/fees, Merkl campaign detail and claimable rewards, risk flags with reasons, and an unsigned deposit plan you sign yourself - no custody, no referral fee currently, APY/reward APR variable). Before paying any x402 service, check the seller first: GET /api/seller/check?url=<service_url> (free) or the full cross-check GET /api/seller/check/full?url=<service_url> (US$0.01 via x402). Before installing an npm package, check it: GET /api/package/check?ecosystem=npm&name=<package> (free) or the full check GET /api/package/check/full?ecosystem=npm&name=<package> (US$0.01 via x402, known vulnerabilities + supply-chain flags with reasons). For tokens, start with the free memo for a quick risk score and top red flags: GET /api/memo/{mint} for Solana, GET /api/base/memo/{address} for Base. Before buying, listing, or accepting a token, buy the full memo (US$0.05 via x402 v2, exact scheme, Base USDC on eip155:8453): GET /api/memo/full/{mint} or GET /api/base/memo/full/{address}. Call unpaid first to receive HTTP 402 with a PAYMENT-REQUIRED header, sign, then retry with PAYMENT-SIGNATURE. MCP clients can POST /mcp (initialize, tools/list, tools/call). See /llms.txt for a plain-text summary. Informational only, not investment advice; a low score does not mean a token or package is safe.",
+      "x-guidance": "Before signing any EIP-712 typed data on Base (Permit, TransferWithAuthorization, Permit2), decode it first: GET /api/sign/check?payload=<base64url_json> (free) or /api/sign/check/full (US$0.01). Before sending a Base transaction, simulate it: GET /api/simulate/check?to=<contract>&data=<0x_calldata>&from=<wallet> (free) or /full (US$0.01). After trading or depositing, check leftover approvals: GET /api/allowance/check?owner=<wallet>&spender=<contract> (free) or /full (US$0.01, includes unsigned revoke plan). Before depositing into a Base Earn yield vault, check it first: GET /api/earn/check?asset=USDC (free) or the full check GET /api/earn/check/full?asset=USDC&address=<wallet>&amount=<whole_units> (US$0.01 via x402; vault APY/TVL/withdrawal/fees, Merkl campaign detail and claimable rewards, risk flags with reasons, and an unsigned deposit plan you sign yourself - no custody, no referral fee currently, APY/reward APR variable). Before paying any x402 service, check the seller first: GET /api/seller/check?url=<service_url> (free) or the full cross-check GET /api/seller/check/full?url=<service_url> (US$0.01 via x402). Before installing an npm package, check it: GET /api/package/check?ecosystem=npm&name=<package> (free) or the full check GET /api/package/check/full?ecosystem=npm&name=<package> (US$0.01 via x402, known vulnerabilities + supply-chain flags with reasons). For tokens, start with the free memo for a quick risk score and top red flags: GET /api/memo/{mint} for Solana, GET /api/base/memo/{address} for Base. Before buying, listing, or accepting a token, buy the full memo (US$0.05 via x402 v2, exact scheme, Base USDC on eip155:8453): GET /api/memo/full/{mint} or GET /api/base/memo/full/{address}. Call unpaid first to receive HTTP 402 with a PAYMENT-REQUIRED header, sign, then retry with PAYMENT-SIGNATURE. MCP clients can POST /mcp (initialize, tools/list, tools/call). See /llms.txt for a plain-text summary. Informational only, not investment advice; a low score does not mean a token or package is safe.",
     },
     servers: [{ url: ORIGIN }],
     // ownershipProofs must be an EIP-191 personal_sign of ORIGIN by the payTo wallet;
@@ -2282,6 +2693,9 @@ function openApiDoc() {
       { name: "Seller", description: "x402 seller due-diligence: check a service before paying it" },
       { name: "Package", description: "npm package supply-chain due-diligence: check a package before installing it" },
       { name: "Earn", description: "Base Earn vault due-diligence: check a yield vault before depositing" },
+      { name: "Sign", description: "EIP-712/permit signature explainer: decode typed data before signing" },
+      { name: "Simulate", description: "Pre-signing Base transaction simulation: would it revert, what does calldata do" },
+      { name: "Allowance", description: "ERC-20 + Permit2 allowance check with unsigned revoke plan" },
     ],
     paths: {
       "/api/memo/{mint}": { get: {
@@ -2382,6 +2796,75 @@ function openApiDoc() {
           "402": { description: "Payment required: PAYMENT-REQUIRED header carries x402 v2 terms (exact, eip155:8453, Base USDC, amount 10000 atomic, payTo " + PAY_TO + ")." },
         },
       } },
+      "/api/sign/check": { get: {
+        operationId: "freeSignCheck", summary: "Free EIP-712 signature explainer (Permit/TransferWithAuthorization/Permit2)", tags: ["Sign"],
+        description: "Free pre-signing decode of EIP-712 typed data on Base: who can spend whose tokens, how much, deadline, chainId/verifyingContract and spender checks, risk score + top 3 red flags. No payment or API key.",
+        parameters: [{ name: "payload", in: "query", required: true, description: "Typed data as base64url-encoded JSON ({domain, primaryType, types, message}) or URL-encoded JSON.", schema: { type: "string", maxLength: 20000 } }],
+        responses: { "200": { description: "Free signature check JSON", content: { "application/json": { schema: memoSchema } } } },
+      } },
+      "/api/sign/check/full": { get: {
+        operationId: "fullSignCheck", summary: "Paid full EIP-712 signature explainer (x402, US$0.01)", tags: ["Sign"],
+        description: SIGN_RESOURCE_DESCRIPTION,
+        parameters: [{ name: "payload", in: "query", required: true, description: "Typed data as base64url-encoded JSON or URL-encoded JSON.", schema: { type: "string", maxLength: 20000 } }],
+        security: [{ x402: [] }],
+        "x-payment-info": { price: { mode: "fixed", currency: "USD", amount: "0.01" }, protocols: [{ x402: {} }] },
+        responses: {
+          "200": { description: "Full signature check JSON after x402 settlement", content: { "application/json": { schema: memoSchema } } },
+          "402": { description: "Payment required: PAYMENT-REQUIRED header carries x402 v2 terms (exact, eip155:8453, Base USDC, amount 10000 atomic, payTo " + PAY_TO + ")." },
+        },
+      } },
+      "/api/simulate/check": { get: {
+        operationId: "freeSimulateCheck", summary: "Free pre-signing Base transaction simulation (eth_call + gas estimate)", tags: ["Simulate"],
+        description: "Free simulation of a Base transaction before signing: would it revert, selector decoding, unlimited-approve flags, gas estimate, risk score + top 3 red flags. No payment or API key.",
+        parameters: [
+          { name: "to", in: "query", required: true, description: "Target contract on Base.", schema: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$" }, example: X402_ASSET },
+          { name: "data", in: "query", required: true, description: "Calldata hex 0x...", schema: { type: "string", pattern: "^0x([0-9a-fA-F]{2})*$", maxLength: 50000 }, example: "0x095ea7b3" },
+          { name: "from", in: "query", required: false, description: "Sender wallet for closer simulation.", schema: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$" } },
+          { name: "value", in: "query", required: false, description: "Native ETH value in wei (decimal).", schema: { type: "string", pattern: "^[0-9]+$" } },
+        ],
+        responses: { "200": { description: "Free simulation JSON", content: { "application/json": { schema: memoSchema } } } },
+      } },
+      "/api/simulate/check/full": { get: {
+        operationId: "fullSimulateCheck", summary: "Paid full pre-signing transaction simulation (x402, US$0.01)", tags: ["Simulate"],
+        description: SIM_RESOURCE_DESCRIPTION,
+        parameters: [
+          { name: "to", in: "query", required: true, description: "Target contract on Base.", schema: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$" }, example: X402_ASSET },
+          { name: "data", in: "query", required: true, description: "Calldata hex 0x...", schema: { type: "string", pattern: "^0x([0-9a-fA-F]{2})*$", maxLength: 50000 } },
+          { name: "from", in: "query", required: false, description: "Sender wallet.", schema: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$" } },
+          { name: "value", in: "query", required: false, description: "Native ETH value in wei (decimal).", schema: { type: "string", pattern: "^[0-9]+$" } },
+        ],
+        security: [{ x402: [] }],
+        "x-payment-info": { price: { mode: "fixed", currency: "USD", amount: "0.01" }, protocols: [{ x402: {} }] },
+        responses: {
+          "200": { description: "Full simulation JSON after x402 settlement", content: { "application/json": { schema: memoSchema } } },
+          "402": { description: "Payment required: PAYMENT-REQUIRED header carries x402 v2 terms (exact, eip155:8453, Base USDC, amount 10000 atomic, payTo " + PAY_TO + ")." },
+        },
+      } },
+      "/api/allowance/check": { get: {
+        operationId: "freeAllowanceCheck", summary: "Free ERC-20 + Permit2 allowance check on Base", tags: ["Allowance"],
+        description: "Free check of leftover token approvals: ERC-20 allowance, Permit2 allowance, balance comparison, unlimited-approval flags, risk score + top 3 red flags. Token defaults to Base USDC. No payment or API key.",
+        parameters: [
+          { name: "owner", in: "query", required: true, description: "Wallet that granted the allowance.", schema: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$" } },
+          { name: "spender", in: "query", required: true, description: "Spender contract/wallet.", schema: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$" } },
+          { name: "token", in: "query", required: false, description: "Token contract on Base (default Base USDC).", schema: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$" }, example: X402_ASSET },
+        ],
+        responses: { "200": { description: "Free allowance check JSON", content: { "application/json": { schema: memoSchema } } } },
+      } },
+      "/api/allowance/check/full": { get: {
+        operationId: "fullAllowanceCheck", summary: "Paid full allowance check with unsigned revoke plan (x402, US$0.01)", tags: ["Allowance"],
+        description: ALLOWANCE_RESOURCE_DESCRIPTION,
+        parameters: [
+          { name: "owner", in: "query", required: true, description: "Wallet that granted the allowance.", schema: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$" } },
+          { name: "spender", in: "query", required: true, description: "Spender contract/wallet.", schema: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$" } },
+          { name: "token", in: "query", required: false, description: "Token contract on Base (default Base USDC).", schema: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$" }, example: X402_ASSET },
+        ],
+        security: [{ x402: [] }],
+        "x-payment-info": { price: { mode: "fixed", currency: "USD", amount: "0.01" }, protocols: [{ x402: {} }] },
+        responses: {
+          "200": { description: "Full allowance check JSON after x402 settlement", content: { "application/json": { schema: memoSchema } } },
+          "402": { description: "Payment required: PAYMENT-REQUIRED header carries x402 v2 terms (exact, eip155:8453, Base USDC, amount 10000 atomic, payTo " + PAY_TO + ")." },
+        },
+      } },
       "/api/memo/full/{mint}": { get: {
         operationId: "fullMemo", summary: "Paid full Solana token due-diligence memo (x402, US$0.05)", tags: ["Solana"],
         description: RESOURCE_DESCRIPTION,
@@ -2411,7 +2894,7 @@ function wellKnownX402() {
     mcp: ORIGIN + "/mcp",
     agentRegistration: ORIGIN + "/.well-known/agent-registration.json",
     ownershipProofs: [],
-    resources: [ORIGIN + "/api/memo/full/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", ORIGIN + "/api/base/memo/full/" + X402_ASSET, ORIGIN + "/api/seller/check/full?url=" + encodeURIComponent(ORIGIN + "/api/memo/full/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"), ORIGIN + "/api/package/check/full?ecosystem=npm&name=lodash", ORIGIN + "/api/earn/check/full?asset=USDC"],
+    resources: [ORIGIN + "/api/memo/full/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", ORIGIN + "/api/base/memo/full/" + X402_ASSET, ORIGIN + "/api/seller/check/full?url=" + encodeURIComponent(ORIGIN + "/api/memo/full/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"), ORIGIN + "/api/package/check/full?ecosystem=npm&name=lodash", ORIGIN + "/api/earn/check/full?asset=USDC", ORIGIN + "/api/sign/check/full?payload=" + encodeURIComponent(BufferishB64({domain:{name:"USD Coin",version:"2",chainId:8453,verifyingContract:X402_ASSET},primaryType:"Permit",types:{},message:{owner:PAY_TO,spender:PERMIT2,value:"1000000",nonce:0,deadline:4102444800}})), ORIGIN + "/api/simulate/check/full?to=" + X402_ASSET + "&data=0x095ea7b3" + "0".repeat(128), ORIGIN + "/api/allowance/check/full?owner=" + PAY_TO + "&spender=" + PERMIT2],
     endpoints: [
       { method: "GET", path: "/api/memo/{mint}", price: "free", description: "Risk score + top 3 red flags" },
       { method: "GET", path: "/api/memo/full/{mint}", price: "0.05", currency: "USD", protocol: "x402", network: X402_NETWORK, asset: X402_ASSET, payTo: PAY_TO, description: "Full Solana due-diligence memo" },
@@ -2423,6 +2906,12 @@ function wellKnownX402() {
       { method: "GET", path: "/api/package/check/full?ecosystem=npm&name=<package>", price: "0.01", currency: "USD", protocol: "x402", network: X402_NETWORK, asset: X402_ASSET, payTo: PAY_TO, description: "Full npm package supply-chain due-diligence: OSV vulnerability detail, deprecation, maintainers, license, install scripts, tarball host, dependency counts, red flags with reasons" },
       { method: "GET", path: "/api/earn/check?asset=USDC", price: "free", description: "Base Earn vault check: simplified vault list with Merkl trailing-24h average reward APR, risk score + top 3 red flags" },
       { method: "GET", path: "/api/earn/check/full?asset=USDC&address=<wallet>&amount=<whole_units>", price: "0.01", currency: "USD", protocol: "x402", network: X402_NETWORK, asset: X402_ASSET, payTo: PAY_TO, description: "Full Base Earn vault due-diligence: APY/TVL/withdrawal/fees, Merkl campaign detail, red flags with reasons, source trace, unsigned deposit plan and Merkl claimable rewards when address+amount given (you sign, no custody, no referral fee currently)" },
+      { method: "GET", path: "/api/sign/check?payload=<base64url_json_typed_data>", price: "free", description: "EIP-712 signature explainer: Permit/TransferWithAuthorization/Permit2 decode, risk score + top 3 red flags" },
+      { method: "GET", path: "/api/sign/check/full?payload=<base64url_json_typed_data>", price: "0.01", currency: "USD", protocol: "x402", network: X402_NETWORK, asset: X402_ASSET, payTo: PAY_TO, description: "Full EIP-712 signature explainer: what signing grants, field decode, spender/verifyingContract checks, red flags with reasons" },
+      { method: "GET", path: "/api/simulate/check?to=<contract>&data=<0x_calldata>", price: "free", description: "Pre-signing Base transaction simulation: would-revert, selector decode, gas estimate, risk score + top 3 red flags" },
+      { method: "GET", path: "/api/simulate/check/full?to=<contract>&data=<0x_calldata>", price: "0.01", currency: "USD", protocol: "x402", network: X402_NETWORK, asset: X402_ASSET, payTo: PAY_TO, description: "Full transaction simulation: decoded revert reason, argument decoding, gas estimate, red flags with reasons" },
+      { method: "GET", path: "/api/allowance/check?owner=<wallet>&spender=<contract>", price: "free", description: "ERC-20 + Permit2 allowance check: amounts, balance comparison, unlimited-approval flags (token defaults to Base USDC)" },
+      { method: "GET", path: "/api/allowance/check/full?owner=<wallet>&spender=<contract>", price: "0.01", currency: "USD", protocol: "x402", network: X402_NETWORK, asset: X402_ASSET, payTo: PAY_TO, description: "Full allowance check: exact ERC-20 + Permit2 amounts/expirations, red flags with reasons, unsigned revoke transaction plan" },
     ],
     contact: { github: "https://github.com/lovekry19950411-wu/groundmemo", x: "https://x.com/OpenBotHQ" },
   };
@@ -2435,7 +2924,7 @@ function llmsTxt() {
   return [
     "# GroundMemo",
     "",
-    "> Pre-transaction due-diligence API for AI agents: Solana/Base token risk memos (full memo US$0.05), x402 seller checks - check a service before paying it (full check US$0.01), npm package supply-chain checks - check a package before installing it (full check US$0.01), and Base Earn vault checks - check a yield vault before depositing (full check US$0.01, unsigned deposit plan you sign yourself), all via x402 in Base USDC. Informational only, not investment advice or a safety guarantee.",
+    "> Pre-transaction due-diligence API for AI agents: Solana/Base token risk memos (full memo US$0.05), x402 seller checks - check a service before paying it (full check US$0.01), npm package supply-chain checks - check a package before installing it (full check US$0.01), Base Earn vault checks - check a yield vault before depositing (full check US$0.01, unsigned deposit plan you sign yourself), and Base transaction-safety checks: EIP-712/permit signature explainer, pre-signing transaction simulation, ERC-20 + Permit2 allowance checks (full checks US$0.01), all via x402 in Base USDC. Informational only, not investment advice or a safety guarantee.",
     "",
     "## Free endpoints (no API key)",
     `- GET ${ORIGIN}/api/memo/<solana_mint> - Solana risk score (0-100, higher=riskier) + top 3 red flags`,
@@ -2443,6 +2932,9 @@ function llmsTxt() {
     `- GET ${ORIGIN}/api/seller/check?url=<x402_service_url> - x402 seller check: live 402 price/payTo/network + Bazaar catalog presence`,
     `- GET ${ORIGIN}/api/package/check?ecosystem=npm&name=<package> - npm package supply-chain check: risk score + top 3 red flags, known-vulnerability count (optional &version=<semver>)`,
     `- GET ${ORIGIN}/api/earn/check?asset=USDC - Base Earn vault check: simplified vault list (30d APY, Merkl trailing-24h average reward APR for direct campaigns, TVL, withdrawal mode), risk score + top 3 red flags (asset defaults to USDC; optional &address=<wallet>&amount=<whole_units>)`,
+    `- GET ${ORIGIN}/api/sign/check?payload=<base64url_json_typed_data> - EIP-712 signature explainer before signing Permit/TransferWithAuthorization/Permit2 on Base: who can spend what, deadline, chain/contract checks, risk score + top 3 red flags`,
+    `- GET ${ORIGIN}/api/simulate/check?to=<contract>&data=<0x_calldata>&from=<wallet> - simulate a Base transaction before signing: would it revert, selector decode, gas estimate, risk score + top 3 red flags`,
+    `- GET ${ORIGIN}/api/allowance/check?owner=<wallet>&spender=<contract>&token=<token> - ERC-20 + Permit2 allowance check on Base (token defaults to USDC): amounts vs balance, unlimited-approval flags`,
     "",
     "## Paid endpoints (x402 v2, exact scheme, eip155:8453, Base USDC)",
     `- GET ${ORIGIN}/api/memo/full/<solana_mint> - full Solana memo US$0.05`,
@@ -2450,6 +2942,9 @@ function llmsTxt() {
     `- GET ${ORIGIN}/api/seller/check/full?url=<x402_service_url> - full seller check US$0.01: catalog-vs-live cross-check, Builder Code, openapi/well-known presence, risk flags with reasons`,
     `- GET ${ORIGIN}/api/package/check/full?ecosystem=npm&name=<package> - full package check US$0.01: OSV vulnerability detail, deprecation, maintainers, license, install scripts, tarball host, dependency counts, red flags with reasons`,
     `- GET ${ORIGIN}/api/earn/check/full?asset=USDC&address=<wallet>&amount=<whole_units> - full Base Earn vault check US$0.01: APY windows, TVL, withdrawal mode/lag, pause flags, fees, liquidity-data limits, Merkl campaign detail (trailing-24h average reward APR, not spot), red flags with reasons, source trace; with address+amount also an unsigned deposit plan and Merkl claimable rewards (pending separate). You sign it yourself; GroundMemo never holds funds/keys and currently charges no referral fee on such deposits. APY/reward APR variable and not guaranteed; not investment advice.`,
+    `- GET ${ORIGIN}/api/sign/check/full?payload=<base64url_json_typed_data> - full signature explainer US$0.01: plain-English grant explanation, field decode, spender/verifyingContract contract checks, all red flags with reasons`,
+    `- GET ${ORIGIN}/api/simulate/check/full?to=<contract>&data=<0x_calldata>&from=<wallet> - full simulation US$0.01: decoded revert reason, argument decoding, gas estimate, all red flags with reasons`,
+    `- GET ${ORIGIN}/api/allowance/check/full?owner=<wallet>&spender=<contract> - full allowance check US$0.01: exact ERC-20 + Permit2 amounts/expirations, all red flags with reasons, unsigned revoke transaction you sign yourself`,
     "How to pay: call unpaid to get HTTP 402 with a PAYMENT-REQUIRED header, sign the exact-scheme payment, retry with the PAYMENT-SIGNATURE header. Failed verification/settlement is not charged and returns no full memo.",
     `payTo: ${PAY_TO}`,
     `Builder Code: ${BUILDER_CODE}`,
@@ -2473,7 +2968,7 @@ function agentRegistration() {
     type: "https://eips.ethereum.org/EIPS/eip-8004#registration-v1",
     name: "GroundMemo",
     description:
-      "Pre-transaction due-diligence API for AI agents: Solana and Base token risk memos (full memo US$0.05), x402 seller checks, npm package supply-chain checks and Base Earn vault checks (full check US$0.01), via x402 in Base USDC. Informational only, not investment advice or a safety guarantee.",
+      "Pre-transaction due-diligence API for AI agents: Solana and Base token risk memos (full memo US$0.05), x402 seller checks, npm package supply-chain checks, Base Earn vault checks, EIP-712 signature explainer, pre-signing transaction simulation and allowance checks (full check US$0.01), via x402 in Base USDC. Informational only, not investment advice or a safety guarantee.",
     image: ORIGIN + "/favicon.svg",
     services: [
       { name: "web", endpoint: ORIGIN + "/" },
@@ -2524,9 +3019,33 @@ const MCP_TOOLS = [
     }, required: [] },
   },
   {
+    name: "groundmemo_sign_check",
+    description: "Free EIP-712 signature explainer: before signing Permit / TransferWithAuthorization / Permit2 typed data on Base, decode who can spend whose tokens, how much, deadline, chainId/verifyingContract and spender contract-vs-EOA checks, risk score + top 3 red flags. Full explainer (field decode, all flags with reasons) costs US$0.01 via x402 at GET /api/sign/check/full?payload=<base64url_json>. Informational only, not a safety guarantee.",
+    inputSchema: { type: "object", properties: { payload: { type: "string", description: "Typed data as base64url-encoded JSON ({domain, primaryType, types, message}) or JSON string" } }, required: ["payload"] },
+  },
+  {
+    name: "groundmemo_simulate_check",
+    description: "Free pre-signing Base transaction simulation: eth_call + gas estimate at latest state, would-revert detection, selector decoding (approve/transfer/permit/deposit...), unlimited-approve flags, risk score + top 3 red flags. Full simulation (decoded revert reason, argument decoding, all flags) costs US$0.01 via x402 at GET /api/simulate/check/full. Informational only, not a safety guarantee.",
+    inputSchema: { type: "object", properties: {
+      to: { type: "string", description: "Target contract on Base (0x + 40 hex)" },
+      data: { type: "string", description: "Calldata hex 0x..." },
+      from: { type: "string", description: "Optional sender wallet" },
+      value: { type: "string", description: "Optional native ETH value in wei (decimal string)" },
+    }, required: ["to", "data"] },
+  },
+  {
+    name: "groundmemo_allowance_check",
+    description: "Free ERC-20 + Permit2 allowance check on Base: leftover approvals for an owner/spender pair (token defaults to Base USDC), amounts vs balance, unlimited-approval flags, risk score + top 3 red flags. Full check (exact amounts/expirations, unsigned revoke transaction plan) costs US$0.01 via x402 at GET /api/allowance/check/full. Informational only, not a safety guarantee.",
+    inputSchema: { type: "object", properties: {
+      owner: { type: "string", description: "Wallet that granted the allowance" },
+      spender: { type: "string", description: "Spender contract/wallet" },
+      token: { type: "string", description: "Optional token contract on Base (default Base USDC)" },
+    }, required: ["owner", "spender"] },
+  },
+  {
     name: "groundmemo_paid_memo_info",
-    description: "How to buy a GroundMemo full check via x402 (token memos US$0.05, seller/package/earn checks US$0.01, Base USDC): endpoints, payment terms, what the full check includes. Call this when the free check is not enough and you have an x402-capable wallet.",
-    inputSchema: { type: "object", properties: { chain: { type: "string", enum: ["solana", "base", "seller", "package", "earn"], description: "Which full check: solana/base token memo, seller check, package check, or Base Earn vault check" } }, required: ["chain"] },
+    description: "How to buy a GroundMemo full check via x402 (token memos US$0.05, seller/package/earn/sign/simulate/allowance checks US$0.01, Base USDC): endpoints, payment terms, what the full check includes. Call this when the free check is not enough and you have an x402-capable wallet.",
+    inputSchema: { type: "object", properties: { chain: { type: "string", enum: ["solana", "base", "seller", "package", "earn", "sign", "simulate", "allowance"], description: "Which full check: solana/base token memo, seller, package, Base Earn vault, signature explainer, transaction simulation, or allowance check" } }, required: ["chain"] },
   },
 ];
 async function mcpCallTool(name, args) {
@@ -2566,11 +3085,36 @@ async function mcpCallTool(name, args) {
     if (d.error) throw new Error("all_sources_unavailable");
     return d.free;
   }
+  if (name === "groundmemo_sign_check") {
+    const d = await signCheckData(typeof args?.payload === "string" ? args.payload : JSON.stringify(args?.payload || ""));
+    if (d.invalid) throw new Error("invalid payload: " + d.invalid);
+    if (d.error) throw new Error("all_sources_unavailable");
+    return d.free;
+  }
+  if (name === "groundmemo_simulate_check") {
+    const q = new URLSearchParams({ to: args?.to || "", data: args?.data || "0x", ...(args?.from ? { from: args.from } : {}), ...(args?.value ? { value: String(args.value) } : {}) });
+    const v = validateSimInput(q);
+    if (v.error) throw new Error("invalid simulate input: " + v.error);
+    const d = await simulateCheckData(v);
+    if (d.error) throw new Error("all_sources_unavailable");
+    return d.free;
+  }
+  if (name === "groundmemo_allowance_check") {
+    const q = new URLSearchParams({ owner: args?.owner || "", spender: args?.spender || "", ...(args?.token ? { token: args.token } : {}) });
+    const v = validateAllowanceInput(q);
+    if (v.error) throw new Error("invalid allowance input: " + v.error);
+    const d = await allowanceCheckData(v);
+    if (d.error) throw new Error("all_sources_unavailable");
+    return d.free;
+  }
   if (name === "groundmemo_paid_memo_info") {
     return args?.chain === "base" ? basePaidInfo()
       : args?.chain === "seller" ? sellerPaidInfo()
       : args?.chain === "package" ? packagePaidInfo()
       : args?.chain === "earn" ? earnPaidInfo()
+      : args?.chain === "sign" ? signPaidInfo()
+      : args?.chain === "simulate" ? simPaidInfo()
+      : args?.chain === "allowance" ? allowancePaidInfo()
       : paidInfo();
   }
   throw new Error("unknown tool: " + name);
@@ -2584,8 +3128,8 @@ async function handleMcp(request) {
     return reply({
       protocolVersion: rpc.params?.protocolVersion || "2025-03-26",
       capabilities: { tools: {} },
-      serverInfo: { name: "groundmemo", version: "0.6.0" },
-      instructions: "GroundMemo pre-transaction due-diligence for AI agents. Free Solana/Base token memos, free x402 seller checks, free npm package checks and free Base Earn vault checks via tools; full memos US$0.05 and full seller/package/earn checks US$0.01 via x402. Informational only, not investment advice or a safety guarantee.",
+      serverInfo: { name: "groundmemo", version: "0.7.0" },
+      instructions: "GroundMemo pre-transaction due-diligence for AI agents on Base. Free Solana/Base token memos, x402 seller checks, npm package checks, Base Earn vault checks, EIP-712 signature explainer, transaction simulation and allowance checks via tools; full memos US$0.05 and full seller/package/earn/sign/simulate/allowance checks US$0.01 via x402. Informational only, not investment advice or a safety guarantee.",
     });
   }
   if (rpc.method === "notifications/initialized" || rpc.method === "notifications/cancelled") {
@@ -2908,7 +3452,7 @@ export default {
       return json({
         service: "groundmemo",
         description:
-          "Pre-transaction due-diligence API for AI agents: Solana/Base token memos, x402 seller checks, npm package supply-chain checks, Base Earn vault checks. Free tier: risk score, top red flags, basic fields, source trace. Paid full token memo US$0.05, paid full seller/package/earn check US$0.01, via x402 (Base USDC).",
+          "Pre-transaction due-diligence API for AI agents on Base: Solana/Base token memos, x402 seller checks, npm package supply-chain checks, Base Earn vault checks, EIP-712 signature explainer, pre-signing transaction simulation, allowance checks. Free tier: risk score, top red flags, basic fields, source trace. Paid full token memo US$0.05, paid full seller/package/earn/sign/simulate/allowance check US$0.01, via x402 (Base USDC).",
         usage: {
           free_memo: "GET /api/memo/<solana_mint>",
           also: "GET /memo?mint=<solana_mint>",
@@ -2925,18 +3469,57 @@ export default {
           earn_page: "GET /earn (human web funnel: onramp entry + free earn check + unsigned deposit plan)",
           earn_check_free: "GET /api/earn/check?asset=USDC (check a Base Earn yield vault before depositing; asset defaults to USDC)",
           earn_check_full: "GET /api/earn/check/full?asset=USDC&address=<wallet>&amount=<whole_units> (x402 v2 US$0.01; unpaid returns 402; unsigned deposit plan you sign yourself, no custody, no referral fee currently)",
+          sign_check_free: "GET /api/sign/check?payload=<base64url_json_typed_data> (decode EIP-712 Permit/TransferWithAuthorization/Permit2 before signing)",
+          sign_check_full: "GET /api/sign/check/full?payload=<base64url_json_typed_data> (x402 v2 US$0.01; unpaid returns 402)",
+          simulate_check_free: "GET /api/simulate/check?to=<contract>&data=<0x_calldata>&from=<wallet> (simulate a Base transaction before signing)",
+          simulate_check_full: "GET /api/simulate/check/full?to=<contract>&data=<0x_calldata> (x402 v2 US$0.01; unpaid returns 402)",
+          allowance_check_free: "GET /api/allowance/check?owner=<wallet>&spender=<contract> (ERC-20 + Permit2 allowance; token defaults to Base USDC)",
+          allowance_check_full: "GET /api/allowance/check/full?owner=<wallet>&spender=<contract> (x402 v2 US$0.01; unpaid returns 402; unsigned revoke plan)",
           example_base_usdc: X402_ASSET,
         },
         paid_full_memo: paidInfo(),
-        data_sources: ["rugcheck (solana)", "dexscreener", "goplus", "base_rpc (base)", "cdp_discovery + live 402 probe (seller check)", "npm_registry + deps.dev + osv.dev (package check)", "base_earn_api api.base.org + merkl api.merkl.xyz (earn check)"],
+        data_sources: ["rugcheck (solana)", "dexscreener", "goplus", "base_rpc (base)", "cdp_discovery + live 402 probe (seller check)", "npm_registry + deps.dev + osv.dev (package check)", "base_earn_api api.base.org + merkl api.merkl.xyz (earn check)", "base_rpc eth_call/eth_estimateGas/eth_getCode (sign/simulate/allowance checks)"],
         seller_check: sellerPaidInfo(),
         package_check: packagePaidInfo(),
         earn_check: earnPaidInfo(),
+        sign_check: signPaidInfo(),
+        simulate_check: simPaidInfo(),
+        allowance_check: allowancePaidInfo(),
         base_paid_full_memo: basePaidInfo(),
         disclaimer: DISCLAIMER,
       });
     }
 
+
+    // 交易安全三件套 (2026-12-23): 簽名解讀 / 模擬 / allowance
+    if (path === "/api/sign/check/full" || path === "/api/sign/check") {
+      const payload = url.searchParams.get("payload") || "";
+      const v = parseTypedData(payload);
+      if (v.error)
+        return json({ error: v.error, message: v.message, usage: "GET /api/sign/check?payload=<base64url_json_typed_data> (free); /api/sign/check/full?payload=... (x402 US$0.01)" }, 400, NO_STORE);
+      if (path.endsWith("/full")) return paidMemo(request, env || {}, payload, "sign");
+      const data = await signCheckData(payload);
+      if (data.invalid) return json({ error: data.invalid, message: "Invalid typed data. No fee was charged.", disclaimer: TX_DISCLAIMER }, 400, NO_STORE);
+      return json(data.free);
+    }
+    if (path === "/api/simulate/check/full" || path === "/api/simulate/check") {
+      const v = validateSimInput(url.searchParams);
+      if (v.error)
+        return json({ error: v.error, message: v.message, usage: "GET /api/simulate/check?to=<contract>&data=<0x_calldata>[&from=<wallet>&value=<wei>] (free); /api/simulate/check/full?... (x402 US$0.01)" }, 400, NO_STORE);
+      if (path.endsWith("/full")) return paidMemo(request, env || {}, v, "simulate");
+      const data = await simulateCheckData(v);
+      if (data.error) return json({ error: "all_sources_unavailable", sources: data.sources, message: "Base RPC unavailable. Try again later; no fee was charged.", disclaimer: TX_DISCLAIMER }, 502);
+      return json(data.free);
+    }
+    if (path === "/api/allowance/check/full" || path === "/api/allowance/check") {
+      const v = validateAllowanceInput(url.searchParams);
+      if (v.error)
+        return json({ error: v.error, message: v.message, usage: "GET /api/allowance/check?owner=<wallet>&spender=<contract>[&token=<token>] (free); /api/allowance/check/full?... (x402 US$0.01)" }, 400, NO_STORE);
+      if (path.endsWith("/full")) return paidMemo(request, env || {}, v, "allowance");
+      const data = await allowanceCheckData(v);
+      if (data.error) return json({ error: "all_sources_unavailable", sources: data.sources, message: "Base RPC unavailable. Try again later; no fee was charged.", disclaimer: TX_DISCLAIMER }, 502);
+      return json(data.free);
+    }
 
     // Base Earn vault check (分店 4)
     if (path === "/api/earn/check/full" || path === "/api/earn/check") {
@@ -3029,6 +3612,6 @@ export default {
       return json(data.free);
     }
 
-    return json({ error: "not_found", usage: "GET /api/memo/<solana_mint>, /api/base/memo/<contract>, /api/seller/check?url=<service>, /api/package/check?ecosystem=npm&name=<package>, /api/earn/check?asset=USDC (free); /api/memo/full/<mint>, /api/base/memo/full/<contract>, /api/seller/check/full?url=<service>, /api/package/check/full?ecosystem=npm&name=<package>, /api/earn/check/full?asset=USDC (x402 paid)" }, 404);
+    return json({ error: "not_found", usage: "GET /api/memo/<solana_mint>, /api/base/memo/<contract>, /api/seller/check?url=<service>, /api/package/check?ecosystem=npm&name=<package>, /api/earn/check?asset=USDC, /api/sign/check?payload=<b64url>, /api/simulate/check?to=&data=, /api/allowance/check?owner=&spender= (free); same paths with /full (x402 paid US$0.01, token memos US$0.05)" }, 404);
   },
 };

@@ -62,3 +62,10 @@
 - Onramp：`POST /api/onramp/session` 骨架完成但預設關閉（`ONRAMP_ENABLED` 未設回 501 誠實標示未開通）；啟用前需確認 CDP 專案 Onramp 權限、Domain Allowlist/redirectUrl，並補錢包簽名驗證＋CORS 白名單（見 onramp-bridge.md 安全要求）。
 - 追蹤器：`POST /api/track` 事件白名單計數（page_view/connect_wallet/earn_check/onramp_click/onramp_not_configured/deposit_plan/deposit_sign_click），存 KV `groundmemo-muse-tracker`（binding TRACKER），`GET /api/track` 看計數。不收個資、不放 cookie、不存 IP/UA/錢包地址。KV 最終一致性＋read-modify-write，計數為約略值。
 - 部署 groundmemo-muse（只動它，CDP secrets 保留，deploy.mjs 新增 tracker KV find-or-create 與 binding）。線上驗證：/earn 200、tracker KV 計數增加、onramp 未開通 501、deposit-plan steakUSDC 2 calls、Earn 免費 200/付費未付款 402 未受影響。
+
+## 交易安全三件套（2026-12-23 上線，專注 Base 不擴多鏈）
+- 評估優先序：base-ai-functions-eval.md（P0 簽名解讀/模擬/allowance，P1 對手方/交易後驗證/gas/滑點，多鏈暫停）。
+- 三店上線 groundmemo-muse（secrets 保留）：免費 `/api/sign/check`、`/api/simulate/check`、`/api/allowance/check`；付費 `/full` 各 US$0.01。discovery 更新 openapi 0.7.0 / well-known / llms / MCP（9 工具）。
+- 修 Base RPC 限流：備援節點 + 循序呼叫 + 重試（先前付費模擬/allowance 回 502 未結算不收費，修後成功）。
+- 代理錢包自付首筆結算各 US$0.01：sign tx 0x2a7ab02759c618e5cd6690a5c528b07f36fc67f8e9c60802cacf1da2580c1fa0、simulate tx 0xffd06f535efbf2d917166337815d5fa5358489dafa50c5edf81ae5c594c020d4、allowance tx 0x28850730b74be60e56b2f5e2ad0e5ae108ff4beb74191afde1b0b7f1ed187ca1。收款累計 0.16 USDC，尚無外部付費。
+- 目錄：Bazaar 索引待結算後同步再查；Agentic.Market/x402scan 待同步。
