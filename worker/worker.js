@@ -20,7 +20,7 @@ const FACILITATOR = "https://api.cdp.coinbase.com/platform/v2/x402";
 const FACILITATOR_HOST = "api.cdp.coinbase.com";
 const BUILDER_CODE = "bc_avoov9dz"; // Base Builder Code (registered via api.base.dev for payTo wallet, 2026-12-22)
 const RESOURCE_DESCRIPTION =
-  "GroundMemo full Solana token due-diligence memo for AI agents: RugCheck risk score, all red flags with per-item reasons, holder concentration, LP detail, per-pool DexScreener detail, Token-2022 checks, and source trace. Informational only, not investment advice.";
+  "Use this when an agent needs a pre-trade check before buying, listing or accepting a Solana token: GroundMemo full due-diligence memo with RugCheck risk score, all red flags with per-item reasons, holder concentration, LP detail, per-pool DexScreener detail, Token-2022 checks and source trace. Check before trading; informational only, not investment advice.";
 
 function json(data, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(data, null, 2), {
@@ -378,7 +378,7 @@ function b64decodeJson(s) {
 
 const PRICE_001 = "0.01";
 const AMOUNT_001 = "10000"; // 0.01 USDC, 6 decimals
-const KIND_001 = new Set(["seller","package","earn","sign","simulate","allowance","portfolio","rebalance","guardrail","quote","tx"]);
+const KIND_001 = new Set(["seller","package","earn","sign","simulate","allowance","portfolio","rebalance","guardrail","quote","tx","momentum","dca","briefing","watchlist"]);
 const kindAmount = (kind) => kind === "bundle" ? "30000" : KIND_001.has(kind) ? AMOUNT_001 : X402_AMOUNT;
 const kindPrice = (kind) => kind === "bundle" ? "0.03" : KIND_001.has(kind) ? PRICE_001 : PRICE_USD;
 function paymentRequirements(amount = X402_AMOUNT) {
@@ -491,7 +491,11 @@ const kindDescription = (kind) =>
   kind === "guardrail" ? GUARDRAIL_RESOURCE_DESCRIPTION :
   kind === "quote" ? QUOTE_RESOURCE_DESCRIPTION :
   kind === "tx" ? TX_RESOURCE_DESCRIPTION :
-  kind === "bundle" ? BUNDLE_RESOURCE_DESCRIPTION : RESOURCE_DESCRIPTION;
+  kind === "bundle" ? BUNDLE_RESOURCE_DESCRIPTION :
+  kind === "momentum" ? MOMENTUM_RESOURCE_DESCRIPTION :
+  kind === "dca" ? DCA_RESOURCE_DESCRIPTION :
+  kind === "briefing" ? BRIEFING_RESOURCE_DESCRIPTION :
+  kind === "watchlist" ? WATCHLIST_RESOURCE_DESCRIPTION : RESOURCE_DESCRIPTION;
 const kindBazaar = (kind) =>
   kind === "base" ? baseBazaarExtension() :
   kind === "seller" ? sellerBazaarExtension() :
@@ -505,7 +509,11 @@ const kindBazaar = (kind) =>
   kind === "guardrail" ? guardrailBazaarExtension() :
   kind === "quote" ? quoteBazaarExtension() :
   kind === "tx" ? txBazaarExtension() :
-  kind === "bundle" ? bundleBazaarExtension() : bazaarExtension();
+  kind === "bundle" ? bundleBazaarExtension() :
+  kind === "momentum" ? momentumBazaarExtension() :
+  kind === "dca" ? dcaBazaarExtension() :
+  kind === "briefing" ? briefingBazaarExtension() :
+  kind === "watchlist" ? watchlistBazaarExtension() : bazaarExtension();
 const kindPaidInfo = (kind) =>
   kind === "base" ? basePaidInfo() :
   kind === "seller" ? sellerPaidInfo() :
@@ -519,12 +527,16 @@ const kindPaidInfo = (kind) =>
   kind === "guardrail" ? guardrailPaidInfo() :
   kind === "quote" ? quotePaidInfo() :
   kind === "tx" ? txPaidInfo() :
-  kind === "bundle" ? bundlePaidInfo() : paidInfo();
+  kind === "bundle" ? bundlePaidInfo() :
+  kind === "momentum" ? momentumPaidInfo() :
+  kind === "dca" ? dcaPaidInfo() :
+  kind === "briefing" ? briefingPaidInfo() :
+  kind === "watchlist" ? watchlistPaidInfo() : paidInfo();
 const kindDisclaimer = (kind) =>
   kind === "seller" ? SELLER_DISCLAIMER :
   kind === "package" ? PACKAGE_DISCLAIMER :
   kind === "earn" ? EARN_DISCLAIMER :
-  (kind === "sign" || kind === "simulate" || kind === "allowance" || kind === "portfolio" || kind === "rebalance" || kind === "guardrail" || kind === "quote" || kind === "tx" || kind === "bundle") ? TX_DISCLAIMER : DISCLAIMER;
+  (kind === "sign" || kind === "simulate" || kind === "allowance" || kind === "portfolio" || kind === "rebalance" || kind === "guardrail" || kind === "quote" || kind === "tx" || kind === "bundle" || kind === "momentum" || kind === "dca" || kind === "briefing" || kind === "watchlist") ? TX_DISCLAIMER : DISCLAIMER;
 
 function paymentRequired(resourceUrl, error, kind) {
   return {
@@ -712,6 +724,10 @@ async function executePaid(env, kind, mint, resourceUrl, payload, fingerprintExt
     : kind === "quote" ? await quoteCheckData(mint)
     : kind === "tx" ? await txCheckData(mint)
     : kind === "bundle" ? await bundleCheckData(mint)
+    : kind === "momentum" ? await momentumCheckData(mint)
+    : kind === "dca" ? await dcaCheckData(mint)
+    : kind === "briefing" ? await briefingCheckData(mint)
+    : kind === "watchlist" ? await watchlistCheckData(mint)
     : await memoData(mint);
   if (data.error) {
     if (data.invalid)
@@ -1036,7 +1052,7 @@ async function baseMemoData(address) {
 }
 
 const BASE_RESOURCE_DESCRIPTION =
-  "GroundMemo full Base token due-diligence memo for AI agents: transparent risk score, all red flags with per-item reasons, holder concentration, LP holder/lock detail, per-pool DexScreener detail, contract checks (owner, proxy, mintable, taxes, honeypot signals) from GoPlus + Base RPC, and source trace. Informational only, not investment advice.";
+  "Use this when an agent needs a pre-trade check before buying, listing or accepting a Base token: GroundMemo full due-diligence memo with transparent risk score, all red flags with reasons, holder concentration, LP holder/lock detail, per-pool DexScreener detail, contract checks (owner, proxy, mintable, taxes, honeypot signals) and source trace. Check before trading; informational only, not investment advice.";
 
 function baseBazaarExtension() {
   const ex = bazaarExtension();
@@ -1055,7 +1071,7 @@ function baseBazaarExtension() {
 const SELLER_DISCLAIMER =
   "Informational pre-payment signals only. Not a safety guarantee and not financial advice. A listed, well-formed 402 does not prove the seller will deliver; verify the amount and payTo yourself before signing.";
 const SELLER_RESOURCE_DESCRIPTION =
-  "GroundMemo full x402 seller due-diligence check for AI agents: cross-checks the live HTTP 402 payment terms against the CDP Bazaar discovery catalog (price, payTo, network, asset), verifies Builder Code declaration, OpenAPI and /.well-known/x402 presence, and returns risk flags with per-item reasons and source trace. Check any x402 service URL before paying it. Informational only, not a safety guarantee.";
+  "Use this when an agent is about to pay an x402 service and needs a check before sending USDC: GroundMemo full seller due-diligence cross-checking live HTTP 402 terms against the CDP Bazaar catalog (price, payTo, network, asset), Builder Code declaration, OpenAPI and /.well-known/x402 presence, red flags with reasons and source trace. Pre-payment agent check; informational only, not a safety guarantee.";
 
 function sellerPaidInfo() {
   return {
@@ -1350,7 +1366,7 @@ async function sellerCheckData(rawUrl) {
 const PACKAGE_DISCLAIMER =
   "Informational supply-chain risk signals only. Not investment advice and not a safety guarantee. No flags detected does not mean a package is safe; review the source, lockfile and advisories yourself before installing.";
 const PACKAGE_RESOURCE_DESCRIPTION =
-  "GroundMemo full npm package supply-chain due-diligence check for AI agents: known vulnerabilities for the resolved version (OSV.dev), deprecation, maintainer count, license, install scripts, tarball host, publish recency, dependency counts (npm registry + deps.dev), all red flags with per-item reasons and source trace. Check a package before installing it. Informational only, not a safety guarantee.";
+  "Use this when an agent is about to install an npm package and needs a check before running its code: GroundMemo full supply-chain due-diligence with known vulnerabilities for the resolved version (OSV.dev), deprecation, maintainer count, license, install scripts, tarball host, publish recency and dependency counts, red flags with reasons and source trace. Informational only, not a safety guarantee.";
 
 function packagePaidInfo() {
   return {
@@ -1675,7 +1691,7 @@ const EARN_API = "https://api.base.org/earn/v1";
 const EARN_DISCLAIMER =
   "Informational vault risk signals only. Not investment advice and not a safety guarantee. APY is variable and not guaranteed; yield comes with protocol, liquidity and smart-contract risk, and withdrawals depend on available liquidity and the vault's withdrawal mode. Merkl reward APR and claimable figures are variable, cover direct vault campaigns only, and can end or change without notice. GroundMemo never holds your funds or keys and never signs for you; any deposit plan returned is unsigned and must be reviewed and signed by your own wallet.";
 const EARN_RESOURCE_DESCRIPTION =
-  "GroundMemo full Base Earn vault due-diligence check for AI agents: vault APY windows, TVL, withdrawal mode/lag, pause flags, fees, liquidity-data limits, Merkl direct-campaign detail with trailing-24h average reward APR (not spot APR), red flags with reasons, source trace; with address+amount, an unsigned deposit plan (you sign, no custody, no referral fee currently) and Merkl claimable rewards. APY/reward APR variable; informational only, not investment advice.";
+  "Use this when an agent needs a check before depositing into a Base Earn yield vault: APY windows, TVL, withdrawal mode/lag, pause flags, fees, Merkl direct-campaign detail with trailing-24h average reward APR (not spot), red flags with reasons and source trace; with address+amount, an unsigned deposit plan (you sign, no custody, no referral fee currently) and Merkl claimable rewards. APY variable; not investment advice.";
 const EARN_AMOUNT_MAX = 1000000; // whole asset units per deposit-plan request
 const EARN_ASSET_RE = /^[A-Za-z][A-Za-z0-9]{0,15}$/;
 const EARN_AMOUNT_RE = /^(?:0|[1-9]\d*)(?:\.\d{1,6})?$/;
@@ -2438,7 +2454,7 @@ function shopBazaar(example, queryProps, required) {
 
 // ----- 1) EIP-712 / permit 簽名解讀 -----
 const SIGN_RESOURCE_DESCRIPTION =
-  "GroundMemo full EIP-712 signature explainer for AI agents on Base: decode a typed-data signing request (Permit, TransferWithAuthorization, Permit2 PermitSingle/PermitBatch and generic typed data) before signing - who can spend whose tokens, how much, deadline/expiry, chainId and verifyingContract checks, spender contract-vs-EOA, unlimited-approval red flags with per-item reasons and source trace. Informational only, not a safety guarantee.";
+  "Use this when an agent is asked to sign EIP-712 typed data on Base and needs a check before signing: decode Permit, TransferWithAuthorization and Permit2 requests - who can spend whose tokens, how much, deadline, chainId/verifyingContract checks, spender contract-vs-EOA, unlimited-approval red flags with reasons and source trace. Pre-signing agent check; informational only, not a safety guarantee.";
 const signPaidInfo = () => shopPaidInfo("sign",
   "GET /api/sign/check/full?payload=<base64url_json_typed_data>", "GET /api/sign/check?payload=<base64url_json_typed_data>",
   "plain-English explanation of what signing grants, field-by-field decode, all red flags with reasons, spender/verifyingContract contract checks via Base RPC, token metadata, source trace");
@@ -2562,7 +2578,7 @@ async function signCheckData(rawPayload) {
 
 // ----- 2) 簽名前交易模擬 -----
 const SIM_RESOURCE_DESCRIPTION =
-  "GroundMemo full pre-signing transaction simulation for AI agents on Base: eth_call + gas estimation against latest Base state, would-revert detection with decoded revert reason, calldata selector decoding (approve/transfer/permit/deposit/withdraw/multicall and more), unlimited-approve and EOA-target red flags with per-item reasons and source trace. Check a transaction before signing it. Informational only, not a safety guarantee.";
+  "Use this when an agent is about to send a Base transaction and needs a pre-signing simulation check before signing: eth_call plus gas estimation at latest state, would-revert detection with decoded reason, calldata selector decoding, unlimited-approve and EOA-target red flags with reasons and source trace. Check before signing; informational only, not a safety guarantee.";
 const simPaidInfo = () => shopPaidInfo("simulate",
   "GET /api/simulate/check/full?to=<contract>&data=<0x_calldata>[&from=<wallet>&value=<wei>]", "GET /api/simulate/check?to=<contract>&data=<0x_calldata>",
   "simulation outcome, decoded revert reason, calldata argument decoding, gas estimate, target contract check, all red flags with reasons, source trace");
@@ -2674,7 +2690,7 @@ async function simulateCheckData(input) {
 
 // ----- 3) Allowance 授權檢查 -----
 const ALLOWANCE_RESOURCE_DESCRIPTION =
-  "GroundMemo full token allowance check for AI agents on Base: ERC-20 allowance and Permit2 allowance for an owner/spender pair, balance comparison, unlimited-approval red flags with per-item reasons, and an unsigned revoke transaction (approve spender 0) you sign yourself. Check and clean up approvals after trading or depositing. Informational only, not a safety guarantee.";
+  "Use this when an agent needs a check before trusting leftover approvals after trading or depositing on Base: ERC-20 plus Permit2 allowance for an owner/spender pair, balance comparison, unlimited-approval red flags with reasons, and an unsigned revoke transaction (approve spender 0) you sign yourself. Pre-trade hygiene check; informational only, not a safety guarantee.";
 const allowancePaidInfo = () => shopPaidInfo("allowance",
   "GET /api/allowance/check/full?owner=<wallet>&spender=<contract>[&token=<token>]", "GET /api/allowance/check?owner=<wallet>&spender=<contract>[&token=<token>]",
   "exact ERC-20 + Permit2 allowance amounts and expirations, balance comparison, spender contract check, all red flags with reasons, unsigned revoke transaction plan, source trace");
@@ -2761,7 +2777,7 @@ async function allowanceCheckData(input) {
 // Base only。免費簡版 + 付費完整版 US$0.01。唯讀 RPC + DexScreener 免費源; 純計算店不碰錢。
 // 不保管、不代簽、不給投資建議; 估值/報價為估計, 來源失敗降級標明不假裝完整。
 const PORTFOLIO_RESOURCE_DESCRIPTION =
-  "GroundMemo full Base wallet portfolio X-ray for AI agents: native ETH plus major ERC-20 holdings (USDC, WETH, cbETH, cbBTC and caller-supplied tokens), per-token balances, DexScreener USD prices and values, concentration (top holding share), idle USDC, and red flags with per-item reasons and source trace. Know your position before rebalancing, depositing or trading. Informational only, not investment advice.";
+  "Use this when an agent needs a pre-trade position check before rebalancing, depositing or trading from a Base wallet: native ETH plus major ERC-20 holdings (USDC, WETH, cbETH, cbBTC and caller-supplied tokens), balances, DexScreener USD values, concentration, idle USDC, red flags with reasons and source trace. Informational only, not investment advice.";
 const portfolioPaidInfo = () => shopPaidInfo("portfolio",
   "GET /api/portfolio/check/full?address=<wallet>[&tokens=<comma_token_contracts>]", "GET /api/portfolio/check?address=<wallet>",
   "per-token balances, prices and USD values, total value, concentration, idle USDC, all red flags with reasons, source trace");
@@ -2772,7 +2788,7 @@ const portfolioBazaarExtension = () => shopBazaar(
     tokens: { type: "string", maxLength: 500, description: "Optional comma-separated extra ERC-20 contracts on Base (max 10)." } },
   ["address"]);
 const REBALANCE_RESOURCE_DESCRIPTION =
-  "GroundMemo full rebalance drift check for AI agents: given current holdings in USD and target allocation percentages, returns current vs target weights, per-asset drift in percentage points, USD buy/sell amounts to return to target, threshold breaches and red flags with per-item reasons. Pure calculation, no custody, no orders placed. Informational only, not investment advice.";
+  "Use this when an agent needs a pre-trade allocation check before rebalancing a portfolio: current holdings in USD vs target percentages, per-asset drift in percentage points, USD buy/sell amounts to return to target, threshold breaches and red flags with reasons. Pure calculation, no custody, no orders placed. Informational only, not investment advice.";
 const rebalancePaidInfo = () => shopPaidInfo("rebalance",
   "GET /api/rebalance/check/full?holdings=USDC:600,WETH:400&targets=USDC:50,WETH:50[&threshold_pct=5]", "GET /api/rebalance/check?holdings=USDC:600,WETH:400&targets=USDC:50,WETH:50",
   "per-asset current/target weights, drift percentage points, USD trade amounts to return to target, threshold breaches, all red flags with reasons");
@@ -2784,7 +2800,7 @@ const rebalanceBazaarExtension = () => shopBazaar(
     threshold_pct: { type: "string", pattern: "^[0-9]+(\\.[0-9]+)?$", description: "Drift alert threshold in percentage points (default 5)." } },
   ["holdings", "targets"]);
 const GUARDRAIL_RESOURCE_DESCRIPTION =
-  "GroundMemo full agent spend-limit guardrail check: given a planned spend in USD and the owner's limits (single-transaction limit, daily limit, already-spent today, optional token and recipient allowlists), returns pass/block with per-rule reasons and remaining headroom. The last gate before an AI agent spends. Pure calculation, no custody. Informational only, not a safety guarantee.";
+  "Use this when an agent is about to spend and needs a check before the payment or trade leaves the wallet: planned USD spend vs owner limits (single-transaction, daily, already-spent today, token/recipient allowlists), pass/block with per-rule reasons and remaining headroom. The last pre-trade gate; pure calculation, no custody. Informational only, not a safety guarantee.";
 const guardrailPaidInfo = () => shopPaidInfo("guardrail",
   "GET /api/guardrail/check/full?amount_usd=50&single_limit_usd=100&daily_limit_usd=200&daily_spent_usd=0", "GET /api/guardrail/check?amount_usd=50&single_limit_usd=100&daily_limit_usd=200&daily_spent_usd=0",
   "pass/block decision, per-rule checks with reasons, single/daily headroom after this spend, allowlist results, all red flags");
@@ -2801,7 +2817,7 @@ const guardrailBazaarExtension = () => shopBazaar(
     recipient_allowlist: { type: "string", maxLength: 2000, description: "Optional comma-separated allowed recipients." } },
   ["amount_usd", "single_limit_usd", "daily_limit_usd"]);
 const QUOTE_RESOURCE_DESCRIPTION =
-  "GroundMemo full swap quote sanity check for AI agents on Base: DexScreener USD prices and top-pool liquidity for both tokens, expected output amount, estimated price impact from trade size vs liquidity, minimum-out at a slippage tolerance, current Base gas price, and red flags with per-item reasons and source trace. Sanity-check a swap quote before signing; not a router quote and not a guarantee of execution price. Informational only, not investment advice.";
+  "Use this when an agent needs a pre-trade swap quote check before signing a Base swap: DexScreener prices and top-pool liquidity for both tokens, expected output, estimated price impact from trade size vs liquidity, minimum-out at a slippage tolerance, Base gas price, red flags with reasons and source trace. Not a router quote or execution guarantee; not investment advice.";
 const quotePaidInfo = () => shopPaidInfo("quote",
   "GET /api/quote/check/full?token_in=<contract>&token_out=<contract>&amount_in=100[&slippage_bps=50]", "GET /api/quote/check?token_in=<contract>&token_out=<contract>&amount_in=100",
   "both tokens' prices and top-pool liquidity, expected output, price-impact estimate, minimum-out, gas price, all red flags with reasons, source trace");
@@ -3188,7 +3204,7 @@ async function quoteCheckData(input) {
 
 // ----- 5) 交易後驗證 (2026-12-23) -----
 const TX_RESOURCE_DESCRIPTION =
-  "GroundMemo full post-transaction verification for AI agents on Base: given a transaction hash, verify on-chain status (success, reverted, pending or not found), confirmations, gas fee paid, decoded ERC-20 Transfer/Approval events, and compare against expected sender, recipient, native value and token amount. The last step of the trade lifecycle: prove the trade actually landed as intended. Informational only, not a safety guarantee.";
+  "Use this when an agent needs a post-trade verification check before trusting that a Base transaction landed as intended: on-chain status (success, reverted, pending or not found), confirmations, gas fee paid, decoded ERC-20 Transfer/Approval events, and comparison against expected sender, recipient, value and token amount. Informational only, not a safety guarantee.";
 const txPaidInfo = () => shopPaidInfo("tx",
   "GET /api/tx/check/full?hash=<0x_tx_hash>[&expected_to=&expected_from=&expected_value_wei=&token=&expected_recipient=&expected_amount_atomic=]",
   "GET /api/tx/check?hash=<0x_tx_hash>",
@@ -3337,7 +3353,7 @@ async function txCheckData(input) {
 
 // ----- 6) 打包檢查 bundle (2026-12-23) -----
 const BUNDLE_RESOURCE_DESCRIPTION =
-  "GroundMemo full pre-trade bundle check for AI agents on Base: one call runs the wallet portfolio X-ray, Base Earn vault check, and optionally ERC-20/Permit2 allowance, spend-limit guardrail and swap quote/slippage checks, returning a combined verdict with per-section results and red flags. Pay once instead of buying each check separately; a failed section is marked degraded instead of failing the whole bundle. Informational only, not investment advice or a safety guarantee.";
+  "Use this when an agent needs one pre-trade bundle check before trading from a Base wallet instead of buying each check separately: portfolio X-ray, Base Earn vault check, and optionally allowance, spend-limit guardrail and swap quote/slippage sections, with a combined verdict, per-section results and red flags. Failed sections are marked degraded. Informational only, not investment advice.";
 function bundlePaidInfo() {
   return { status: "live",
     endpoint: "GET /api/bundle/check/full?address=<wallet>[&spender=&token=&amount_usd=&single_limit_usd=&daily_limit_usd=&daily_spent_usd=&token_in=&token_out=&amount_in=&slippage_bps=]",
@@ -3434,6 +3450,418 @@ async function bundleCheckData(input) {
 }
 
 
+// ---------- P1 四店 (2026-12-23): 動能過熱 / DCA 計畫包 / 簡報打包 / 觀察清單快照 ----------
+// Base only, 各免費簡版 + 付費完整版 US$0.01。DexScreener 免費源 / 純計算 / 串既有店。
+// 不保管、不代簽、不下單、不給投資建議; 單源失敗降級標明, 免費版仍回降級簡報,
+// 付費版在唯一資料源全失敗時不結算 (data.error, executePaid 在 settle 前擋下)。
+const MOMENTUM_RESOURCE_DESCRIPTION =
+  "Use this when an agent needs a pre-trade momentum check before chasing a Base token that is pumping: DexScreener price change (5m/1h/6h/24h), volume, liquidity and buy/sell counts scored into an overheating score with red flags (sharp rise, volume-price divergence, low liquidity, buy/sell imbalance) and source trace. Check before trading; informational only, not investment advice.";
+const momentumPaidInfo = () => shopPaidInfo("momentum",
+  "GET /api/momentum/check/full?token=<base_token_contract>", "GET /api/momentum/check?token=<base_token_contract>",
+  "overheating score with per-item reasons, all price/volume/txn windows, per-pool detail, all red flags, next-step checks, source trace");
+const momentumBazaarExtension = () => shopBazaar(
+  { input: { token: "0x4200000000000000000000000000000000000006" },
+    output: { service: "groundmemo", check: "momentum_overheat", tier: "full", overheating_score: 10, risk_score: 10, red_flags: [], disclaimer: TX_DISCLAIMER } },
+  { token: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$", description: "Base token contract to check for momentum overheating before trading." } },
+  ["token"]);
+const DCA_RESOURCE_DESCRIPTION =
+  "Use this when an agent is planning recurring buys and needs a pre-trade DCA plan check before scheduling anything: total budget split into per-period amounts, plan duration, average-cost scenarios (flat / rising / falling price paths) vs lump sum, and guardrail reminders (spend limits, slippage, checks before signing each buy). Pure calculation, no orders placed, no custody. Informational only, not investment advice.";
+const dcaPaidInfo = () => shopPaidInfo("dca",
+  "GET /api/dca/check/full?amount_usd=1200&periods=12&interval_days=7[&token=<contract_or_symbol>&start_price_usd=<price>]", "GET /api/dca/check?amount_usd=1200&periods=12&interval_days=7",
+  "per-period schedule with cumulative spend, full average-cost scenario table vs lump sum, all red flags with reasons, guardrail and pre-signing checklist");
+const dcaBazaarExtension = () => shopBazaar(
+  { input: { amount_usd: "1200", periods: "12", interval_days: "7" },
+    output: { service: "groundmemo", check: "dca_plan", tier: "full", per_period_usd: 100, total_usd: 1200, risk_score: 0, red_flags: [], disclaimer: TX_DISCLAIMER } },
+  { amount_usd: { type: "string", pattern: "^[0-9]+(\\.[0-9]+)?$", description: "Total DCA budget in USD across all periods (not per period)." },
+    periods: { type: "string", pattern: "^[0-9]+$", description: "Number of buys, 1-365." },
+    interval_days: { type: "string", pattern: "^[0-9]+$", description: "Days between buys, 1-365." },
+    token: { type: "string", maxLength: 42, description: "Optional Base token contract or symbol the plan is for (label only; nothing is bought)." },
+    start_price_usd: { type: "string", pattern: "^[0-9]+(\\.[0-9]+)?$", description: "Optional current token price in USD for average-cost scenarios; omit for normalized scenarios." } },
+  ["amount_usd", "periods", "interval_days"]);
+const BRIEFING_RESOURCE_DESCRIPTION =
+  "Use this when an agent needs a morning briefing check before trading, rebalancing or depositing from a Base wallet: portfolio X-ray summary (total value, concentration, idle USDC) plus Base Earn vault summary (APY, risk, withdrawal mode) and a today checklist of pre-trade checks to run next. A failed section is marked degraded, not hidden. Informational only, not investment advice.";
+const briefingPaidInfo = () => shopPaidInfo("briefing",
+  "GET /api/briefing/check/full?address=<wallet>[&tokens=<comma_token_contracts>]", "GET /api/briefing/check?address=<wallet>",
+  "full portfolio X-ray section, full Base Earn vault section, combined red flags with reasons, full today checklist, degraded sections, source trace");
+const briefingBazaarExtension = () => shopBazaar(
+  { input: { address: PAY_TO },
+    output: { service: "groundmemo", check: "morning_briefing", tier: "full", total_value_usd: 0, idle_usdc_usd: 0, risk_score: 0, red_flags: [], disclaimer: TX_DISCLAIMER } },
+  { address: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$", description: "Base wallet address to brief on." },
+    tokens: { type: "string", maxLength: 500, description: "Optional comma-separated extra ERC-20 contracts on Base (max 10)." } },
+  ["address"]);
+const WATCHLIST_RESOURCE_DESCRIPTION =
+  "Use this when an agent needs a pre-trade watchlist snapshot check before acting on any of up to 10 Base tokens: DexScreener batch price, 24h change, liquidity and volume per token with anomaly flags (big moves, low liquidity, volume churn, missing pools) and source trace. Check before trading a watched token; informational only, not investment advice.";
+const watchlistPaidInfo = () => shopPaidInfo("watchlist",
+  "GET /api/watchlist/check/full?tokens=<comma_base_contracts_max_10>", "GET /api/watchlist/check?tokens=<comma_base_contracts_max_10>",
+  "per-token multi-window price/volume/txn detail, top-pool detail, gainers/losers ranking, all anomaly flags with reasons, source trace");
+const watchlistBazaarExtension = () => shopBazaar(
+  { input: { tokens: X402_ASSET + ",0x4200000000000000000000000000000000000006" },
+    output: { service: "groundmemo", check: "watchlist_snapshot", tier: "full", token_count: 2, found_count: 2, risk_score: 0, red_flags: [], disclaimer: TX_DISCLAIMER } },
+  { tokens: { type: "string", maxLength: 500, description: "Comma-separated Base token contracts to snapshot (max 10)." } },
+  ["tokens"]);
+
+const dexNum = (x) => (typeof x === "number" && Number.isFinite(x) ? x : null);
+function dexPairSummary(p) {
+  return {
+    dex: p.dexId ?? null, pair_address: p.pairAddress ?? null,
+    base_symbol: p.baseToken?.symbol ?? null, quote_symbol: p.quoteToken?.symbol ?? null,
+    price_usd: p.priceUsd ? Number(p.priceUsd) : null,
+    liquidity_usd: dexNum(p.liquidity?.usd), volume_usd: { m5: dexNum(p.volume?.m5), h1: dexNum(p.volume?.h1), h6: dexNum(p.volume?.h6), h24: dexNum(p.volume?.h24) },
+    price_change_pct: { m5: dexNum(p.priceChange?.m5), h1: dexNum(p.priceChange?.h1), h6: dexNum(p.priceChange?.h6), h24: dexNum(p.priceChange?.h24) },
+    txns: { m5: p.txns?.m5 ?? null, h1: p.txns?.h1 ?? null, h6: p.txns?.h6 ?? null, h24: p.txns?.h24 ?? null },
+    market_cap_usd: dexNum(p.marketCap) ?? dexNum(p.fdv),
+    created_at: p.pairCreatedAt ? new Date(p.pairCreatedAt).toISOString() : null,
+    age_days: p.pairCreatedAt ? Math.floor((Date.now() - p.pairCreatedAt) / 86400000) : null,
+    url: p.url ?? null,
+  };
+}
+const buyShare = (tx) => {
+  if (!tx || typeof tx.buys !== "number" || typeof tx.sells !== "number") return null;
+  const total = tx.buys + tx.sells;
+  return total > 0 ? { buys: tx.buys, sells: tx.sells, total, buy_share_pct: round2(tx.buys / total * 100) } : null;
+};
+
+// ----- 1) 動能過熱 -----
+function validateMomentumInput(q) {
+  const token = q.get("token") || "";
+  if (!EVM_RE.test(token)) return { error: "invalid_token", message: "Expected ?token=<Base token contract 0x+40hex>." };
+  return { token };
+}
+async function momentumCheckData(input) {
+  const addr = input.token.toLowerCase();
+  const flags = [], reasons = [], trace = [], sources = {};
+  const addFlag = (flag, level, detail, score) => { flags.push({ flag, level, detail, source: "dexscreener", score_contribution: score }); reasons.push({ item: flag, reason: detail, source: "dexscreener" }); };
+  const r = await fetchJson(`https://api.dexscreener.com/tokens/v1/base/${addr}`, 8000, 1);
+  const allPairs = r.ok && Array.isArray(r.data) ? r.data.filter((p) => p && p.chainId === "base" && (p.baseToken?.address || "").toLowerCase() === addr) : [];
+  if (!r.ok || !allPairs.length) {
+    sources.dexscreener = !r.ok ? (r.status ? `http_${r.status}` : "unavailable") : "no_pairs";
+    trace.push({ source: "dexscreener", endpoint: "GET https://api.dexscreener.com/tokens/v1/base/{token}", status: sources.dexscreener, contributed: [] });
+    addFlag(sources.dexscreener === "no_pairs" ? "no_dex_pool" : "dexscreener_unavailable", "warn",
+      sources.dexscreener === "no_pairs"
+        ? "No Base DEX pool found for this token on DexScreener; momentum cannot be measured and the token may be illiquid or pre-launch. Unknown is not calm."
+        : `DexScreener data could not be loaded (${sources.dexscreener}); momentum is unknown, not zero. Retry before trading on momentum.`, 0);
+    const base = { service: "groundmemo", check: "momentum_overheat", chain: "base", chain_id: 8453, token: input.token,
+      generated_at: new Date().toISOString(), overheating_score: null, risk_score: null, overheating_label: "unknown",
+      score_note: "Overheating score is null because DexScreener returned no usable pool data; null does not mean calm or safe.",
+      sources, disclaimer: TX_DISCLAIMER };
+    return { error: true, not_found: sources.dexscreener === "no_pairs", error_code: sources.dexscreener === "no_pairs" ? "no_dex_pool" : "dexscreener_unavailable", sources,
+      free: { ...base, tier: "free", top_red_flags: flags.slice(0, 3), red_flag_count: flags.length, degraded: true, paid_full_check: momentumPaidInfo() },
+      full: { ...base, tier: "full", red_flags: flags, scoring_reasons: reasons, source_trace: trace,
+        degraded_sources: [{ source: "dexscreener", status: sources.dexscreener }] } };
+  }
+  sources.dexscreener = "ok";
+  const pairs = [...allPairs].sort((a, b) => (b.liquidity?.usd || 0) - (a.liquidity?.usd || 0));
+  const top = dexPairSummary(pairs[0]);
+  const ch = top.price_change_pct, vol = top.volume_usd, liq = top.liquidity_usd;
+  const txH1 = buyShare(top.txns.h1), txH24 = buyShare(top.txns.h24);
+  // 急漲 / 急跌
+  const rise = (label, v, warnAt, dangerAt, warnPts, dangerPts) => {
+    if (v === null) return;
+    if (v >= dangerAt) addFlag(`sharp_rise_${label}`, "danger", `Price is up ${round2(v)}% in ${label} on the top pool; chasing after a move this fast means buying into other traders' exit liquidity.`, dangerPts);
+    else if (v >= warnAt) addFlag(`sharp_rise_${label}`, "warn", `Price is up ${round2(v)}% in ${label} on the top pool; momentum is hot and reversal risk is elevated.`, warnPts);
+    else if (v <= -dangerAt) addFlag(`sharp_drop_${label}`, "danger", `Price is down ${round2(Math.abs(v))}% in ${label} on the top pool; a falling knife can keep falling, and thin books gap down.`, dangerPts);
+    else if (v <= -warnAt) addFlag(`sharp_drop_${label}`, "warn", `Price is down ${round2(Math.abs(v))}% in ${label} on the top pool; momentum is negative, not a bargain signal by itself.`, warnPts);
+  };
+  rise("5m", ch.m5, 10, 25, 15, 25);
+  rise("1h", ch.h1, 20, 50, 15, 25);
+  rise("24h", ch.h24, 50, 100, 10, 20);
+  // 低流動性
+  if (liq !== null && liq < 10000) addFlag("low_liquidity", "danger", `Top-pool liquidity is about $${Math.round(liq)} (< $10k); even a small trade moves price a lot and exits can be trapped.`, 20);
+  else if (liq !== null && liq < 50000) addFlag("low_liquidity", "warn", `Top-pool liquidity is about $${Math.round(liq)} (< $50k); slippage on entry and exit will be material.`, 10);
+  else if (liq !== null && liq < 250000) addFlag("modest_liquidity", "info", `Top-pool liquidity is about $${Math.round(liq)}; size positions against this depth, not against market cap.`, 5);
+  // 量 / 流動性 churn
+  const volLiq = liq && vol.h24 !== null ? vol.h24 / liq : null;
+  if (volLiq !== null && volLiq > 10) addFlag("volume_churn_extreme", "danger", `24h volume is about ${round2(volLiq)}x top-pool liquidity; churn this high often means wash trading or a blow-off top, not durable demand.`, 20);
+  else if (volLiq !== null && volLiq > 3) addFlag("volume_churn_high", "warn", `24h volume is about ${round2(volLiq)}x top-pool liquidity; the pool is turning over fast relative to its depth.`, 10);
+  // 量價背離: 漲但量縮 / 漲但賣壓佔多
+  if (ch.h1 !== null && ch.h1 >= 10 && vol.h1 !== null && vol.h6 !== null && vol.h6 > 0 && vol.h1 < (vol.h6 / 6) * 0.5)
+    addFlag("volume_price_divergence", "warn", `Price rose ${round2(ch.h1)}% in 1h while 1h volume ($${Math.round(vol.h1)}) is under half the average hourly volume of the last 6h; the move is not backed by fresh volume.`, 15);
+  if (ch.h24 !== null && ch.h24 >= 20 && txH24 && txH24.buy_share_pct < 45)
+    addFlag("distribution_into_strength", "warn", `Price is up ${round2(ch.h24)}% in 24h but only ${txH24.buy_share_pct}% of 24h transactions are buys (${txH24.buys} buys / ${txH24.sells} sells); holders may be distributing into strength.`, 15);
+  // 買賣失衡
+  for (const [label, tx] of [["1h", txH1], ["24h", txH24]]) {
+    if (!tx || tx.total < 20) continue;
+    if (tx.buy_share_pct >= 85 || tx.buy_share_pct <= 15)
+      addFlag(`buy_sell_imbalance_${label}`, "danger", `${label} transactions are heavily one-sided: ${tx.buys} buys / ${tx.sells} sells (${tx.buy_share_pct}% buys). One-sided flow flips fast when it exhausts.`, 15);
+    else if (tx.buy_share_pct >= 75 || tx.buy_share_pct <= 25)
+      addFlag(`buy_sell_imbalance_${label}`, "warn", `${label} transactions lean one way: ${tx.buys} buys / ${tx.sells} sells (${tx.buy_share_pct}% buys).`, 8);
+  }
+  if (txH24 && txH24.total < 20)
+    addFlag("thin_activity", "warn", `Only ${txH24.total} transactions in 24h on the top pool; quoted price rests on very few trades.`, 10);
+  if (top.age_days !== null && top.age_days < 1)
+    addFlag("new_pool", "warn", "Top pool is under a day old; launch-period momentum and liquidity can vanish quickly.", 10);
+  else if (top.age_days !== null && top.age_days < 7)
+    addFlag("young_pool", "info", `Top pool is ${top.age_days} day(s) old; early pools have unstable liquidity.`, 5);
+  const levelRank = { danger: 0, warn: 1, info: 2 };
+  flags.sort((a, b) => (levelRank[a.level] ?? 3) - (levelRank[b.level] ?? 3) || b.score_contribution - a.score_contribution);
+  const score = Math.min(100, flags.reduce((s, f) => s + (f.score_contribution || 0), 0));
+  const label = score >= 60 ? "overheated" : score >= 35 ? "hot" : score >= 15 ? "warm" : "cool";
+  trace.push({ source: "dexscreener", endpoint: "GET https://api.dexscreener.com/tokens/v1/base/{token}", status: "ok",
+    contributed: ["price_usd", "price_change_pct", "volume_usd", "liquidity_usd", "txns", "pools"] });
+  const fields = { chain: "base", chain_id: 8453, token: input.token,
+    symbol: pairs[0].baseToken?.symbol ?? null, name: pairs[0].baseToken?.name ?? null,
+    price_usd: top.price_usd, price_change_pct: ch, volume_usd: vol, liquidity_usd: liq,
+    volume_to_liquidity_24h: volLiq !== null ? round2(volLiq) : null,
+    txns: { h1: txH1, h24: txH24 }, market_cap_usd: top.market_cap_usd,
+    pool_count: pairs.length, top_pool: { dex: top.dex, pair_address: top.pair_address, created_at: top.created_at, age_days: top.age_days, url: top.url },
+    overheating_score: score, overheating_label: label };
+  const base = { service: "groundmemo", check: "momentum_overheat", generated_at: new Date().toISOString(), ...fields,
+    risk_score: score,
+    score_note: "Overheating score 0-100, transparent additive flag points (higher = hotter / riskier to chase). It measures crowding and fragility, not future price direction. A cool score does not mean a token is safe.",
+    sources, disclaimer: TX_DISCLAIMER };
+  return { error: false, sources,
+    free: { ...base, tier: "free", top_red_flags: flags.slice(0, 3), red_flag_count: flags.length, paid_full_check: momentumPaidInfo() },
+    full: { ...base, tier: "full", red_flags: flags, red_flag_count: flags.length, scoring_reasons: reasons,
+      pools: pairs.slice(0, 10).map(dexPairSummary),
+      next_steps: ["Check contract/holder/LP risk with GET /api/base/memo/<token> before trading.",
+        "Sanity-check execution with GET /api/quote/check (expected output, price impact, minimum-out) and cap size vs top-pool liquidity.",
+        "Run GET /api/guardrail/check against the owner's spend limits before an agent buys."],
+      source_trace: trace, degraded_sources: [] } };
+}
+
+// ----- 2) DCA 計畫包 (純計算) -----
+function validateDcaInput(q) {
+  const amount = parseUsdParam(q.get("amount_usd"), "amount_usd");
+  if (amount.error) return amount;
+  if (!(amount.value > 0)) return { error: "invalid_amount_usd", message: "amount_usd (total budget) must be greater than 0." };
+  const periodsRaw = q.get("periods") || "", intervalRaw = q.get("interval_days") || "";
+  if (!/^[0-9]+$/.test(periodsRaw) || Number(periodsRaw) < 1 || Number(periodsRaw) > 365)
+    return { error: "invalid_periods", message: "Expected ?periods=<integer 1-365>." };
+  if (!/^[0-9]+$/.test(intervalRaw) || Number(intervalRaw) < 1 || Number(intervalRaw) > 365)
+    return { error: "invalid_interval_days", message: "Expected ?interval_days=<integer 1-365>." };
+  let token = q.get("token") || null;
+  if (token !== null && !EVM_RE.test(token) && !/^[A-Za-z0-9._-]{1,20}$/.test(token))
+    return { error: "invalid_token", message: "token must be a Base contract (0x+40hex) or a short symbol label." };
+  let startPrice = null;
+  if (q.get("start_price_usd")) {
+    const p = parseUsdParam(q.get("start_price_usd"), "start_price_usd");
+    if (p.error || !(p.value > 0)) return { error: "invalid_start_price_usd", message: "start_price_usd must be a positive USD price." };
+    startPrice = p.value;
+  }
+  return { amount_usd: amount.value, periods: Number(periodsRaw), interval_days: Number(intervalRaw), token, start_price_usd: startPrice };
+}
+async function dcaCheckData(input) {
+  const flags = [], reasons = [];
+  const addFlag = (flag, level, detail, score) => { flags.push({ flag, level, detail, source: "calculation", score_contribution: score }); reasons.push({ item: flag, reason: detail, source: "calculation" }); };
+  const perPeriod = input.amount_usd / input.periods;
+  const durationDays = (input.periods - 1) * input.interval_days;
+  const startPrice = input.start_price_usd ?? 1;
+  const normalized = input.start_price_usd === null;
+  // 線性價格路徑情境: 每期以當期價格買入, 平均成本 = 總額 / 總單位
+  const scenario = (name, endMultiple) => {
+    let units = 0;
+    for (let i = 0; i < input.periods; i++) {
+      const t = input.periods === 1 ? 0 : i / (input.periods - 1);
+      const price = startPrice * (1 + (endMultiple - 1) * t);
+      units += perPeriod / price;
+    }
+    const endPrice = startPrice * endMultiple;
+    const lumpUnits = input.amount_usd / startPrice;
+    return { scenario: name, end_price_usd: round6(endPrice), end_price_change_pct: round2((endMultiple - 1) * 100),
+      units_acquired: round6(units), average_cost_usd: round6(input.amount_usd / units),
+      ending_value_usd: round2(units * endPrice), pnl_usd: round2(units * endPrice - input.amount_usd),
+      pnl_pct: round2((units * endPrice / input.amount_usd - 1) * 100),
+      lump_sum_units: round6(lumpUnits), lump_sum_ending_value_usd: round2(lumpUnits * endPrice),
+      dca_vs_lump_sum_units_pct: round2((units / lumpUnits - 1) * 100) };
+  };
+  const scenarios = [scenario("price_flat", 1), scenario("price_up_50pct", 1.5), scenario("price_up_100pct", 2),
+    scenario("price_down_30pct", 0.7), scenario("price_down_50pct", 0.5)];
+  if (input.periods === 1) addFlag("single_period_not_dca", "warn", "periods=1 is a single lump-sum buy, not DCA; there is no averaging benefit and full timing risk on one price.", 15);
+  if (perPeriod < 5) addFlag("per_period_too_small", "warn", `Per-period amount is $${round2(perPeriod)}; swap fees, slippage and gas per buy can eat a large share of each period. Consider fewer, larger periods.`, 15);
+  else if (perPeriod < 20) addFlag("per_period_small", "info", `Per-period amount is $${round2(perPeriod)}; check per-buy fees/slippage stay small relative to it.`, 5);
+  if (input.interval_days < 1) addFlag("interval_too_short", "warn", "Interval under a day turns DCA into rapid-fire buying; guardrail limits matter more than averaging.", 10);
+  if (durationDays > 730) addFlag("very_long_plan", "info", `Plan spans ${durationDays} days; re-check token, venue and limits periodically instead of running it blind for years.`, 5);
+  if (normalized) addFlag("no_start_price", "info", "No start_price_usd given, so scenarios use a normalized start price of $1: average-cost and unit figures are relative, ending-value/PnL percentages still hold for the stated price paths.", 0);
+  if (!input.token) addFlag("no_token_named", "info", "No token named in the plan; verify the exact contract before the first buy (lookalike tokens exist) with GET /api/base/memo/<contract>.", 0);
+  const score = Math.min(100, flags.reduce((s, f) => s + (f.score_contribution || 0), 0));
+  const schedule = Array.from({ length: input.periods }, (_, i) => ({
+    period: i + 1, day_offset: i * input.interval_days, amount_usd: round2(perPeriod),
+    cumulative_usd: round2(perPeriod * (i + 1)) }));
+  const nextSteps = [
+    "Set owner limits first: run GET /api/guardrail/check with per-period amount vs single/daily limits before every buy; DCA does not override spend limits.",
+    "Before each buy: re-check momentum (GET /api/momentum/check) and quote/slippage (GET /api/quote/check) with a minimum-out; skip or pause a period rather than chasing an overheated print.",
+    "Verify the exact token contract (GET /api/base/memo/<contract>) and decode any approval/permit (GET /api/sign/check) before signing; never sign unlimited approvals for a DCA bot.",
+    "After each buy, verify it landed as intended with GET /api/tx/check, and clean up leftover allowances with GET /api/allowance/check.",
+    "GroundMemo places no orders and holds no funds: this is a plan calculation only. Execution, custody and signing stay with the owner/agent wallet."];
+  const fields = { token: input.token, total_usd: round2(input.amount_usd), amount_usd_is: "total_budget_across_all_periods",
+    periods: input.periods, interval_days: input.interval_days, per_period_usd: round2(perPeriod),
+    duration_days: durationDays, start_price_usd: input.start_price_usd, scenarios_normalized: normalized };
+  const base = { service: "groundmemo", check: "dca_plan", generated_at: new Date().toISOString(), ...fields,
+    risk_score: score,
+    score_note: "Plan-friction score 0-100 from transparent flag points (higher = more plan problems to fix). It says nothing about whether the token will go up or down.",
+    sources: { calculation: "ok" }, disclaimer: TX_DISCLAIMER };
+  return { error: false, sources: base.sources,
+    free: { ...base, tier: "free",
+      scenario_summary: scenarios.filter((s) => ["price_flat", "price_up_50pct", "price_down_50pct"].includes(s.scenario)),
+      top_red_flags: flags.slice(0, 3), red_flag_count: flags.length, next_steps: nextSteps.slice(0, 3),
+      paid_full_check: dcaPaidInfo() },
+    full: { ...base, tier: "full", scenarios, schedule,
+      schedule_note: "day_offset is days after the first buy (period 1 = day 0). Amounts are USD budget per period before fees/slippage; actual units depend on execution price each period.",
+      red_flags: flags, red_flag_count: flags.length, scoring_reasons: reasons, next_steps: nextSteps,
+      source_trace: [{ source: "calculation", endpoint: "local pure calculation (no external data, no orders)", status: "ok", contributed: ["per_period_usd", "scenarios", "schedule"] }],
+      degraded_sources: [] } };
+}
+
+// ----- 3) 簡報打包 (portfolio + earn 摘要) -----
+function validateBriefingInput(q) { return validatePortfolioInput(q); }
+async function briefingCheckData(input) {
+  const [portfolio, earn] = await Promise.all([
+    portfolioCheckData(input).catch(() => ({ error: true, sources: { base_rpc: "unavailable" } })),
+    earnCheckData({ asset: "USDC", address: null, amount: null, vaultId: null }, false)
+      .catch(() => ({ error: true, sources: { base_earn_vaults: "unavailable" } })),
+  ]);
+  const sources = { portfolio: portfolio.error ? "unavailable" : "ok", earn: earn.error ? "unavailable" : "ok" };
+  const trace = [
+    { source: "portfolio", endpoint: "internal portfolioCheckData (Base RPC + DexScreener)", status: sources.portfolio, contributed: portfolio.error ? [] : ["total_value_usd", "concentration", "idle_usdc_usd", "holdings"] },
+    { source: "earn", endpoint: "internal earnCheckData (api.base.org + Merkl)", status: sources.earn, contributed: earn.error ? [] : ["vaults", "apy", "earn_risk_score"] },
+  ];
+  const flags = [];
+  const tagFlags = (section, list) => (list || []).map((f) => ({ ...f, section }));
+  if (!portfolio.error) flags.push(...tagFlags("portfolio", portfolio.full.red_flags));
+  else flags.push({ flag: "portfolio_unavailable", level: "warn", section: "portfolio", source: "portfolio", score_contribution: 0,
+    detail: "Portfolio X-ray section could not be loaded (Base RPC unavailable); holdings/concentration/idle USDC are unknown in this briefing, not zero." });
+  if (!earn.error) flags.push(...tagFlags("earn", earn.full.red_flags));
+  else flags.push({ flag: "earn_unavailable", level: "warn", section: "earn", source: "earn", score_contribution: 0,
+    detail: "Base Earn section could not be loaded; vault APY/risk are unknown in this briefing, not zero. Re-check GET /api/earn/check before depositing." });
+  const levelRank = { danger: 0, warn: 1, info: 2 };
+  flags.sort((a, b) => (levelRank[a.level] ?? 3) - (levelRank[b.level] ?? 3) || (b.score_contribution || 0) - (a.score_contribution || 0));
+  const pFree = portfolio.error ? null : portfolio.free;
+  const earnVaults = earn.error ? [] : (earn.free.vaults || []);
+  const apys = earnVaults.map((v) => v.apy_30d_pct).filter((x) => typeof x === "number");
+  const calmestVault = earnVaults.length
+    ? [...earnVaults].sort((a, b) => (a.risk_score ?? 999) - (b.risk_score ?? 999) || (b.apy_30d_pct ?? -1) - (a.apy_30d_pct ?? -1))[0] : null;
+  const checklist = [];
+  if (pFree && pFree.idle_usdc_usd >= 100)
+    checklist.push({ item: "idle_usdc_review", detail: `$${pFree.idle_usdc_usd} USDC is idle. If not reserved for spending, compare Earn vaults (APY variable, withdrawal mode and pause flags in the earn section) via GET /api/earn/check before any deposit; this briefing is not a deposit recommendation.` });
+  if (pFree && pFree.top_holding && pFree.top_holding.share_pct !== null && pFree.top_holding.share_pct >= 60)
+    checklist.push({ item: "concentration_review", detail: `Top holding ${pFree.top_holding.symbol || pFree.top_holding.contract} is ${pFree.top_holding.share_pct}% of valued portfolio. Check drift vs targets with GET /api/rebalance/check before trading.` });
+  checklist.push({ item: "allowance_cleanup", detail: "Check leftover ERC-20/Permit2 approvals for spenders used recently with GET /api/allowance/check; revoke what is no longer needed." });
+  checklist.push({ item: "pre_trade_gates", detail: "Before any trade today: momentum check (GET /api/momentum/check), quote/slippage check (GET /api/quote/check) and spend-limit guardrail (GET /api/guardrail/check). Before signing, decode (GET /api/sign/check) and simulate (GET /api/simulate/check)." });
+  checklist.push({ item: "post_trade_verify", detail: "After any transaction today, verify status/transfers with GET /api/tx/check instead of trusting a UI toast." });
+  if (earn.error) checklist.push({ item: "earn_recheck", detail: "Earn section degraded: retry GET /api/earn/check?asset=USDC before considering any deposit." });
+  if (portfolio.error) checklist.push({ item: "portfolio_recheck", detail: "Portfolio section degraded: retry GET /api/portfolio/check?address=<wallet> before trading on position size." });
+  const sectionScores = [portfolio.error ? null : portfolio.full.risk_score, earn.error ? null : earn.full.risk_score].filter((x) => typeof x === "number");
+  const score = sectionScores.length ? Math.min(100, Math.max(...sectionScores)) : null;
+  const degradedSections = Object.entries(sources).filter(([, v]) => v !== "ok").map(([k]) => k);
+  const fields = { chain: "base", chain_id: 8453, address: input.address,
+    total_value_usd: pFree ? pFree.total_value_usd : null,
+    idle_usdc_usd: pFree ? pFree.idle_usdc_usd : null,
+    top_holding: pFree ? pFree.top_holding : null,
+    holding_count: pFree ? pFree.holding_count : null,
+    earn_vault_count: earn.error ? null : earnVaults.length,
+    earn_apy_30d_range_pct: apys.length ? { min: Math.min(...apys), max: Math.max(...apys) } : null,
+    earn_lowest_risk_vault: calmestVault ? { name: calmestVault.name, provider: calmestVault.provider, apy_30d_pct: calmestVault.apy_30d_pct, risk_score: calmestVault.risk_score, withdrawal_mode: calmestVault.withdrawal_mode,
+      note: "Lowest risk score in the current USDC Earn catalog per this check; not a recommendation. APY variable." } : null,
+    degraded_sections: degradedSections };
+  const base = { service: "groundmemo", check: "morning_briefing", generated_at: new Date().toISOString(), ...fields,
+    risk_score: score,
+    score_note: "Briefing risk score is the higher of the portfolio and Earn section scores (0-100, higher = riskier); null when both sections are unavailable. It is a triage signal, not investment advice.",
+    sources, disclaimer: TX_DISCLAIMER };
+  const bothFailed = portfolio.error && earn.error;
+  return { error: bothFailed, sources,
+    free: { ...base, tier: "free",
+      portfolio_summary: pFree ? { total_value_usd: pFree.total_value_usd, idle_usdc_usd: pFree.idle_usdc_usd, top_holding: pFree.top_holding, holding_count: pFree.holding_count, risk_score: pFree.risk_score } : { status: "unavailable" },
+      earn_summary: earn.error ? { status: "unavailable" } : { asset: "USDC", vault_count: earnVaults.length, apy_30d_range_pct: fields.earn_apy_30d_range_pct, lowest_risk_vault: fields.earn_lowest_risk_vault, risk_score: earn.free.risk_score },
+      today_checklist: checklist.slice(0, 5),
+      top_red_flags: flags.slice(0, 3), red_flag_count: flags.length, paid_full_check: briefingPaidInfo() },
+    full: { ...base, tier: "full",
+      sections: {
+        portfolio: portfolio.error ? { status: "unavailable", sources: portfolio.sources || {} } : { status: "ok", result: portfolio.full },
+        earn: earn.error ? { status: "unavailable", sources: earn.sources || {} } : { status: "ok", result: earn.full },
+      },
+      today_checklist: checklist, red_flags: flags, red_flag_count: flags.length,
+      scoring_reasons: flags.map((f) => ({ item: f.flag, section: f.section, reason: f.detail, score_contribution: f.score_contribution ?? null, source: f.source })),
+      source_trace: trace,
+      degraded_sources: degradedSections.map((s) => ({ source: s, status: sources[s] })) } };
+}
+
+// ----- 4) 觀察清單快照 -----
+function validateWatchlistInput(q) {
+  const raw = q.get("tokens") || "";
+  const tokens = [...new Set(raw.split(",").map((t) => t.trim()).filter(Boolean))];
+  if (!tokens.length || tokens.length > 10 || tokens.some((t) => !EVM_RE.test(t)))
+    return { error: "invalid_tokens", message: "Expected ?tokens=<comma-separated Base token contracts, max 10>." };
+  return { tokens };
+}
+async function watchlistCheckData(input) {
+  const addrs = input.tokens.map((t) => t.toLowerCase());
+  const flags = [], reasons = [], trace = [], sources = {};
+  const addFlag = (flag, level, detail, score, token) => { flags.push({ flag, level, detail, source: "dexscreener", score_contribution: score, token }); reasons.push({ item: flag, token, reason: detail, source: "dexscreener" }); };
+  const r = await fetchJson(`https://api.dexscreener.com/tokens/v1/base/${addrs.join(",")}`, 8000, 1);
+  const pairs = r.ok && Array.isArray(r.data) ? r.data.filter((p) => p && p.chainId === "base") : null;
+  if (!pairs) {
+    sources.dexscreener = r.status ? `http_${r.status}` : "unavailable";
+    trace.push({ source: "dexscreener", endpoint: "GET https://api.dexscreener.com/tokens/v1/base/{comma_tokens}", status: sources.dexscreener, contributed: [] });
+    addFlag("dexscreener_unavailable", "warn", `DexScreener batch snapshot could not be loaded (${sources.dexscreener}); watchlist prices are unknown, not unchanged. Retry before acting on any watched token.`, 0, null);
+    const snapshots = input.tokens.map((t) => ({ token: t, status: "source_unavailable", symbol: null, price_usd: null, price_change_24h_pct: null, liquidity_usd: null, volume_24h_usd: null, anomalies: ["source_unavailable"] }));
+    const base = { service: "groundmemo", check: "watchlist_snapshot", chain: "base", chain_id: 8453,
+      generated_at: new Date().toISOString(), token_count: input.tokens.length, found_count: 0,
+      risk_score: null, score_note: "Risk score is null because DexScreener was unavailable; null does not mean the watchlist is calm.",
+      sources, disclaimer: TX_DISCLAIMER };
+    return { error: true, error_code: "dexscreener_unavailable", sources,
+      free: { ...base, tier: "free", snapshots, top_red_flags: flags.slice(0, 3), red_flag_count: flags.length, degraded: true, paid_full_check: watchlistPaidInfo() },
+      full: { ...base, tier: "full", snapshots, red_flags: flags, scoring_reasons: reasons, source_trace: trace,
+        degraded_sources: [{ source: "dexscreener", status: sources.dexscreener }] } };
+  }
+  sources.dexscreener = "ok";
+  trace.push({ source: "dexscreener", endpoint: "GET https://api.dexscreener.com/tokens/v1/base/{comma_tokens}", status: "ok",
+    contributed: ["price_usd", "price_change_pct", "liquidity_usd", "volume_usd", "txns"] });
+  const snapshots = input.tokens.map((token) => {
+    const mine = pairs.filter((p) => (p.baseToken?.address || "").toLowerCase() === token.toLowerCase())
+      .sort((a, b) => (b.liquidity?.usd || 0) - (a.liquidity?.usd || 0));
+    if (!mine.length) {
+      addFlag("no_dex_pool", "warn", `No Base DEX pool found for watched token ${token}; it may be illiquid, pre-launch, or the wrong contract.`, 10, token);
+      return { token, status: "no_pairs", symbol: null, name: null, price_usd: null, price_change_pct: null,
+        price_change_24h_pct: null, liquidity_usd: null, volume_usd: null, volume_24h_usd: null, txns: null,
+        pool_count: 0, top_pool: null, anomalies: ["no_dex_pool"] };
+    }
+    const top = dexPairSummary(mine[0]);
+    const anomalies = [];
+    const ch24 = top.price_change_pct.h24, liq = top.liquidity_usd, vol24 = top.volume_usd.h24;
+    const sym = mine[0].baseToken?.symbol || token;
+    if (ch24 !== null && Math.abs(ch24) >= 50) { anomalies.push(ch24 > 0 ? "big_rise_24h" : "big_drop_24h");
+      addFlag(ch24 > 0 ? "big_rise_24h" : "big_drop_24h", "danger", `${sym} moved ${round2(ch24)}% in 24h; run GET /api/momentum/check?token=${token} before chasing or panic-selling.`, 20, token); }
+    else if (ch24 !== null && Math.abs(ch24) >= 20) { anomalies.push(ch24 > 0 ? "rise_24h" : "drop_24h");
+      addFlag(ch24 > 0 ? "rise_24h" : "drop_24h", "warn", `${sym} moved ${round2(ch24)}% in 24h on its top pool.`, 10, token); }
+    if (liq !== null && liq < 10000) { anomalies.push("low_liquidity");
+      addFlag("low_liquidity", "warn", `${sym} top-pool liquidity is about $${Math.round(liq)} (< $10k); exits can be trapped and price prints are fragile.`, 15, token); }
+    else if (liq !== null && liq < 50000) { anomalies.push("modest_liquidity");
+      addFlag("modest_liquidity", "info", `${sym} top-pool liquidity is about $${Math.round(liq)} (< $50k); size against depth.`, 5, token); }
+    if (liq && vol24 !== null && vol24 / liq > 5) { anomalies.push("volume_churn_high");
+      addFlag("volume_churn_high", "warn", `${sym} 24h volume is about ${round2(vol24 / liq)}x top-pool liquidity; churn this high can be wash trading or a blow-off.`, 10, token); }
+    return { token, status: "ok", symbol: mine[0].baseToken?.symbol ?? null, name: mine[0].baseToken?.name ?? null,
+      price_usd: top.price_usd, price_change_pct: top.price_change_pct, price_change_24h_pct: ch24,
+      liquidity_usd: liq, volume_usd: top.volume_usd, volume_24h_usd: vol24,
+      txns: { h1: buyShare(top.txns.h1), h24: buyShare(top.txns.h24) },
+      market_cap_usd: top.market_cap_usd, pool_count: mine.length,
+      top_pool: { dex: top.dex, pair_address: top.pair_address, age_days: top.age_days, url: top.url }, anomalies };
+  });
+  const found = snapshots.filter((s) => s.status === "ok");
+  const levelRank = { danger: 0, warn: 1, info: 2 };
+  flags.sort((a, b) => (levelRank[a.level] ?? 3) - (levelRank[b.level] ?? 3) || b.score_contribution - a.score_contribution);
+  const score = found.length ? Math.min(100, flags.reduce((s, f) => s + (f.score_contribution || 0), 0)) : null;
+  const movers = [...found].filter((s) => s.price_change_24h_pct !== null)
+    .sort((a, b) => b.price_change_24h_pct - a.price_change_24h_pct)
+    .map((s) => ({ token: s.token, symbol: s.symbol, price_change_24h_pct: s.price_change_24h_pct }));
+  const base = { service: "groundmemo", check: "watchlist_snapshot", chain: "base", chain_id: 8453,
+    generated_at: new Date().toISOString(), token_count: input.tokens.length, found_count: found.length,
+    missing_count: snapshots.length - found.length, risk_score: score,
+    score_note: "Watchlist risk score 0-100, transparent additive anomaly points across watched tokens (higher = more anomalies to review). Null when no watched token has a DEX pool. It is a triage signal, not investment advice.",
+    sources, disclaimer: TX_DISCLAIMER };
+  const noneFound = found.length === 0;
+  return { error: noneFound, not_found: noneFound, error_code: noneFound ? "no_dex_pairs_for_watchlist" : undefined, sources,
+    free: { ...base, tier: "free",
+      snapshots: snapshots.map(({ token, status, symbol, price_usd, price_change_24h_pct, liquidity_usd, volume_24h_usd, anomalies }) =>
+        ({ token, status, symbol, price_usd, price_change_24h_pct, liquidity_usd, volume_24h_usd, anomalies })),
+      top_red_flags: flags.slice(0, 3), red_flag_count: flags.length, paid_full_check: watchlistPaidInfo() },
+    full: { ...base, tier: "full", snapshots, movers_24h: movers,
+      red_flags: flags, red_flag_count: flags.length, scoring_reasons: reasons,
+      next_steps: ["For any flagged token, run GET /api/momentum/check?token=<contract> and GET /api/base/memo/<contract> before trading.",
+        "Sanity-check execution size vs liquidity with GET /api/quote/check; a watchlist print is not an execution price."],
+      source_trace: trace, degraded_sources: [] } };
+}
+
+
 // ---------- discovery (openapi.json / .well-known/x402) ----------
 const ORIGIN = "https://groundmemo-muse.lovekry19950411.workers.dev";
 const BufferishB64 = (o) => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -3444,10 +3872,10 @@ function openApiDoc() {
     openapi: "3.1.0",
     info: {
       title: "GroundMemo",
-      version: "0.9.0",
-      description: "Pre-transaction due-diligence API for AI agents: Solana and Base token memos, x402 seller checks (check a service before paying it), npm package supply-chain checks (check a package before installing it), Base Earn vault checks (check a yield vault before depositing, with Merkl trailing-24h average reward APR; full check can build an unsigned deposit plan you sign yourself, no custody, no referral fee currently), and Base transaction-safety checks: EIP-712/permit signature explainer, pre-signing transaction simulation, ERC-20 + Permit2 allowance checks with unsigned revoke plans, and portfolio/trade-lifecycle checks: wallet portfolio X-ray (holdings, concentration, idle USDC), rebalance drift check, spend-limit guardrail check, and swap quote/slippage check. Free tier: risk score and top 3 red flags. Paid full token memo: US$0.05 via x402 (Base USDC); paid full seller/package/earn/sign/simulate/allowance/portfolio/rebalance/guardrail/quote check: US$0.01. MCP endpoint: POST /mcp. Builder Code: " + BUILDER_CODE + ". Informational only, not investment advice or a safety guarantee.",
+      version: "0.10.0",
+      description: "Pre-transaction due-diligence API for AI agents: Solana and Base token memos, x402 seller checks (check a service before paying it), npm package supply-chain checks (check a package before installing it), Base Earn vault checks (check a yield vault before depositing, with Merkl trailing-24h average reward APR; full check can build an unsigned deposit plan you sign yourself, no custody, no referral fee currently), and Base transaction-safety checks: EIP-712/permit signature explainer, pre-signing transaction simulation, ERC-20 + Permit2 allowance checks with unsigned revoke plans, and portfolio/trade-lifecycle checks: wallet portfolio X-ray (holdings, concentration, idle USDC), rebalance drift check, spend-limit guardrail check, and swap quote/slippage check, plus P1 planning checks: momentum overheating check before chasing a pumping Base token, DCA plan calculator (per-period amounts, average-cost scenarios, guardrails; no orders), morning briefing (portfolio X-ray + Earn summary + today checklist), and watchlist snapshot for up to 10 Base tokens with anomaly flags. Free tier: risk score and top 3 red flags. Paid full token memo: US$0.05 via x402 (Base USDC); paid full seller/package/earn/sign/simulate/allowance/portfolio/rebalance/guardrail/quote/tx/momentum/dca/briefing/watchlist check: US$0.01 (bundle US$0.03). MCP endpoint: POST /mcp. Builder Code: " + BUILDER_CODE + ". Informational only, not investment advice or a safety guarantee.",
       contact: { name: "GroundMemo", url: "https://github.com/lovekry19950411-wu/groundmemo" },
-      "x-guidance": "Before trading, X-ray the wallet: GET /api/portfolio/check?address=<wallet> (free) or /full (US$0.01). Check allocation drift: GET /api/rebalance/check?holdings=USDC:600,WETH:400&targets=USDC:50,WETH:50 (free) or /full (US$0.01). Before an agent spends, run the guardrail: GET /api/guardrail/check?amount_usd=50&single_limit_usd=100&daily_limit_usd=200&daily_spent_usd=0 (free) or /full (US$0.01). Before swapping, sanity-check the quote: GET /api/quote/check?token_in=<contract>&token_out=<contract>&amount_in=100 (free) or /full (US$0.01). Before signing any EIP-712 typed data on Base (Permit, TransferWithAuthorization, Permit2), decode it first: GET /api/sign/check?payload=<base64url_json> (free) or /api/sign/check/full (US$0.01). Before sending a Base transaction, simulate it: GET /api/simulate/check?to=<contract>&data=<0x_calldata>&from=<wallet> (free) or /full (US$0.01). After trading or depositing, check leftover approvals: GET /api/allowance/check?owner=<wallet>&spender=<contract> (free) or /full (US$0.01, includes unsigned revoke plan). Before depositing into a Base Earn yield vault, check it first: GET /api/earn/check?asset=USDC (free) or the full check GET /api/earn/check/full?asset=USDC&address=<wallet>&amount=<whole_units> (US$0.01 via x402; vault APY/TVL/withdrawal/fees, Merkl campaign detail and claimable rewards, risk flags with reasons, and an unsigned deposit plan you sign yourself - no custody, no referral fee currently, APY/reward APR variable). Before paying any x402 service, check the seller first: GET /api/seller/check?url=<service_url> (free) or the full cross-check GET /api/seller/check/full?url=<service_url> (US$0.01 via x402). Before installing an npm package, check it: GET /api/package/check?ecosystem=npm&name=<package> (free) or the full check GET /api/package/check/full?ecosystem=npm&name=<package> (US$0.01 via x402, known vulnerabilities + supply-chain flags with reasons). For tokens, start with the free memo for a quick risk score and top red flags: GET /api/memo/{mint} for Solana, GET /api/base/memo/{address} for Base. Before buying, listing, or accepting a token, buy the full memo (US$0.05 via x402 v2, exact scheme, Base USDC on eip155:8453): GET /api/memo/full/{mint} or GET /api/base/memo/full/{address}. Call unpaid first to receive HTTP 402 with a PAYMENT-REQUIRED header, sign, then retry with PAYMENT-SIGNATURE. MCP clients can POST /mcp (initialize, tools/list, tools/call). See /llms.txt for a plain-text summary. Informational only, not investment advice; a low score does not mean a token or package is safe.",
+      "x-guidance": "Start the day with a briefing: GET /api/briefing/check?address=<wallet> (free) or /full (US$0.01) for portfolio concentration, idle USDC, Earn APY/risk summary and a today checklist. Before chasing a pumping Base token, check momentum overheating: GET /api/momentum/check?token=<contract> (free) or /full (US$0.01). Planning recurring buys: GET /api/dca/check?amount_usd=1200&periods=12&interval_days=7 (free) or /full (US$0.01) for per-period amounts and average-cost scenarios; it places no orders. Watching several tokens: GET /api/watchlist/check?tokens=<comma_contracts_max_10> (free) or /full (US$0.01) for a batch snapshot with anomaly flags. Before trading, X-ray the wallet: GET /api/portfolio/check?address=<wallet> (free) or /full (US$0.01). Check allocation drift: GET /api/rebalance/check?holdings=USDC:600,WETH:400&targets=USDC:50,WETH:50 (free) or /full (US$0.01). Before an agent spends, run the guardrail: GET /api/guardrail/check?amount_usd=50&single_limit_usd=100&daily_limit_usd=200&daily_spent_usd=0 (free) or /full (US$0.01). Before swapping, sanity-check the quote: GET /api/quote/check?token_in=<contract>&token_out=<contract>&amount_in=100 (free) or /full (US$0.01). Before signing any EIP-712 typed data on Base (Permit, TransferWithAuthorization, Permit2), decode it first: GET /api/sign/check?payload=<base64url_json> (free) or /api/sign/check/full (US$0.01). Before sending a Base transaction, simulate it: GET /api/simulate/check?to=<contract>&data=<0x_calldata>&from=<wallet> (free) or /full (US$0.01). After trading or depositing, check leftover approvals: GET /api/allowance/check?owner=<wallet>&spender=<contract> (free) or /full (US$0.01, includes unsigned revoke plan). Before depositing into a Base Earn yield vault, check it first: GET /api/earn/check?asset=USDC (free) or the full check GET /api/earn/check/full?asset=USDC&address=<wallet>&amount=<whole_units> (US$0.01 via x402; vault APY/TVL/withdrawal/fees, Merkl campaign detail and claimable rewards, risk flags with reasons, and an unsigned deposit plan you sign yourself - no custody, no referral fee currently, APY/reward APR variable). Before paying any x402 service, check the seller first: GET /api/seller/check?url=<service_url> (free) or the full cross-check GET /api/seller/check/full?url=<service_url> (US$0.01 via x402). Before installing an npm package, check it: GET /api/package/check?ecosystem=npm&name=<package> (free) or the full check GET /api/package/check/full?ecosystem=npm&name=<package> (US$0.01 via x402, known vulnerabilities + supply-chain flags with reasons). For tokens, start with the free memo for a quick risk score and top red flags: GET /api/memo/{mint} for Solana, GET /api/base/memo/{address} for Base. Before buying, listing, or accepting a token, buy the full memo (US$0.05 via x402 v2, exact scheme, Base USDC on eip155:8453): GET /api/memo/full/{mint} or GET /api/base/memo/full/{address}. Call unpaid first to receive HTTP 402 with a PAYMENT-REQUIRED header, sign, then retry with PAYMENT-SIGNATURE. MCP clients can POST /mcp (initialize, tools/list, tools/call). See /llms.txt for a plain-text summary. Informational only, not investment advice; a low score does not mean a token or package is safe.",
     },
     servers: [{ url: ORIGIN }],
     // ownershipProofs must be an EIP-191 personal_sign of ORIGIN by the payTo wallet;
@@ -3469,6 +3897,10 @@ function openApiDoc() {
       { name: "Quote", description: "Swap quote sanity check: expected output, price impact, liquidity, gas" },
       { name: "TxVerify", description: "Post-transaction verification: did it land as intended" },
       { name: "Bundle", description: "Pre-trade bundle: portfolio + earn + allowance/guardrail/quote in one call" },
+      { name: "Momentum", description: "Momentum overheating check before chasing a pumping Base token" },
+      { name: "DCA", description: "DCA plan calculator: per-period amounts, average-cost scenarios, guardrails; no orders" },
+      { name: "Briefing", description: "Morning briefing: portfolio X-ray + Earn summary + today checklist" },
+      { name: "Watchlist", description: "Watchlist snapshot for up to 10 Base tokens with anomaly flags" },
     ],
     paths: {
       "/api/memo/{mint}": { get: {
@@ -3759,6 +4191,74 @@ function openApiDoc() {
           "402": { description: "Payment required: PAYMENT-REQUIRED header carries x402 v2 terms (exact, eip155:8453, Base USDC, amount 30000 atomic, payTo " + PAY_TO + ")." },
         },
       } },
+      "/api/momentum/check": { get: {
+        operationId: "freeMomentumCheck", summary: "Free momentum overheating check on Base", tags: ["Momentum"],
+        description: "Use this when an agent needs a pre-trade check before chasing a pumping Base token. Free tier: overheating score, price/volume/liquidity windows, top 3 red flags. No payment or API key.",
+        parameters: [{ name: "token", in: "query", required: true, description: "Base token contract.", schema: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$" } }],
+        responses: { "200": { description: "Free check JSON (degraded sections/sources marked when upstream data fails)", content: { "application/json": { schema: memoSchema } } } },
+      } },
+      "/api/momentum/check/full": { get: {
+        operationId: "fullMomentumCheck", summary: "Paid full momentum overheating check (x402, US$0.01)", tags: ["Momentum"],
+        description: MOMENTUM_RESOURCE_DESCRIPTION,
+        parameters: [{ name: "token", in: "query", required: true, description: "Base token contract.", schema: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$" } }],
+        security: [{ x402: [] }],
+        "x-payment-info": { price: { mode: "fixed", currency: "USD", amount: "0.01" }, protocols: [{ x402: {} }] },
+        responses: {
+          "200": { description: "Full check JSON after x402 settlement", content: { "application/json": { schema: memoSchema } } },
+          "402": { description: "Payment required: PAYMENT-REQUIRED header carries x402 v2 terms (exact, eip155:8453, Base USDC, amount 10000 atomic, payTo " + PAY_TO + ")." },
+        },
+      } },
+      "/api/dca/check": { get: {
+        operationId: "freeDcaCheck", summary: "Free DCA plan check", tags: ["DCA"],
+        description: "Use this when an agent is planning recurring buys. Free tier: per-period amount, duration, flat/up/down average-cost scenario summary, top red flags. Pure calculation, no orders. No payment or API key.",
+        parameters: [{ name: "amount_usd", in: "query", required: true, description: "Total DCA budget USD across all periods.", schema: { type: "string" } }, { name: "periods", in: "query", required: true, description: "Number of buys 1-365.", schema: { type: "string" } }, { name: "interval_days", in: "query", required: true, description: "Days between buys 1-365.", schema: { type: "string" } }, { name: "token", in: "query", required: false, description: "Optional Base token contract or symbol label.", schema: { type: "string" } }, { name: "start_price_usd", in: "query", required: false, description: "Optional current token price USD for scenarios.", schema: { type: "string" } }],
+        responses: { "200": { description: "Free check JSON (degraded sections/sources marked when upstream data fails)", content: { "application/json": { schema: memoSchema } } } },
+      } },
+      "/api/dca/check/full": { get: {
+        operationId: "fullDcaCheck", summary: "Paid full DCA plan check (x402, US$0.01)", tags: ["DCA"],
+        description: DCA_RESOURCE_DESCRIPTION,
+        parameters: [{ name: "amount_usd", in: "query", required: true, description: "Total DCA budget USD across all periods.", schema: { type: "string" } }, { name: "periods", in: "query", required: true, description: "Number of buys 1-365.", schema: { type: "string" } }, { name: "interval_days", in: "query", required: true, description: "Days between buys 1-365.", schema: { type: "string" } }, { name: "token", in: "query", required: false, description: "Optional Base token contract or symbol label.", schema: { type: "string" } }, { name: "start_price_usd", in: "query", required: false, description: "Optional current token price USD for scenarios.", schema: { type: "string" } }],
+        security: [{ x402: [] }],
+        "x-payment-info": { price: { mode: "fixed", currency: "USD", amount: "0.01" }, protocols: [{ x402: {} }] },
+        responses: {
+          "200": { description: "Full check JSON after x402 settlement", content: { "application/json": { schema: memoSchema } } },
+          "402": { description: "Payment required: PAYMENT-REQUIRED header carries x402 v2 terms (exact, eip155:8453, Base USDC, amount 10000 atomic, payTo " + PAY_TO + ")." },
+        },
+      } },
+      "/api/briefing/check": { get: {
+        operationId: "freeBriefingCheck", summary: "Free morning briefing for a Base wallet", tags: ["Briefing"],
+        description: "Use this when an agent starts the day or needs a pre-trade briefing. Free tier: portfolio summary (value, concentration, idle USDC), Earn summary (APY range, lowest-risk vault), today checklist, top red flags; degraded sections marked. No payment or API key.",
+        parameters: [{ name: "address", in: "query", required: true, description: "Base wallet address.", schema: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$" } }, { name: "tokens", in: "query", required: false, description: "Optional comma-separated extra token contracts (max 10).", schema: { type: "string" } }],
+        responses: { "200": { description: "Free check JSON (degraded sections/sources marked when upstream data fails)", content: { "application/json": { schema: memoSchema } } } },
+      } },
+      "/api/briefing/check/full": { get: {
+        operationId: "fullBriefingCheck", summary: "Paid full morning briefing (x402, US$0.01)", tags: ["Briefing"],
+        description: BRIEFING_RESOURCE_DESCRIPTION,
+        parameters: [{ name: "address", in: "query", required: true, description: "Base wallet address.", schema: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$" } }, { name: "tokens", in: "query", required: false, description: "Optional comma-separated extra token contracts (max 10).", schema: { type: "string" } }],
+        security: [{ x402: [] }],
+        "x-payment-info": { price: { mode: "fixed", currency: "USD", amount: "0.01" }, protocols: [{ x402: {} }] },
+        responses: {
+          "200": { description: "Full check JSON after x402 settlement", content: { "application/json": { schema: memoSchema } } },
+          "402": { description: "Payment required: PAYMENT-REQUIRED header carries x402 v2 terms (exact, eip155:8453, Base USDC, amount 10000 atomic, payTo " + PAY_TO + ")." },
+        },
+      } },
+      "/api/watchlist/check": { get: {
+        operationId: "freeWatchlistCheck", summary: "Free watchlist snapshot on Base", tags: ["Watchlist"],
+        description: "Use this when an agent watches up to 10 Base tokens. Free tier: per-token price, 24h change, liquidity, volume and anomaly flags. No payment or API key.",
+        parameters: [{ name: "tokens", in: "query", required: true, description: "Comma-separated Base token contracts (max 10).", schema: { type: "string" } }],
+        responses: { "200": { description: "Free check JSON (degraded sections/sources marked when upstream data fails)", content: { "application/json": { schema: memoSchema } } } },
+      } },
+      "/api/watchlist/check/full": { get: {
+        operationId: "fullWatchlistCheck", summary: "Paid full watchlist snapshot (x402, US$0.01)", tags: ["Watchlist"],
+        description: WATCHLIST_RESOURCE_DESCRIPTION,
+        parameters: [{ name: "tokens", in: "query", required: true, description: "Comma-separated Base token contracts (max 10).", schema: { type: "string" } }],
+        security: [{ x402: [] }],
+        "x-payment-info": { price: { mode: "fixed", currency: "USD", amount: "0.01" }, protocols: [{ x402: {} }] },
+        responses: {
+          "200": { description: "Full check JSON after x402 settlement", content: { "application/json": { schema: memoSchema } } },
+          "402": { description: "Payment required: PAYMENT-REQUIRED header carries x402 v2 terms (exact, eip155:8453, Base USDC, amount 10000 atomic, payTo " + PAY_TO + ")." },
+        },
+      } },
       "/api/memo/full/{mint}": { get: {
         operationId: "fullMemo", summary: "Paid full Solana token due-diligence memo (x402, US$0.05)", tags: ["Solana"],
         description: RESOURCE_DESCRIPTION,
@@ -3788,7 +4288,7 @@ function wellKnownX402() {
     mcp: ORIGIN + "/mcp",
     agentRegistration: ORIGIN + "/.well-known/agent-registration.json",
     ownershipProofs: [],
-    resources: [ORIGIN + "/api/memo/full/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", ORIGIN + "/api/base/memo/full/" + X402_ASSET, ORIGIN + "/api/seller/check/full?url=" + encodeURIComponent(ORIGIN + "/api/memo/full/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"), ORIGIN + "/api/package/check/full?ecosystem=npm&name=lodash", ORIGIN + "/api/earn/check/full?asset=USDC", ORIGIN + "/api/sign/check/full?payload=" + encodeURIComponent(BufferishB64({domain:{name:"USD Coin",version:"2",chainId:8453,verifyingContract:X402_ASSET},primaryType:"Permit",types:{},message:{owner:PAY_TO,spender:PERMIT2,value:"1000000",nonce:0,deadline:4102444800}})), ORIGIN + "/api/simulate/check/full?to=" + X402_ASSET + "&data=0x095ea7b3" + "0".repeat(128), ORIGIN + "/api/allowance/check/full?owner=" + PAY_TO + "&spender=" + PERMIT2, ORIGIN + "/api/portfolio/check/full?address=" + PAY_TO, ORIGIN + "/api/rebalance/check/full?holdings=USDC:600,WETH:400&targets=USDC:50,WETH:50", ORIGIN + "/api/guardrail/check/full?amount_usd=50&single_limit_usd=100&daily_limit_usd=200&daily_spent_usd=0", ORIGIN + "/api/quote/check/full?token_in=" + X402_ASSET + "&token_out=0x4200000000000000000000000000000000000006&amount_in=100", ORIGIN + "/api/tx/check/full?hash=0x46f3b6376556c686708e624958747bc4ca4393d74a3fa15a056dd92710b3aa8d", ORIGIN + "/api/bundle/check/full?address=" + PAY_TO + "&spender=" + PERMIT2 + "&amount_usd=50&single_limit_usd=100&daily_limit_usd=200"],
+    resources: [ORIGIN + "/api/memo/full/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", ORIGIN + "/api/base/memo/full/" + X402_ASSET, ORIGIN + "/api/seller/check/full?url=" + encodeURIComponent(ORIGIN + "/api/memo/full/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"), ORIGIN + "/api/package/check/full?ecosystem=npm&name=lodash", ORIGIN + "/api/earn/check/full?asset=USDC", ORIGIN + "/api/sign/check/full?payload=" + encodeURIComponent(BufferishB64({domain:{name:"USD Coin",version:"2",chainId:8453,verifyingContract:X402_ASSET},primaryType:"Permit",types:{},message:{owner:PAY_TO,spender:PERMIT2,value:"1000000",nonce:0,deadline:4102444800}})), ORIGIN + "/api/simulate/check/full?to=" + X402_ASSET + "&data=0x095ea7b3" + "0".repeat(128), ORIGIN + "/api/allowance/check/full?owner=" + PAY_TO + "&spender=" + PERMIT2, ORIGIN + "/api/portfolio/check/full?address=" + PAY_TO, ORIGIN + "/api/rebalance/check/full?holdings=USDC:600,WETH:400&targets=USDC:50,WETH:50", ORIGIN + "/api/guardrail/check/full?amount_usd=50&single_limit_usd=100&daily_limit_usd=200&daily_spent_usd=0", ORIGIN + "/api/quote/check/full?token_in=" + X402_ASSET + "&token_out=0x4200000000000000000000000000000000000006&amount_in=100", ORIGIN + "/api/tx/check/full?hash=0x46f3b6376556c686708e624958747bc4ca4393d74a3fa15a056dd92710b3aa8d", ORIGIN + "/api/bundle/check/full?address=" + PAY_TO + "&spender=" + PERMIT2 + "&amount_usd=50&single_limit_usd=100&daily_limit_usd=200", ORIGIN + "/api/momentum/check/full?token=0x4200000000000000000000000000000000000006", ORIGIN + "/api/dca/check/full?amount_usd=1200&periods=12&interval_days=7", ORIGIN + "/api/briefing/check/full?address=" + PAY_TO, ORIGIN + "/api/watchlist/check/full?tokens=" + X402_ASSET + ",0x4200000000000000000000000000000000000006"],
     endpoints: [
       { method: "GET", path: "/api/memo/{mint}", price: "free", description: "Risk score + top 3 red flags" },
       { method: "GET", path: "/api/memo/full/{mint}", price: "0.05", currency: "USD", protocol: "x402", network: X402_NETWORK, asset: X402_ASSET, payTo: PAY_TO, description: "Full Solana due-diligence memo" },
@@ -3818,6 +4318,14 @@ function wellKnownX402() {
       { method: "GET", path: "/api/tx/check/full?hash=<0x_tx_hash>", price: "0.01", currency: "USD", protocol: "x402", network: X402_NETWORK, asset: X402_ASSET, payTo: PAY_TO, description: "Full post-transaction verification: decoded Transfer/Approval events, expected-vs-actual comparison, verdict" },
       { method: "GET", path: "/api/bundle/check?address=<wallet>", price: "free", description: "Pre-trade bundle: portfolio + earn + optional allowance/guardrail/quote, combined verdict" },
       { method: "GET", path: "/api/bundle/check/full?address=<wallet>", price: "0.03", currency: "USD", protocol: "x402", network: X402_NETWORK, asset: X402_ASSET, payTo: PAY_TO, description: "Full pre-trade bundle: all section results with red flags and reasons, degraded sections marked" },
+      { method: "GET", path: "/api/momentum/check?token=<base_contract>", price: "free", description: "Use this when chasing a pumping Base token: overheating score, price/volume/liquidity windows, top red flags" },
+      { method: "GET", path: "/api/momentum/check/full?token=<base_contract>", price: "0.01", currency: "USD", protocol: "x402", network: X402_NETWORK, asset: X402_ASSET, payTo: PAY_TO, description: MOMENTUM_RESOURCE_DESCRIPTION },
+      { method: "GET", path: "/api/dca/check?amount_usd=1200&periods=12&interval_days=7", price: "free", description: "Use this when planning recurring buys: per-period amount, average-cost scenario summary, guardrail reminders; no orders" },
+      { method: "GET", path: "/api/dca/check/full?amount_usd=1200&periods=12&interval_days=7", price: "0.01", currency: "USD", protocol: "x402", network: X402_NETWORK, asset: X402_ASSET, payTo: PAY_TO, description: DCA_RESOURCE_DESCRIPTION },
+      { method: "GET", path: "/api/briefing/check?address=<wallet>", price: "free", description: "Use this for a morning briefing: portfolio concentration/idle USDC + Earn APY/risk summary + today checklist" },
+      { method: "GET", path: "/api/briefing/check/full?address=<wallet>", price: "0.01", currency: "USD", protocol: "x402", network: X402_NETWORK, asset: X402_ASSET, payTo: PAY_TO, description: BRIEFING_RESOURCE_DESCRIPTION },
+      { method: "GET", path: "/api/watchlist/check?tokens=<comma_contracts_max_10>", price: "free", description: "Use this when watching Base tokens: batch price/24h/liquidity/volume snapshot with anomaly flags" },
+      { method: "GET", path: "/api/watchlist/check/full?tokens=<comma_contracts_max_10>", price: "0.01", currency: "USD", protocol: "x402", network: X402_NETWORK, asset: X402_ASSET, payTo: PAY_TO, description: WATCHLIST_RESOURCE_DESCRIPTION },
     ],
     contact: { github: "https://github.com/lovekry19950411-wu/groundmemo", x: "https://x.com/OpenBotHQ" },
   };
@@ -3830,7 +4338,7 @@ function llmsTxt() {
   return [
     "# GroundMemo",
     "",
-    "> Pre-transaction due-diligence API for AI agents: Solana/Base token risk memos (full memo US$0.05), x402 seller checks - check a service before paying it (full check US$0.01), npm package supply-chain checks - check a package before installing it (full check US$0.01), Base Earn vault checks - check a yield vault before depositing (full check US$0.01, unsigned deposit plan you sign yourself), and Base transaction-safety checks: EIP-712/permit signature explainer, pre-signing transaction simulation, ERC-20 + Permit2 allowance checks, portfolio X-ray, rebalance drift, spend-limit guardrail and quote/slippage checks (full checks US$0.01), all via x402 in Base USDC. Informational only, not investment advice or a safety guarantee.",
+    "> Pre-transaction due-diligence API for AI agents: Solana/Base token risk memos (full memo US$0.05), x402 seller checks - check a service before paying it (full check US$0.01), npm package supply-chain checks - check a package before installing it (full check US$0.01), Base Earn vault checks - check a yield vault before depositing (full check US$0.01, unsigned deposit plan you sign yourself), and Base transaction-safety checks: EIP-712/permit signature explainer, pre-signing transaction simulation, ERC-20 + Permit2 allowance checks, portfolio X-ray, rebalance drift, spend-limit guardrail, quote/slippage, momentum overheating, DCA plan, morning briefing and watchlist snapshot checks (full checks US$0.01), all via x402 in Base USDC. Informational only, not investment advice or a safety guarantee.",
     "",
     "## Free endpoints (no API key)",
     `- GET ${ORIGIN}/api/memo/<solana_mint> - Solana risk score (0-100, higher=riskier) + top 3 red flags`,
@@ -3847,6 +4355,10 @@ function llmsTxt() {
     `- GET ${ORIGIN}/api/allowance/check?owner=<wallet>&spender=<contract>&token=<token> - ERC-20 + Permit2 allowance check on Base (token defaults to USDC): amounts vs balance, unlimited-approval flags`,
     `- GET ${ORIGIN}/api/tx/check?hash=<0x_tx_hash> - post-transaction verification on Base: success/reverted/pending, confirmations, gas fee, ERC-20 transfers`,
     `- GET ${ORIGIN}/api/bundle/check?address=<wallet>&spender=<contract>&amount_usd=50&single_limit_usd=100&daily_limit_usd=200 - pre-trade bundle: portfolio + earn + allowance/guardrail/quote sections, combined verdict`,
+    `- GET ${ORIGIN}/api/momentum/check?token=<base_contract> - use this when chasing a pumping Base token: overheating score from DexScreener price change (5m/1h/6h/24h), volume, liquidity, buy/sell counts; top red flags`,
+    `- GET ${ORIGIN}/api/dca/check?amount_usd=1200&periods=12&interval_days=7 - use this when planning recurring buys: per-period amount (amount_usd is total budget), average-cost scenarios, guardrail reminders; pure calculation, no orders (optional &token=&start_price_usd=)`,
+    `- GET ${ORIGIN}/api/briefing/check?address=<wallet> - morning briefing: portfolio value/concentration/idle USDC + Earn APY/risk summary + today checklist (optional &tokens=)`,
+    `- GET ${ORIGIN}/api/watchlist/check?tokens=<comma_contracts_max_10> - watchlist snapshot: batch price/24h change/liquidity/volume with anomaly flags`,
     "",
     "## Paid endpoints (x402 v2, exact scheme, eip155:8453, Base USDC)",
     `- GET ${ORIGIN}/api/memo/full/<solana_mint> - full Solana memo US$0.05`,
@@ -3863,6 +4375,10 @@ function llmsTxt() {
     `- GET ${ORIGIN}/api/allowance/check/full?owner=<wallet>&spender=<contract> - full allowance check US$0.01: exact ERC-20 + Permit2 amounts/expirations, all red flags with reasons, unsigned revoke transaction you sign yourself`,
     `- GET ${ORIGIN}/api/tx/check/full?hash=<0x_tx_hash>&token=<token>&expected_recipient=<wallet>&expected_amount_atomic=<n> - full post-transaction verification US$0.01: decoded Transfer/Approval events, expected-vs-actual comparison, verdict`,
     `- GET ${ORIGIN}/api/bundle/check/full?address=<wallet> - full pre-trade bundle US$0.03: portfolio + earn + allowance/guardrail/quote full sections in one call, degraded sections marked`,
+    `- GET ${ORIGIN}/api/momentum/check/full?token=<base_contract> - full momentum overheating check US$0.01: per-pool detail, all windows, all red flags with reasons, next-step checks`,
+    `- GET ${ORIGIN}/api/dca/check/full?amount_usd=1200&periods=12&interval_days=7 - full DCA plan US$0.01: per-period schedule, full average-cost scenario table vs lump sum, guardrail/pre-signing checklist; no orders placed`,
+    `- GET ${ORIGIN}/api/briefing/check/full?address=<wallet> - full morning briefing US$0.01: full portfolio + Earn sections, combined red flags, full today checklist, degraded sections marked`,
+    `- GET ${ORIGIN}/api/watchlist/check/full?tokens=<comma_contracts_max_10> - full watchlist snapshot US$0.01: multi-window detail per token, movers ranking, all anomaly flags with reasons`,
     "MCP paid tool: POST /mcp tools/call groundmemo_full_check with {kind, params}; unpaid returns isError + PaymentRequired structuredContent, retry with the signed PaymentPayload in params._meta[\"x402/payment\"], receipt returns in result._meta[\"x402/payment-response\"]. All paid endpoints also support the optional payment-identifier extension for safe retries (same id + same request replays the settled response for 15 minutes; different request with same id returns 409).",
     "How to pay: call unpaid to get HTTP 402 with a PAYMENT-REQUIRED header, sign the exact-scheme payment, retry with the PAYMENT-SIGNATURE header. Failed verification/settlement is not charged and returns no full memo.",
     `payTo: ${PAY_TO}`,
@@ -3887,7 +4403,7 @@ function agentRegistration() {
     type: "https://eips.ethereum.org/EIPS/eip-8004#registration-v1",
     name: "GroundMemo",
     description:
-      "Pre-transaction due-diligence API for AI agents: Solana and Base token risk memos (full memo US$0.05), x402 seller checks, npm package supply-chain checks, Base Earn vault checks, EIP-712 signature explainer, pre-signing transaction simulation, allowance, portfolio X-ray, rebalance drift, guardrail and quote checks (full check US$0.01), via x402 in Base USDC. Informational only, not investment advice or a safety guarantee.",
+      "Pre-transaction due-diligence API for AI agents: Solana and Base token risk memos (full memo US$0.05), x402 seller checks, npm package supply-chain checks, Base Earn vault checks, EIP-712 signature explainer, pre-signing transaction simulation, allowance, portfolio X-ray, rebalance drift, guardrail, quote, momentum overheating, DCA plan, morning briefing and watchlist snapshot checks (full check US$0.01), via x402 in Base USDC. Informational only, not investment advice or a safety guarantee.",
     image: ORIGIN + "/favicon.svg",
     services: [
       { name: "web", endpoint: ORIGIN + "/" },
@@ -4028,18 +4544,47 @@ const MCP_TOOLS = [
     }, required: ["address"] },
   },
   {
-    name: "groundmemo_full_check",
-    description: "PAID full GroundMemo check via x402 over MCP. kind selects the check: solana/base token memo US$0.05; seller/package/earn/sign/simulate/allowance/portfolio/rebalance/guardrail/quote/tx US$0.01; bundle US$0.03 (Base USDC, exact scheme, eip155:8453). Call without payment first: the tool result returns isError=true with a PaymentRequired object in structuredContent. Sign the payment and retry the same tools/call with the PaymentPayload in params._meta[\"x402/payment\"]; the settlement receipt returns in result._meta[\"x402/payment-response\"]. params carries the same parameters as the corresponding HTTP endpoint query string. Informational only, not investment advice or a safety guarantee.",
+    name: "groundmemo_momentum_check",
+    description: "Use this when an agent needs a pre-trade check before chasing a pumping Base token: free momentum overheating check from DexScreener price change (5m/1h/6h/24h), volume, liquidity and buy/sell counts, with overheating score and top red flags (sharp rise, volume-price divergence, low liquidity, buy/sell imbalance). Full check (per-pool detail, all flags with reasons) costs US$0.01 via the paid MCP tool groundmemo_full_check kind=momentum or GET /api/momentum/check/full. Informational only, not investment advice.",
+    inputSchema: { type: "object", properties: { token: { type: "string", description: "Base token contract (0x + 40 hex)" } }, required: ["token"] },
+  },
+  {
+    name: "groundmemo_dca_check",
+    description: "Use this when an agent is planning recurring buys and needs a pre-trade DCA plan check before scheduling anything: free plan calculation splitting a total USD budget into per-period amounts with average-cost scenarios (flat/rising/falling) and guardrail reminders (limits, slippage, checks before signing). Pure calculation, no orders placed, no custody. Full plan (schedule, full scenario table vs lump sum, checklist) costs US$0.01 via groundmemo_full_check kind=dca or GET /api/dca/check/full. Not investment advice.",
     inputSchema: { type: "object", properties: {
-      kind: { type: "string", enum: ["solana","base","seller","package","earn","sign","simulate","allowance","portfolio","rebalance","guardrail","quote","tx","bundle"], description: "Which full check to buy" },
-      params: { type: "object", description: "Check parameters, same names as the HTTP endpoint query parameters (e.g. {address} for portfolio, {hash} for tx, {url} for seller, {mint} for solana, {payload} for sign)", additionalProperties: true },
+      amount_usd: { type: "string", description: "Total DCA budget in USD across all periods" },
+      periods: { type: "string", description: "Number of buys, 1-365" },
+      interval_days: { type: "string", description: "Days between buys, 1-365" },
+      token: { type: "string", description: "Optional Base token contract or symbol label" },
+      start_price_usd: { type: "string", description: "Optional current token price in USD for scenarios" },
+    }, required: ["amount_usd", "periods", "interval_days"] },
+  },
+  {
+    name: "groundmemo_briefing_check",
+    description: "Use this when an agent needs a morning briefing check before trading, rebalancing or depositing from a Base wallet: free portfolio summary (total value, concentration, idle USDC) plus Base Earn summary (APY range, lowest-risk vault, withdrawal mode) and a today checklist; degraded sections are marked. Full briefing (full portfolio + Earn sections, combined flags) costs US$0.01 via groundmemo_full_check kind=briefing or GET /api/briefing/check/full. Informational only, not investment advice.",
+    inputSchema: { type: "object", properties: {
+      address: { type: "string", description: "Base wallet address (0x + 40 hex)" },
+      tokens: { type: "string", description: "Optional comma-separated extra ERC-20 contracts on Base (max 10)" },
+    }, required: ["address"] },
+  },
+  {
+    name: "groundmemo_watchlist_check",
+    description: "Use this when an agent needs a pre-trade watchlist snapshot check before acting on any of up to 10 Base tokens: free DexScreener batch price, 24h change, liquidity and volume per token with anomaly flags (big moves, low liquidity, volume churn, missing pools). Full snapshot (multi-window detail, movers ranking, all flags with reasons) costs US$0.01 via groundmemo_full_check kind=watchlist or GET /api/watchlist/check/full. Informational only, not investment advice.",
+    inputSchema: { type: "object", properties: { tokens: { type: "string", description: "Comma-separated Base token contracts (max 10)" } }, required: ["tokens"] },
+  },
+  {
+    name: "groundmemo_full_check",
+    description: "PAID full GroundMemo check via x402 over MCP. kind selects the check: solana/base token memo US$0.05; seller/package/earn/sign/simulate/allowance/portfolio/rebalance/guardrail/quote/tx/momentum/dca/briefing/watchlist US$0.01; bundle US$0.03 (Base USDC, exact scheme, eip155:8453). Call without payment first: the tool result returns isError=true with a PaymentRequired object in structuredContent. Sign the payment and retry the same tools/call with the PaymentPayload in params._meta[\"x402/payment\"]; the settlement receipt returns in result._meta[\"x402/payment-response\"]. params carries the same parameters as the corresponding HTTP endpoint query string. Informational only, not investment advice or a safety guarantee.",
+    inputSchema: { type: "object", properties: {
+      kind: { type: "string", enum: ["solana","base","seller","package","earn","sign","simulate","allowance","portfolio","rebalance","guardrail","quote","tx","bundle","momentum","dca","briefing","watchlist"], description: "Which full check to buy" },
+      params: { type: "object", description: "Check parameters, same names as the HTTP endpoint query parameters (e.g. {address} for portfolio/briefing, {hash} for tx, {url} for seller, {mint} for solana, {payload} for sign, {token} for momentum, {tokens} for watchlist, {amount_usd,periods,interval_days} for dca)", additionalProperties: true },
     }, required: ["kind"] },
     _meta: { "x402/price": { amount: "10000", asset: X402_ASSET, network: X402_NETWORK, payTo: PAY_TO, note: "Most kinds US$0.01 (10000 atomic); solana/base token memos US$0.05 (50000); bundle US$0.03 (30000). The PaymentRequired challenge carries the exact amount for the chosen kind." } },
   },
   {
     name: "groundmemo_paid_memo_info",
-    description: "How to buy a GroundMemo full check via x402 (token memos US$0.05, seller/package/earn/sign/simulate/allowance/portfolio/rebalance/guardrail/quote checks US$0.01, Base USDC): endpoints, payment terms, what the full check includes. Call this when the free check is not enough and you have an x402-capable wallet.",
-    inputSchema: { type: "object", properties: { chain: { type: "string", enum: ["solana", "base", "seller", "package", "earn", "sign", "simulate", "allowance", "portfolio", "rebalance", "guardrail", "quote", "tx", "bundle"], description: "Which full check: solana/base token memo, seller, package, Base Earn vault, signature explainer, transaction simulation, allowance, portfolio X-ray, rebalance drift, guardrail, or quote check" } }, required: ["chain"] },
+    description: "How to buy a GroundMemo full check via x402 (token memos US$0.05, seller/package/earn/sign/simulate/allowance/portfolio/rebalance/guardrail/quote/tx/momentum/dca/briefing/watchlist checks US$0.01, Base USDC): endpoints, payment terms, what the full check includes. Call this when the free check is not enough and you have an x402-capable wallet.",
+    inputSchema: { type: "object", properties: { chain: { type: "string", enum: ["solana", "base", "seller", "package", "earn", "sign", "simulate", "allowance", "portfolio", "rebalance", "guardrail", "quote", "tx", "bundle", "momentum", "dca", "briefing", "watchlist"], description: "Which full check: solana/base token memo, seller, package, Base Earn vault, signature explainer, transaction simulation, allowance, portfolio X-ray, rebalance drift, guardrail, quote, tx verification, bundle, momentum overheating, DCA plan, morning briefing, or watchlist snapshot" } }, required: ["chain"] },
   },
 ];
 async function mcpCallTool(name, args) {
@@ -4156,6 +4701,39 @@ async function mcpCallTool(name, args) {
     if (d.error) throw new Error("all_sources_unavailable");
     return d.free;
   }
+  if (name === "groundmemo_momentum_check") {
+    const q = new URLSearchParams({ token: args?.token || "" });
+    const v = validateMomentumInput(q);
+    if (v.error) throw new Error("invalid momentum input: " + v.error);
+    const d = await momentumCheckData(v);
+    if (d.error && !d.free) throw new Error("all_sources_unavailable");
+    return d.free;
+  }
+  if (name === "groundmemo_dca_check") {
+    const q = new URLSearchParams();
+    for (const k of ["amount_usd","periods","interval_days","token","start_price_usd"])
+      if (args?.[k] !== undefined && args?.[k] !== null && args?.[k] !== "") q.set(k, String(args[k]));
+    const v = validateDcaInput(q);
+    if (v.error) throw new Error("invalid dca input: " + v.error);
+    const d = await dcaCheckData(v);
+    return d.free;
+  }
+  if (name === "groundmemo_briefing_check") {
+    const q = new URLSearchParams({ address: args?.address || "", ...(args?.tokens ? { tokens: args.tokens } : {}) });
+    const v = validateBriefingInput(q);
+    if (v.error) throw new Error("invalid briefing input: " + v.error);
+    const d = await briefingCheckData(v);
+    if (d.error && !d.free) throw new Error("all_sources_unavailable");
+    return d.free;
+  }
+  if (name === "groundmemo_watchlist_check") {
+    const q = new URLSearchParams({ tokens: args?.tokens || "" });
+    const v = validateWatchlistInput(q);
+    if (v.error) throw new Error("invalid watchlist input: " + v.error);
+    const d = await watchlistCheckData(v);
+    if (d.error && !d.free) throw new Error("all_sources_unavailable");
+    return d.free;
+  }
   if (name === "groundmemo_paid_memo_info") {
     return args?.chain === "base" ? basePaidInfo()
       : args?.chain === "seller" ? sellerPaidInfo()
@@ -4170,6 +4748,10 @@ async function mcpCallTool(name, args) {
       : args?.chain === "quote" ? quotePaidInfo()
       : args?.chain === "tx" ? txPaidInfo()
       : args?.chain === "bundle" ? bundlePaidInfo()
+      : args?.chain === "momentum" ? momentumPaidInfo()
+      : args?.chain === "dca" ? dcaPaidInfo()
+      : args?.chain === "briefing" ? briefingPaidInfo()
+      : args?.chain === "watchlist" ? watchlistPaidInfo()
       : paidInfo();
   }
   throw new Error("unknown tool: " + name);
@@ -4223,6 +4805,10 @@ function mcpPaidTarget(args) {
     case "quote": { const v = validateQuoteInput(q); return v.error ? bad("invalid quote input: " + v.error) : { kind, input: v, resourceUrl: ORIGIN + "/api/quote/check/full?" + q.toString() }; }
     case "tx": { const v = validateTxInput(q); return v.error ? bad("invalid tx input: " + v.error) : { kind, input: v, resourceUrl: ORIGIN + "/api/tx/check/full?" + q.toString() }; }
     case "bundle": { const v = validateBundleInput(q); return v.error ? bad("invalid bundle input: " + v.error) : { kind, input: v, resourceUrl: ORIGIN + "/api/bundle/check/full?" + q.toString() }; }
+    case "momentum": { const v = validateMomentumInput(q); return v.error ? bad("invalid momentum input: " + v.error) : { kind, input: v, resourceUrl: ORIGIN + "/api/momentum/check/full?" + q.toString() }; }
+    case "dca": { const v = validateDcaInput(q); return v.error ? bad("invalid dca input: " + v.error) : { kind, input: v, resourceUrl: ORIGIN + "/api/dca/check/full?" + q.toString() }; }
+    case "briefing": { const v = validateBriefingInput(q); return v.error ? bad("invalid briefing input: " + v.error) : { kind, input: v, resourceUrl: ORIGIN + "/api/briefing/check/full?" + q.toString() }; }
+    case "watchlist": { const v = validateWatchlistInput(q); return v.error ? bad("invalid watchlist input: " + v.error) : { kind, input: v, resourceUrl: ORIGIN + "/api/watchlist/check/full?" + q.toString() }; }
     default: return bad("unknown kind: " + kind);
   }
 }
@@ -4255,8 +4841,8 @@ async function handleMcp(request, env) {
     return reply({
       protocolVersion: rpc.params?.protocolVersion || "2025-03-26",
       capabilities: { tools: {} },
-      serverInfo: { name: "groundmemo", version: "0.9.0" },
-      instructions: "GroundMemo pre-transaction due-diligence for AI agents on Base. Free Solana/Base token memos, x402 seller checks, npm package checks, Base Earn vault checks, EIP-712 signature explainer, transaction simulation, allowance, portfolio X-ray, rebalance drift, guardrail and quote checks via tools; full memos US$0.05 and full seller/package/earn/sign/simulate/allowance/portfolio/rebalance/guardrail/quote checks US$0.01 via x402. Informational only, not investment advice or a safety guarantee.",
+      serverInfo: { name: "groundmemo", version: "0.10.0" },
+      instructions: "GroundMemo pre-transaction due-diligence for AI agents on Base. Free Solana/Base token memos, x402 seller checks, npm package checks, Base Earn vault checks, EIP-712 signature explainer, transaction simulation, allowance, portfolio X-ray, rebalance drift, guardrail, quote, momentum overheating, DCA plan, morning briefing and watchlist snapshot checks via tools; full memos US$0.05 and full seller/package/earn/sign/simulate/allowance/portfolio/rebalance/guardrail/quote/tx/momentum/dca/briefing/watchlist checks US$0.01 via x402. Informational only, not investment advice or a safety guarantee.",
     });
   }
   if (rpc.method === "notifications/initialized" || rpc.method === "notifications/cancelled") {
@@ -4970,7 +5556,7 @@ export default {
       return json({
         service: "groundmemo",
         description:
-          "Pre-transaction due-diligence API for AI agents on Base: Solana/Base token memos, x402 seller checks, npm package supply-chain checks, Base Earn vault checks, EIP-712 signature explainer, pre-signing transaction simulation, allowance, portfolio X-ray, rebalance drift, spend-limit guardrail and quote/slippage checks. Free tier: risk score, top red flags, basic fields, source trace. Paid full token memo US$0.05, paid full seller/package/earn/sign/simulate/allowance/portfolio/rebalance/guardrail/quote check US$0.01, via x402 (Base USDC).",
+          "Pre-transaction due-diligence API for AI agents on Base: Solana/Base token memos, x402 seller checks, npm package supply-chain checks, Base Earn vault checks, EIP-712 signature explainer, pre-signing transaction simulation, allowance, portfolio X-ray, rebalance drift, spend-limit guardrail, quote/slippage, momentum overheating, DCA plan, morning briefing and watchlist snapshot checks. Free tier: risk score, top red flags, basic fields, source trace. Paid full token memo US$0.05, paid full seller/package/earn/sign/simulate/allowance/portfolio/rebalance/guardrail/quote/tx/momentum/dca/briefing/watchlist check US$0.01 (bundle US$0.03), via x402 (Base USDC).",
         usage: {
           free_memo: "GET /api/memo/<solana_mint>",
           also: "GET /memo?mint=<solana_mint>",
@@ -5005,10 +5591,18 @@ export default {
           tx_check_full: "GET /api/tx/check/full?hash=<0x_tx_hash> (x402 v2 US$0.01; unpaid returns 402)",
           bundle_check_free: "GET /api/bundle/check?address=<wallet> (pre-trade bundle: portfolio + earn + optional allowance/guardrail/quote)",
           bundle_check_full: "GET /api/bundle/check/full?address=<wallet> (x402 v2 US$0.03; unpaid returns 402)",
+          momentum_check_free: "GET /api/momentum/check?token=<base_contract> (overheating score before chasing a pumping token)",
+          momentum_check_full: "GET /api/momentum/check/full?token=<base_contract> (x402 v2 US$0.01; unpaid returns 402)",
+          dca_check_free: "GET /api/dca/check?amount_usd=1200&periods=12&interval_days=7 (DCA plan: per-period amount, average-cost scenarios; no orders)",
+          dca_check_full: "GET /api/dca/check/full?amount_usd=1200&periods=12&interval_days=7 (x402 v2 US$0.01; unpaid returns 402)",
+          briefing_check_free: "GET /api/briefing/check?address=<wallet> (morning briefing: portfolio + Earn summary + today checklist)",
+          briefing_check_full: "GET /api/briefing/check/full?address=<wallet> (x402 v2 US$0.01; unpaid returns 402)",
+          watchlist_check_free: "GET /api/watchlist/check?tokens=<comma_contracts_max_10> (batch snapshot with anomaly flags)",
+          watchlist_check_full: "GET /api/watchlist/check/full?tokens=<comma_contracts_max_10> (x402 v2 US$0.01; unpaid returns 402)",
           example_base_usdc: X402_ASSET,
         },
         paid_full_memo: paidInfo(),
-        data_sources: ["rugcheck (solana)", "dexscreener", "goplus", "base_rpc (base)", "cdp_discovery + live 402 probe (seller check)", "npm_registry + deps.dev + osv.dev (package check)", "base_earn_api api.base.org + merkl api.merkl.xyz (earn check)", "base_rpc eth_call/eth_estimateGas/eth_getCode (sign/simulate/allowance checks)", "base_rpc balanceOf + dexscreener prices (portfolio/quote checks)", "local calculation (rebalance/guardrail checks)"],
+        data_sources: ["rugcheck (solana)", "dexscreener", "goplus", "base_rpc (base)", "cdp_discovery + live 402 probe (seller check)", "npm_registry + deps.dev + osv.dev (package check)", "base_earn_api api.base.org + merkl api.merkl.xyz (earn check)", "base_rpc eth_call/eth_estimateGas/eth_getCode (sign/simulate/allowance checks)", "base_rpc balanceOf + dexscreener prices (portfolio/quote checks)", "local calculation (rebalance/guardrail/dca checks)", "dexscreener batch pools (momentum/watchlist checks)", "portfolio + base_earn_api/merkl sections (briefing check)"],
         seller_check: sellerPaidInfo(),
         package_check: packagePaidInfo(),
         earn_check: earnPaidInfo(),
@@ -5021,6 +5615,10 @@ export default {
         quote_check: quotePaidInfo(),
         tx_check: txPaidInfo(),
         bundle_check: bundlePaidInfo(),
+        momentum_check: momentumPaidInfo(),
+        dca_check: dcaPaidInfo(),
+        briefing_check: briefingPaidInfo(),
+        watchlist_check: watchlistPaidInfo(),
         base_paid_full_memo: basePaidInfo(),
         disclaimer: DISCLAIMER,
       });
@@ -5111,6 +5709,41 @@ export default {
       if (path.endsWith("/full")) return paidMemo(request, env || {}, v, "bundle");
       const data = await bundleCheckData(v);
       if (data.error) return json({ error: "all_sources_unavailable", sources: data.sources, message: "All bundle sections unavailable. Try again later; no fee was charged.", disclaimer: TX_DISCLAIMER }, 502);
+      return json(data.free);
+    }
+
+    // P1 四店 (2026-12-23): 動能過熱 / DCA 計畫包 / 簡報打包 / 觀察清單快照
+    // 免費版上游失敗回降級 200 (標明來源失敗); 付費版唯一資料源全失敗時 executePaid 不結算。
+    if (path === "/api/momentum/check/full" || path === "/api/momentum/check") {
+      const v = validateMomentumInput(url.searchParams);
+      if (v.error)
+        return json({ error: v.error, message: v.message, usage: "GET /api/momentum/check?token=<base_contract> (free); /api/momentum/check/full?token=... (x402 US$0.01)" }, 400, NO_STORE);
+      if (path.endsWith("/full")) return paidMemo(request, env || {}, v, "momentum");
+      const data = await momentumCheckData(v);
+      return json(data.free);
+    }
+    if (path === "/api/dca/check/full" || path === "/api/dca/check") {
+      const v = validateDcaInput(url.searchParams);
+      if (v.error)
+        return json({ error: v.error, message: v.message, usage: "GET /api/dca/check?amount_usd=1200&periods=12&interval_days=7[&token=&start_price_usd=] (free, amount_usd is total budget); /api/dca/check/full?... (x402 US$0.01)" }, 400, NO_STORE);
+      if (path.endsWith("/full")) return paidMemo(request, env || {}, v, "dca");
+      const data = await dcaCheckData(v);
+      return json(data.free);
+    }
+    if (path === "/api/briefing/check/full" || path === "/api/briefing/check") {
+      const v = validateBriefingInput(url.searchParams);
+      if (v.error)
+        return json({ error: v.error, message: v.message, usage: "GET /api/briefing/check?address=<wallet>[&tokens=<comma_contracts>] (free); /api/briefing/check/full?... (x402 US$0.01)" }, 400, NO_STORE);
+      if (path.endsWith("/full")) return paidMemo(request, env || {}, v, "briefing");
+      const data = await briefingCheckData(v);
+      return json(data.free);
+    }
+    if (path === "/api/watchlist/check/full" || path === "/api/watchlist/check") {
+      const v = validateWatchlistInput(url.searchParams);
+      if (v.error)
+        return json({ error: v.error, message: v.message, usage: "GET /api/watchlist/check?tokens=<comma_base_contracts_max_10> (free); /api/watchlist/check/full?... (x402 US$0.01)" }, 400, NO_STORE);
+      if (path.endsWith("/full")) return paidMemo(request, env || {}, v, "watchlist");
+      const data = await watchlistCheckData(v);
       return json(data.free);
     }
 
@@ -5205,6 +5838,6 @@ export default {
       return json(data.free);
     }
 
-    return json({ error: "not_found", usage: "GET /api/memo/<solana_mint>, /api/base/memo/<contract>, /api/seller/check?url=<service>, /api/package/check?ecosystem=npm&name=<package>, /api/earn/check?asset=USDC, /api/sign/check?payload=<b64url>, /api/simulate/check?to=&data=, /api/allowance/check?owner=&spender=, /api/portfolio/check?address=, /api/rebalance/check?holdings=&targets=, /api/guardrail/check?amount_usd=&single_limit_usd=&daily_limit_usd=, /api/quote/check?token_in=&token_out=&amount_in= (free); same paths with /full (x402 paid US$0.01, token memos US$0.05)" }, 404);
+    return json({ error: "not_found", usage: "GET /api/memo/<solana_mint>, /api/base/memo/<contract>, /api/seller/check?url=<service>, /api/package/check?ecosystem=npm&name=<package>, /api/earn/check?asset=USDC, /api/sign/check?payload=<b64url>, /api/simulate/check?to=&data=, /api/allowance/check?owner=&spender=, /api/portfolio/check?address=, /api/rebalance/check?holdings=&targets=, /api/guardrail/check?amount_usd=&single_limit_usd=&daily_limit_usd=, /api/quote/check?token_in=&token_out=&amount_in=, /api/tx/check?hash=, /api/bundle/check?address=, /api/momentum/check?token=, /api/dca/check?amount_usd=&periods=&interval_days=, /api/briefing/check?address=, /api/watchlist/check?tokens= (free); same paths with /full (x402 paid US$0.01, bundle US$0.03, token memos US$0.05)" }, 404);
   },
 };
