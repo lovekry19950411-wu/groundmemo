@@ -2650,8 +2650,199 @@ btn.onclick=async()=>{
 };
 </script></body></html>`;
 
+
+// ---------- Earn bridge web page + tracker + onramp skeleton (2026-12-23) ----------
+// Human-facing funnel: Onramp entry (Coinbase-hosted, skeleton until enabled) ->
+// free Earn check -> unsigned deposit plan the user signs themselves.
+// Tracker: event-name whitelist counters only. No cookies, no IP/UA/address stored,
+// no personal data. Counts live in isolate memory (reset on redeploy/isolate churn)
+// and are also emitted as structured console logs for Workers Logs.
+const TRACK_EVENTS = new Set(["page_view","connect_wallet","earn_check","onramp_click","onramp_not_configured","deposit_plan","deposit_sign_click"]);
+const trackCounts = Object.create(null);
+let trackSince = null;
+function trackEvent(name, env, ctx) {
+  if (!TRACK_EVENTS.has(name)) return false;
+  if (!trackSince) trackSince = new Date().toISOString();
+  trackCounts[name] = (trackCounts[name] || 0) + 1;
+  console.log(JSON.stringify({ t: "groundmemo_track", event: name, count: trackCounts[name] }));
+  const kv = env && env.TRACKER;
+  if (kv) {
+    // Fire-and-forget KV increment (read-modify-write; small race acceptable for counters).
+    const job = (async () => {
+      try {
+        const cur = parseInt((await kv.get("count:" + name)) || "0", 10) || 0;
+        await kv.put("count:" + name, String(cur + 1));
+        if (!(await kv.get("since"))) await kv.put("since", trackSince);
+      } catch { /* tracker must never break the page */ }
+    })();
+    if (ctx && ctx.waitUntil) ctx.waitUntil(job);
+  }
+  return true;
+}
+async function trackStats(env) {
+  const kv = env && env.TRACKER;
+  if (!kv) return { since: trackSince, counts: trackCounts, storage: "isolate_memory" };
+  const counts = {};
+  for (const e of TRACK_EVENTS) {
+    const v = await kv.get("count:" + e).catch(() => null);
+    if (v !== null) counts[e] = parseInt(v, 10) || 0;
+  }
+  return { since: (await kv.get("since").catch(() => null)) || trackSince, counts, storage: "kv" };
+}
+
+async function onrampSession(request, env, ctx) {
+  // Skeleton: real session creation stays OFF until ONRAMP_ENABLED=1 is set as a
+  // Worker var AND the CDP project is confirmed Onramp-enabled with a domain
+  // allowlist. Until then answer honestly instead of faking a link.
+  let body = {};
+  try { body = await request.json(); } catch { /* empty */ }
+  const address = String(body.address || "");
+  if (!EVM_RE.test(address) || /^0x0{40}$/i.test(address))
+    return json({ error: "invalid_address", message: "Expected your Base wallet address (0x + 40 hex chars)." }, 400, NO_STORE);
+  if (env.ONRAMP_ENABLED !== "1") {
+    trackEvent("onramp_not_configured", env, ctx);
+    return json({
+      status: "not_configured",
+      message: "Onramp 入金尚未開通：CDP 專案 Onramp 權限與網域白名單確認後才會啟用。目前已有 USDC 的錢包可直接做 Earn 檢查與存款包。",
+      next_steps: ["confirm CDP project Onramp access", "set domain allowlist + redirectUrl", "set ONRAMP_ENABLED=1"],
+      custody_note: "When live, Coinbase handles payment/KYC and USDC goes straight to your wallet. GroundMemo never holds your funds.",
+    }, 501, NO_STORE);
+  }
+  // Enabled path (not yet exercised): create a Coinbase-hosted session.
+  // Requires wallet-signature verification + CORS allowlist hardening before
+  // public launch; see onramp-bridge.md security requirements.
+  try {
+    const path = "/platform/v2/onramp/sessions";
+    const jwt = await cdpJwt(env, "POST", path);
+    const r = await fetch(`https://${FACILITATOR_HOST}${path}`, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${jwt}` },
+      body: JSON.stringify({
+        destinationAddress: address, purchaseCurrency: "USDC", destinationNetwork: "base",
+        redirectUrl: ORIGIN + "/earn",
+        ...(body.amount ? { paymentAmount: String(body.amount), paymentCurrency: "USD" } : {}),
+      }),
+    });
+    const data = await r.json().catch(() => null);
+    const url = data?.onrampUrl || data?.session?.onrampUrl || null;
+    if (!r.ok || !url)
+      return json({ status: "unavailable", message: "Coinbase did not return an onramp session. No payment was started.", upstream_status: r.status }, 502, NO_STORE);
+    return json({ status: "ok", onramp_url: url, note: "One-time link. Coinbase handles payment; USDC goes straight to your wallet." }, 200, NO_STORE);
+  } catch {
+    return json({ status: "unavailable", message: "Onramp session could not be created. No payment was started." }, 502, NO_STORE);
+  }
+}
+
+const EARN_PAGE_HTML = `<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GroundMemo Earn Bridge — Base Earn 檢查與存款</title>
+<meta name="description" content="Check a Base Earn vault before depositing: APY, TVL, withdrawal mode, Merkl reward APR, risk flags, unsigned deposit plan you sign yourself. No custody.">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#05070d;color:#e8ecf6;font-family:-apple-system,system-ui,"Segoe UI",sans-serif}
+.wrap{max-width:480px;margin:0 auto;padding:20px 16px 48px}
+.brand{display:flex;align-items:center;gap:10px;margin:8px 0 4px}
+.logo{width:36px;height:36px;border-radius:10px;background:#0052ff;display:grid;place-items:center;font-weight:800;color:#fff}
+h1{font-size:22px;margin:0}.sub{color:#93a0bd;font-size:13px;margin:6px 0 18px;line-height:1.6}
+.card{background:#0b101d;border:1px solid #1c2742;border-radius:20px;padding:18px;margin-bottom:14px}
+.card h2{font-size:15px;margin:0 0 6px}.hint{color:#93a0bd;font-size:12px;line-height:1.6;margin:0 0 12px}
+label{font-size:12px;color:#93a0bd;display:block;margin:10px 0 4px}
+input{width:100%;padding:12px;border-radius:12px;border:1px solid #26345c;background:#070b16;color:#e8ecf6;font-size:15px}
+button{width:100%;padding:14px;border:0;border-radius:14px;background:#0052ff;color:#fff;font-size:16px;font-weight:700;margin-top:14px;cursor:pointer}
+button.ghost{background:#131c33;color:#cfe0ff}button:disabled{opacity:.5}
+.row{display:flex;gap:10px}.row>div{flex:1}
+.big{font-size:30px;font-weight:800}.apy{color:#3ddc97;font-weight:800}
+.mut{color:#93a0bd;font-size:12px}.flag{border-left:3px solid #f5b544;background:#11182c;border-radius:8px;padding:10px 12px;margin:8px 0;font-size:13px;line-height:1.6}
+.flag.danger{border-color:#ff5c5c}.flag.info{border-color:#3d7bff}
+pre{white-space:pre-wrap;word-break:break-all;background:#070b16;border:1px solid #1c2742;border-radius:12px;padding:12px;font-size:11px;max-height:260px;overflow:auto}
+.pill{display:inline-block;padding:3px 10px;border-radius:999px;background:#131c33;color:#9db8ff;font-size:11px;margin-right:6px}
+footer{color:#5f6d8f;font-size:11px;line-height:1.7;margin-top:20px}
+a{color:#6ea8ff}
+</style></head><body><div class="wrap">
+<div class="brand"><div class="logo">G</div><h1>GroundMemo Earn Bridge</h1></div>
+<p class="sub">入金 → Earn 檢查 → 未簽名存款包，你自己簽。<br>不保管資金、不代簽、抽成全揭露。APY 浮動不保證，非投資建議。</p>
+
+<div class="card"><h2>1. 你的 Base 錢包</h2>
+<p class="hint">連接錢包或直接貼地址。地址只用來產生存款包，不儲存。</p>
+<button class="ghost" id="connect">連接錢包</button>
+<label>錢包地址</label><input id="addr" placeholder="0x..." autocomplete="off">
+<div class="row"><div><label>存款金額 (USDC)</label><input id="amt" inputmode="decimal" value="10"></div>
+<div><label>入金金額 (USD，選填)</label><input id="fiat" inputmode="decimal" placeholder="50"></div></div>
+</div>
+
+<div class="card"><h2>2. 沒 USDC？先入金</h2>
+<p class="hint">Coinbase 託管入金：刷卡買 USDC 直達你的錢包，Coinbase 處理付款與 KYC，我們不經手錢。<span id="onrampState"></span></p>
+<button id="onramp">用 Coinbase 入金 USDC</button>
+<p class="mut" id="onrampMsg"></p></div>
+
+<div class="card"><h2>3. Earn 檢查（免費）</h2>
+<p class="hint">Base Earn vault 的 APY、TVL、提領方式、Merkl 獎勵（24h 平均）、風險紅旗。</p>
+<button id="check">檢查 Earn vault</button>
+<div id="checkOut"></div></div>
+
+<div class="card"><h2>4. 未簽名存款包</h2>
+<p class="hint">產生存款交易包（通常含 approve + deposit），在你的錢包逐筆確認後自己簽。目前 GroundMemo 不收 referral fee；Builder Code 只做歸因、不是從你的存款扣費。</p>
+<button id="plan">產生未簽名存款包</button>
+<div id="planOut"></div></div>
+
+<footer>GroundMemo x402 API for AI agents：<a href="/api/earn/check?asset=USDC">免費檢查 API</a> · 付費完整版 US$0.01（x402）<br>
+追蹤說明：本頁只計數匿名事件（瀏覽/點擊/檢查次數），不收個資、不放 cookie。<br>
+APY 與 Merkl 獎勵 APR 皆浮動、可隨時結束；提領依 vault 模式與可用流動性。本頁為資訊工具，非投資建議。</footer>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const track=e=>{try{navigator.sendBeacon("/api/track",JSON.stringify({event:e}))}catch(_){}};
+track("page_view");
+const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+$("connect").onclick=async()=>{track("connect_wallet");
+  if(!window.ethereum){$("connect").textContent="找不到錢包，請貼上地址";return}
+  try{const a=await window.ethereum.request({method:"eth_requestAccounts"});$("addr").value=a[0]||"";
+    try{await window.ethereum.request({method:"wallet_switchEthereumChain",params:[{chainId:"0x2105"}]})}catch(_){}
+    $("connect").textContent="已連接 "+(a[0]||"").slice(0,6)+"…"+(a[0]||"").slice(-4);
+  }catch(e){$("connect").textContent="連接取消"}};
+$("onramp").onclick=async()=>{track("onramp_click");$("onrampMsg").textContent="建立入金連結中…";
+  try{const r=await fetch("/api/onramp/session",{method:"POST",headers:{"content-type":"application/json"},
+    body:JSON.stringify({address:$("addr").value.trim(),amount:$("fiat").value.trim()||undefined})});
+    const d=await r.json();
+    if(d.onramp_url){location.href=d.onramp_url;return}
+    $("onrampMsg").textContent=d.message||"入金尚未開通";
+  }catch(e){$("onrampMsg").textContent="入金服務暫時無法使用"}};
+$("check").onclick=async()=>{track("earn_check");$("checkOut").innerHTML='<p class="mut">檢查中…</p>';
+  try{const r=await fetch("/api/earn/check?asset=USDC");const d=await r.json();
+    if(!r.ok)throw new Error(d.message||r.status);
+    $("checkOut").innerHTML=(d.vaults||[]).map(v=>
+      '<div style="margin-top:14px"><span class="pill">'+esc(v.provider||"vault")+'</span><b>'+esc(v.name)+'</b>'+
+      '<div class="big apy">'+(v.apy_30d_pct??"—")+'% <span class="mut">30天 APY</span></div>'+
+      '<p class="mut">TVL US$'+esc(v.tvl_usd??"—")+' · 提領 '+esc(v.withdrawal_mode||"—")+
+      ' · Merkl 獎勵 '+(v.reward_apr?.avg_pct!=null?esc(v.reward_apr.avg_pct)+"% (24h平均)":esc(v.reward_apr?.status||"—"))+
+      ' · 風險分 '+esc(v.risk_score??d.risk_score)+'/100</p></div>').join("")+
+      (d.top_red_flags||[]).map(f=>'<div class="flag '+esc(f.level)+'"><b>'+esc(f.flag)+'</b><br>'+esc(f.detail)+'</div>').join("");
+  }catch(e){$("checkOut").innerHTML='<p class="mut">檢查失敗：'+esc(e.message)+'</p>'}};
+let lastPlan=null;
+$("plan").onclick=async()=>{track("deposit_plan");$("planOut").innerHTML='<p class="mut">產生中…</p>';
+  try{const r=await fetch("/api/earn/deposit-plan",{method:"POST",headers:{"content-type":"application/json"},
+    body:JSON.stringify({address:$("addr").value.trim(),amount:$("amt").value.trim()})});
+    const d=await r.json();if(!r.ok)throw new Error(d.message||r.status);
+    lastPlan=d.deposit_plan;
+    $("planOut").innerHTML='<p class="mut">狀態 '+esc(lastPlan?.status)+' · vault '+esc(lastPlan?.vault_name||"")+
+      ' · 金額 '+esc(lastPlan?.amount||"")+' '+esc(lastPlan?.asset_symbol||"")+'</p>'+
+      '<p class="mut">'+esc(d.disclosures?.referral_fee||"")+'</p>'+
+      (lastPlan?.status==="ok"?'<button id="sign">在錢包簽名送出（逐筆）</button>':"")+
+      '<pre>'+esc(JSON.stringify(lastPlan,null,2))+'</pre>';
+    const sb=$("sign");if(sb)sb.onclick=signPlan;
+  }catch(e){$("planOut").innerHTML='<p class="mut">產生失敗：'+esc(e.message)+'</p>'}};
+async function signPlan(){track("deposit_sign_click");
+  if(!window.ethereum){alert("找不到錢包");return}
+  const calls=lastPlan?.plan?.calls||[];
+  for(const c of calls){
+    const tx=await window.ethereum.request({method:"eth_sendTransaction",
+      params:[{from:$("addr").value.trim(),to:c.to,value:"0x"+BigInt(c.value||"0").toString(16),data:c.data}]});
+    $("planOut").insertAdjacentHTML("beforeend",'<p class="mut">已送出 '+esc(tx)+'</p>');
+  }}
+</script></body></html>`;
+
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, "") || "/";
 
@@ -2680,6 +2871,35 @@ export default {
     if (path === "/favicon.svg" || path === "/favicon.ico") {
       return new Response(FAVICON_SVG, { headers: { "content-type": "image/svg+xml", "access-control-allow-origin": "*", "cache-control": "public, max-age=86400" } });
     }
+    if (path === "/earn") {
+      trackEvent("page_view", env, ctx);
+      return new Response(EARN_PAGE_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+    }
+    if (path === "/api/track") {
+      if (request.method === "POST") {
+        let b = {}; try { b = await request.json(); } catch { /* ignore */ }
+        return json({ ok: trackEvent(String(b.event || ""), env, ctx) }, 200, NO_STORE);
+      }
+      const st = await trackStats(env || {});
+      return json({ service: "groundmemo-tracker", since: st.since, counts: st.counts, storage: st.storage,
+        note: "Anonymous event-name counters only; no cookies, IP, user-agent, wallet address or personal data stored." });
+    }
+    if (path === "/api/onramp/session" && request.method === "POST") return onrampSession(request, env || {}, ctx);
+    if (path === "/api/earn/deposit-plan" && request.method === "POST") {
+      let b = {}; try { b = await request.json(); } catch { /* ignore */ }
+      const v = validateEarnInput(b.asset || "USDC", b.address, b.amount, b.vaultId || null);
+      if (v.error) return json({ error: v.error, message: v.message }, 400, NO_STORE);
+      trackEvent("deposit_plan", env, ctx);
+      const data = await earnCheckData(v, true);
+      if (data.invalid) return json({ error: data.invalid, message: "Input is not valid for this asset." }, 400, NO_STORE);
+      if (data.not_found) return json({ error: data.error_code || "no_vault_for_asset", message: "No Base Earn vault found for this asset." }, 404, NO_STORE);
+      if (data.error) return json({ error: "all_sources_unavailable", message: "Base Earn API unavailable. Try again later." }, 502, NO_STORE);
+      return json({ service: "groundmemo", tier: "web", risk_score: data.full.risk_score,
+        vaults: data.free.vaults, top_red_flags: data.free.top_red_flags,
+        deposit_plan: data.full.deposit_plan, disclosures: data.full.disclosures,
+        disclaimer: EARN_DISCLAIMER }, 200, NO_STORE);
+    }
+
     if (path === "/test-pay") {
       return new Response(TEST_PAY_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
     }
@@ -2702,6 +2922,7 @@ export default {
           seller_check_full: "GET /api/seller/check/full?url=<x402_service_url> (x402 v2 US$0.01; unpaid returns 402)",
           package_check_free: "GET /api/package/check?ecosystem=npm&name=<package> (check a package before installing it; optional &version=<semver>)",
           package_check_full: "GET /api/package/check/full?ecosystem=npm&name=<package> (x402 v2 US$0.01; unpaid returns 402)",
+          earn_page: "GET /earn (human web funnel: onramp entry + free earn check + unsigned deposit plan)",
           earn_check_free: "GET /api/earn/check?asset=USDC (check a Base Earn yield vault before depositing; asset defaults to USDC)",
           earn_check_full: "GET /api/earn/check/full?asset=USDC&address=<wallet>&amount=<whole_units> (x402 v2 US$0.01; unpaid returns 402; unsigned deposit plan you sign yourself, no custody, no referral fee currently)",
           example_base_usdc: X402_ASSET,
