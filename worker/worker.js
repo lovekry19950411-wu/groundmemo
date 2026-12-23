@@ -378,8 +378,8 @@ function b64decodeJson(s) {
 
 const PRICE_001 = "0.01";
 const AMOUNT_001 = "10000"; // 0.01 USDC, 6 decimals
-const kindAmount = (kind) => (kind === "seller" || kind === "package") ? AMOUNT_001 : X402_AMOUNT;
-const kindPrice = (kind) => (kind === "seller" || kind === "package") ? PRICE_001 : PRICE_USD;
+const kindAmount = (kind) => (kind === "seller" || kind === "package" || kind === "earn") ? AMOUNT_001 : X402_AMOUNT;
+const kindPrice = (kind) => (kind === "seller" || kind === "package" || kind === "earn") ? PRICE_001 : PRICE_USD;
 function paymentRequirements(amount = X402_AMOUNT) {
   return {
     scheme: "exact",
@@ -465,15 +465,22 @@ function builderCodeExtension() {
 const kindDescription = (kind) =>
   kind === "base" ? BASE_RESOURCE_DESCRIPTION :
   kind === "seller" ? SELLER_RESOURCE_DESCRIPTION :
-  kind === "package" ? PACKAGE_RESOURCE_DESCRIPTION : RESOURCE_DESCRIPTION;
+  kind === "package" ? PACKAGE_RESOURCE_DESCRIPTION :
+  kind === "earn" ? EARN_RESOURCE_DESCRIPTION : RESOURCE_DESCRIPTION;
 const kindBazaar = (kind) =>
   kind === "base" ? baseBazaarExtension() :
   kind === "seller" ? sellerBazaarExtension() :
-  kind === "package" ? packageBazaarExtension() : bazaarExtension();
+  kind === "package" ? packageBazaarExtension() :
+  kind === "earn" ? earnBazaarExtension() : bazaarExtension();
 const kindPaidInfo = (kind) =>
   kind === "base" ? basePaidInfo() :
   kind === "seller" ? sellerPaidInfo() :
-  kind === "package" ? packagePaidInfo() : paidInfo();
+  kind === "package" ? packagePaidInfo() :
+  kind === "earn" ? earnPaidInfo() : paidInfo();
+const kindDisclaimer = (kind) =>
+  kind === "seller" ? SELLER_DISCLAIMER :
+  kind === "package" ? PACKAGE_DISCLAIMER :
+  kind === "earn" ? EARN_DISCLAIMER : DISCLAIMER;
 
 function paymentRequired(resourceUrl, error, kind) {
   return {
@@ -493,7 +500,7 @@ function paymentRequired(resourceUrl, error, kind) {
 function paymentRequiredResponse(resourceUrl, error, kind) {
   const pr = paymentRequired(resourceUrl, error, kind);
   return json(
-    { ...pr, paid_full_memo: kindPaidInfo(kind), disclaimer: DISCLAIMER },
+    { ...pr, paid_full_memo: kindPaidInfo(kind), disclaimer: kindDisclaimer(kind) },
     402,
     { ...NO_STORE, "PAYMENT-REQUIRED": b64encode(pr) }
   );
@@ -622,16 +629,23 @@ async function paidMemo(request, env, mint, kind = "solana") {
   const data = kind === "base" ? await baseMemoData(mint)
     : kind === "seller" ? await sellerCheckData(mint)
     : kind === "package" ? await packageCheckData(mint.name, mint.ecosystem, mint.version)
+    : kind === "earn" ? await earnCheckData(mint, true)
     : await memoData(mint);
   if (data.error) {
+    if (data.invalid)
+      return json(
+        { error: data.invalid, target: mint, sources: data.sources, message: "Input is not valid for this check. Payment was verified but NOT settled; no fee was charged.", disclaimer: kindDisclaimer(kind) },
+        400,
+        NO_STORE
+      );
     if (data.not_found)
       return json(
-        { error: data.error_code || "not_found", target: mint, sources: data.sources, message: "Target not found. Payment was verified but NOT settled; no fee was charged.", disclaimer: DISCLAIMER },
+        { error: data.error_code || "not_found", target: mint, sources: data.sources, message: "Target not found. Payment was verified but NOT settled; no fee was charged.", disclaimer: kindDisclaimer(kind) },
         404,
         NO_STORE
       );
     return json(
-      { error: "all_sources_unavailable", target: mint, sources: data.sources, message: "All data sources failed. Payment was verified but NOT settled; no fee was charged.", disclaimer: DISCLAIMER },
+      { error: "all_sources_unavailable", target: mint, sources: data.sources, message: "All data sources failed. Payment was verified but NOT settled; no fee was charged.", disclaimer: kindDisclaimer(kind) },
       502,
       NO_STORE
     );
@@ -1527,6 +1541,722 @@ async function packageCheckData(rawName, rawEcosystem = "npm", rawVersion = null
 }
 
 
+// ---------- Base Earn vault check (分店 4: Earn 檢查，存款前查 vault) ----------
+// Free: GET /api/earn/check[?asset=USDC][&address=<wallet>&amount=<whole units>][&vaultId=<id>]
+// Paid: GET /api/earn/check/full?... (x402 US$0.01, same skeleton as seller/package checks).
+// Data source is the fixed official host api.base.org only; user input is never used as a
+// URL/host (asset only filters the catalog locally, vaultId is pattern-validated), so there
+// is no SSRF surface. The paid tier can also build an UNSIGNED deposit plan via the Base
+// Earn API: the user (or their agent) signs it themselves. GroundMemo never holds funds
+// or keys, never signs, and currently charges no referral fee on such deposits; the only
+// GroundMemo fee is the US$0.01 x402 check fee itself. Merkl reward data (direct vault
+// campaigns, trailing-24h average reward APR; paid tier adds campaign detail and, with an
+// address, claimable rewards) comes from the fixed host api.merkl.xyz, anonymous public
+// reads; failure degrades labelled and never blocks the Earn check.
+const EARN_API = "https://api.base.org/earn/v1";
+const EARN_DISCLAIMER =
+  "Informational vault risk signals only. Not investment advice and not a safety guarantee. APY is variable and not guaranteed; yield comes with protocol, liquidity and smart-contract risk, and withdrawals depend on available liquidity and the vault's withdrawal mode. Merkl reward APR and claimable figures are variable, cover direct vault campaigns only, and can end or change without notice. GroundMemo never holds your funds or keys and never signs for you; any deposit plan returned is unsigned and must be reviewed and signed by your own wallet.";
+const EARN_RESOURCE_DESCRIPTION =
+  "GroundMemo full Base Earn vault due-diligence check for AI agents: vault APY windows, TVL, withdrawal mode/lag, pause flags, fees, liquidity-data limits, Merkl direct-campaign detail with trailing-24h average reward APR (not spot APR), red flags with reasons, source trace; with address+amount, an unsigned deposit plan (you sign, no custody, no referral fee currently) and Merkl claimable rewards. APY/reward APR variable; informational only, not investment advice.";
+const EARN_AMOUNT_MAX = 1000000; // whole asset units per deposit-plan request
+const EARN_ASSET_RE = /^[A-Za-z][A-Za-z0-9]{0,15}$/;
+const EARN_AMOUNT_RE = /^(?:0|[1-9]\d*)(?:\.\d{1,6})?$/;
+const EARN_VAULT_ID_RE = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$/;
+
+function earnPaidInfo() {
+  return {
+    status: "live",
+    endpoint: "GET /api/earn/check/full?asset=USDC[&address=<wallet>&amount=<whole_units>][&vaultId=<vault_id>]",
+    free_endpoint: "GET /api/earn/check?asset=USDC",
+    price_usd: PRICE_001, protocol: "x402", x402_version: 2,
+    network: X402_NETWORK, asset: X402_ASSET, asset_symbol: "USDC (Base)",
+    amount_atomic: AMOUNT_001, pay_to: PAY_TO,
+    how: "Call unpaid to get HTTP 402 + PAYMENT-REQUIRED, sign exact-scheme payment, retry with PAYMENT-SIGNATURE. Failed verification/settlement is not charged.",
+    includes: "vault detail (APY windows, TVL, withdrawal mode/lag, pause flags, fees, liquidity-data limits, share price), Merkl direct-campaign detail with trailing-24h average reward APR, all red flags with per-item reasons, source trace; with address+amount, an unsigned Base Earn deposit plan to sign with your own wallet and the address's Merkl claimable rewards (pending shown separately)",
+    deposit_plan_disclosure: "Unsigned plan only: GroundMemo never holds funds or keys and never signs. No referral fee is currently charged by GroundMemo on deposits built through this check; the US$0.01 above is the check fee. APY is variable and not guaranteed. Not investment advice.",
+  };
+}
+
+function earnBazaarExtension() {
+  return {
+    info: {
+      input: { type: "http", method: "GET", queryParams: { asset: "USDC", address: PAY_TO, amount: "1" } },
+      output: { type: "json", example: { service: "groundmemo", check: "base_earn_vault", tier: "full", asset: "USDC", risk_score: 40, vaults: [], red_flags: [], disclaimer: EARN_DISCLAIMER } },
+    },
+    schema: {
+      $schema: "https://json-schema.org/draft/2020-12/schema", type: "object",
+      properties: {
+        input: { type: "object", additionalProperties: false, required: ["type", "method", "queryParams"],
+          properties: { type: { const: "http", type: "string" }, method: { enum: ["GET"], type: "string" },
+            queryParams: { type: "object", additionalProperties: false,
+              properties: {
+                asset: { type: "string", pattern: "^[A-Za-z][A-Za-z0-9]{0,15}$", description: "Deposit asset symbol to check in the Base Earn catalog. Default USDC." },
+                address: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$", description: "Optional user wallet address. With amount, the full check also builds an unsigned deposit plan for this wallet to sign itself and queries its Merkl claimable rewards." },
+                amount: { type: "string", pattern: "^(?:0|[1-9][0-9]*)(?:\\.[0-9]{1,6})?$", description: "Optional deposit amount in whole asset units (e.g. 1.5), greater than 0 and at most 1000000. Must be given together with address." },
+                vaultId: { type: "string", pattern: "^[0-9a-fA-F-]{36}$", description: "Optional Base Earn vaultId from the catalog to narrow the check / deposit plan to one vault." },
+              } } } },
+        output: { type: "object", required: ["type"], properties: { type: { type: "string" }, example: { type: "object" } } },
+      },
+      required: ["input"],
+    },
+  };
+}
+
+// Strict input validation. amount is in whole asset units (not atomic), max 6 decimals.
+function validateEarnInput(asset, address, amount, vaultId) {
+  const a = asset === null || asset === undefined || asset === "" ? "USDC" : String(asset);
+  if (!EARN_ASSET_RE.test(a))
+    return { error: "invalid_asset", message: "Expected ?asset=<symbol> like USDC or cbXRP (letters/digits, max 16 chars), or omit it for the USDC default." };
+  const addr = address === null || address === undefined || address === "" ? null : String(address);
+  const amt = amount === null || amount === undefined || amount === "" ? null : String(amount);
+  if ((addr === null) !== (amt === null))
+    return { error: "address_amount_must_be_together", message: "address and amount must be given together (both, to build an unsigned deposit plan in the full check) or both omitted (vault check only)." };
+  if (addr !== null && (!EVM_RE.test(addr) || /^0x0{40}$/i.test(addr)))
+    return { error: "invalid_address", message: "Expected address as a wallet address (0x + 40 hex chars, non-zero)." };
+  if (amt !== null) {
+    if (!EARN_AMOUNT_RE.test(amt))
+      return { error: "invalid_amount", message: "Expected amount in whole asset units like 1 or 1.5 (positive decimal, at most 6 decimal places, no exponent/sign)." };
+    const n = Number(amt);
+    if (!(n > 0) || n > EARN_AMOUNT_MAX)
+      return { error: "invalid_amount", message: `Expected amount greater than 0 and at most ${EARN_AMOUNT_MAX} whole asset units.` };
+  }
+  const vid = vaultId === null || vaultId === undefined || vaultId === "" ? null : String(vaultId);
+  if (vid !== null && !EARN_VAULT_ID_RE.test(vid))
+    return { error: "invalid_vault_id", message: "Expected vaultId as a Base Earn catalog UUID, or omit it." };
+  return { asset: a, address: addr, amount: amt, vaultId: vid };
+}
+
+const earnNum = (x) => {
+  const n = typeof x === "number" ? x : typeof x === "string" && /^-?\d+(?:\.\d+)?$/.test(x) ? Number(x) : NaN;
+  return Number.isFinite(n) ? n : null;
+};
+const bpsPct = (x) => { const n = earnNum(x); return n === null ? null : Math.round(n) / 100; };
+// Atomic-unit integer string -> human decimal string, without float rounding.
+function atomicToHuman(atomic, decimals) {
+  if (typeof atomic !== "string" || !/^\d{1,78}$/.test(atomic)) return null;
+  if (!Number.isInteger(decimals) || decimals < 0 || decimals > 36) return null;
+  const s = atomic.replace(/^0+(?=\d)/, "");
+  if (decimals === 0) return s;
+  const padded = s.padStart(decimals + 1, "0");
+  const whole = padded.slice(0, -decimals);
+  const frac = padded.slice(-decimals).replace(/0+$/, "");
+  return frac ? `${whole}.${frac}` : whole;
+}
+// Whole-unit amount string -> atomic-unit string at the vault asset's decimals (BigInt exact).
+function amountToAtomic(amount, decimals) {
+  if (!Number.isInteger(decimals) || decimals < 0 || decimals > 36) return null;
+  const [whole, frac = ""] = String(amount).split(".");
+  if (frac.length > decimals) return null;
+  const atomic = BigInt(whole) * 10n ** BigInt(decimals) + BigInt(frac.padEnd(decimals, "0") || "0");
+  return atomic > 0n ? atomic.toString() : null;
+}
+
+async function earnPostJson(path, body, timeoutMs = 8000) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const r = await fetch(EARN_API + path, {
+      method: "POST", signal: ctrl.signal,
+      headers: { "content-type": "application/json", accept: "application/json", "user-agent": "groundmemo-muse/0.6 earn-check" },
+      body: JSON.stringify(body),
+    });
+    const text = (await r.text()).slice(0, 65536);
+    let data = null;
+    try { data = JSON.parse(text); } catch { /* keep null */ }
+    if (!r.ok) return { ok: false, status: r.status, data };
+    return { ok: true, data };
+  } catch (e) {
+    return { ok: false, error: String(e && e.name ? e.name : e) };
+  } finally { clearTimeout(t); }
+}
+
+// ---------- Merkl rewards (Earn 檢查加源: 獎勵 APR 平均 + 可領獎勵) ----------
+// Fixed official host api.merkl.xyz only, anonymous public read endpoints (no API key;
+// anonymous requests work on shared capacity per Merkl developer docs). User input is
+// never used as a URL/host: the vault address comes from the Base Earn catalog and is
+// pattern-validated, opportunity ids must be numeric, and the user address is the
+// already-validated Earn input, lowercased. No SSRF surface.
+//
+// Reward APR display convention (Morpho/Merkl official recipe): average the hourly
+// apr-records over a trailing window of complete UTC hours, drop records with
+// hasUntrustedContribution=true, deduplicate timestamps, and divide the retained
+// `avg` sum (percent) by the number of buckets expected in the window, so missing or
+// untrusted buckets contribute zero (coverage-weighted). Contributions sum across
+// opportunities. The opportunity/campaign spot `apr`, `totalApr` and `nativeApr` are
+// never displayed as the reward APR. A failed/incomplete lookup, or a window with no
+// retained buckets, is unavailable (null), never an invented zero; a complete lookup
+// with no matching opportunity is reported as no_direct_campaign, also not zero,
+// because forwarded/underlying-market rewards are outside this direct-vault scope.
+const MERKL_API = "https://api.merkl.xyz/v4";
+const MERKL_CHAIN_ID = 8453; // Base
+const MERKL_WINDOW_HOURS = 24; // trailing complete UTC hours; aligns with Earn oneDay APY window
+const MERKL_SCOPE = "direct_vault_campaigns_only";
+const MERKL_NOTE =
+  "Merkl reward APR is the coverage-weighted average of hourly apr-records over the trailing 24 complete UTC hours (untrusted buckets dropped, missing buckets count as zero), for direct campaigns on this vault address only. It is variable, can drop to zero when campaigns end, and excludes forwarded/underlying-market rewards, so total reward yield may differ. Spot campaign APR is intentionally not shown. Not investment advice.";
+const merklRound4 = (x) => Math.round(x * 10000) / 10000;
+const merklStr = (x, max = 120) => (typeof x === "string" && x ? x.slice(0, max) : null);
+const merklTsIso = (x) => {
+  const n = earnNum(x);
+  return n !== null && n > 0 ? new Date(n * 1000).toISOString() : null;
+};
+
+function merklWindow(nowMs = Date.now()) {
+  const to = Math.floor(nowMs / 3600000) * 3600 - 3600; // start of last complete UTC hour
+  const from = to - (MERKL_WINDOW_HOURS - 1) * 3600;
+  return {
+    label: "trailing_24h", hours: MERKL_WINDOW_HOURS, grain: "HOUR",
+    from, to, expected_buckets: MERKL_WINDOW_HOURS,
+    from_iso: new Date(from * 1000).toISOString(), to_iso: new Date(to * 1000).toISOString(),
+  };
+}
+
+async function merklOpportunities(vaultAddress) {
+  if (!EVM_RE.test(vaultAddress || "")) return { status: "vault_address_unavailable", opportunities: null };
+  const found = new Map();
+  for (let page = 0; page < 5; page++) {
+    const r = await fetchJson(
+      `${MERKL_API}/opportunities?chainId=${MERKL_CHAIN_ID}&explorerAddress=${vaultAddress.toLowerCase()}&campaigns=true&items=100&page=${page}`,
+      8000, 0);
+    if (!r.ok) return { status: r.status ? `http_${r.status}` : "unavailable", opportunities: null };
+    if (!Array.isArray(r.data)) return { status: "invalid_response", opportunities: null };
+    for (const o of r.data) {
+      const idOk = typeof o?.id === "string" && /^\d{1,20}$/.test(o.id);
+      const chainOk = o?.chainId === MERKL_CHAIN_ID;
+      const addrOk = typeof o?.explorerAddress === "string" &&
+        o.explorerAddress.toLowerCase() === vaultAddress.toLowerCase();
+      if (!idOk || !chainOk || !addrOk) return { status: "selector_mismatch", opportunities: null };
+      if (!found.has(o.id)) found.set(o.id, o);
+    }
+    if (r.data.length < 100) return { status: "ok", opportunities: [...found.values()] };
+  }
+  return { status: "incomplete_pagination", opportunities: null };
+}
+
+async function merklAprRecords(opportunityId, window) {
+  const byTs = new Map();
+  for (let page = 0; page < 3; page++) {
+    const r = await fetchJson(
+      `${MERKL_API}/opportunities/${opportunityId}/apr-records?from=${window.from}&to=${window.to}&grain=HOUR&items=200&page=${page}`,
+      8000, 0);
+    if (!r.ok) return { status: r.status ? `http_${r.status}` : "unavailable" };
+    if (!Array.isArray(r.data)) return { status: "invalid_response" };
+    for (const rec of r.data) {
+      const ts = earnNum(rec?.timestamp);
+      if (ts === null || !Number.isInteger(ts) || ts < window.from || ts > window.to) continue;
+      if (!byTs.has(ts)) byTs.set(ts, rec);
+    }
+    if (r.data.length < 200) {
+      let retained = 0, untrusted = 0, sumAvgPct = 0;
+      for (const rec of byTs.values()) {
+        if (rec?.hasUntrustedContribution === true) { untrusted++; continue; }
+        const avg = earnNum(rec?.avg);
+        if (avg === null || avg < 0) continue;
+        retained++; sumAvgPct += avg;
+      }
+      return { status: "ok", retained_buckets: retained, untrusted_buckets: untrusted,
+        records_in_window: byTs.size, sum_avg_pct: sumAvgPct,
+        avg_pct: retained ? merklRound4(sumAvgPct / window.expected_buckets) : null };
+    }
+  }
+  return { status: "incomplete_pagination" };
+}
+
+function merklCampaignDetail(c, nowSec) {
+  const start = earnNum(c?.startTimestamp), end = earnNum(c?.endTimestamp);
+  const status = start !== null && end !== null
+    ? (start <= nowSec && nowSec < end ? "live" : nowSec < start ? "upcoming" : "ended") : "unknown";
+  const rt = c?.rewardToken || null;
+  const decimals = Number.isInteger(rt?.decimals) && rt.decimals >= 0 && rt.decimals <= 36 ? rt.decimals : null;
+  return {
+    campaign_id: typeof c?.campaignId === "string" && /^0x[0-9a-fA-F]{64}$/.test(c.campaignId) ? c.campaignId : null,
+    merkl_campaign_ref: typeof c?.id === "string" && /^\d{1,20}$/.test(c.id) ? c.id : null,
+    type: merklStr(c?.type, 64), status,
+    start_at: merklTsIso(start), end_at: merklTsIso(end),
+    reward_token: rt ? {
+      symbol: merklStr(rt.symbol, 32),
+      address: EVM_RE.test(rt.address || "") ? rt.address : null,
+      decimals,
+    } : null,
+    budget_atomic: typeof c?.amount === "string" && /^\d{1,78}$/.test(c.amount) ? c.amount : null,
+    budget_human: atomicToHuman(c?.amount, decimals),
+    daily_rewards_usd: earnNum(c?.dailyRewards),
+    distribution_type: merklStr(c?.distributionType, 64),
+    distribution_chain_id: Number.isInteger(c?.distributionChainId) ? c.distributionChainId : null,
+  };
+}
+
+// Per-vault Merkl reward APR summary (free) + detail (paid), computed together.
+async function merklVaultRewards(vaultAddress, window, nowSec) {
+  const summary = {
+    status: "unavailable", scope: MERKL_SCOPE,
+    avg_pct: null, window: window.label, window_hours: window.hours,
+    window_from: window.from_iso, window_to: window.to_iso,
+    expected_buckets_per_opportunity: window.expected_buckets,
+    retained_buckets: null, coverage_pct: null,
+    opportunity_count: null, live_campaign_count: null, reward_tokens: [],
+    note: MERKL_NOTE,
+  };
+  const lookup = await merklOpportunities(vaultAddress);
+  if (lookup.status !== "ok") {
+    summary.reason = lookup.status;
+    return { summary, detail: { ...summary, opportunities: null }, usable: false };
+  }
+  const opps = lookup.opportunities;
+  summary.opportunity_count = opps.length;
+  if (!opps.length) {
+    summary.status = "no_direct_campaign";
+    summary.live_campaign_count = 0;
+    summary.retained_buckets = 0;
+    return { summary, detail: { ...summary, opportunities: [] }, usable: true };
+  }
+  const records = await Promise.all(opps.map((o) => merklAprRecords(o.id, window)));
+  const failed = records.find((x) => x.status !== "ok");
+  const campaignsByOpp = opps.map((o) =>
+    (Array.isArray(o.campaigns) ? o.campaigns : []).slice(0, 50).map((c) => merklCampaignDetail(c, nowSec)));
+  const liveCampaigns = campaignsByOpp.flat().filter((c) => c.status === "live");
+  summary.live_campaign_count = liveCampaigns.length;
+  summary.reward_tokens = [...new Set(liveCampaigns.map((c) => c.reward_token?.symbol).filter(Boolean))].slice(0, 10);
+  const detailOpps = opps.map((o, i) => ({
+    opportunity_id: o.id, name: merklStr(o.name), type: merklStr(o.type, 64),
+    status: merklStr(o.status, 16), action: merklStr(o.action, 16),
+    explorer_address: o.explorerAddress,
+    merkl_tvl_usd: earnNum(o.tvl), daily_rewards_usd: earnNum(o.dailyRewards),
+    reward_apr_avg_pct: records[i].status === "ok" ? records[i].avg_pct : null,
+    retained_buckets: records[i].status === "ok" ? records[i].retained_buckets : null,
+    expected_buckets: window.expected_buckets,
+    untrusted_buckets: records[i].status === "ok" ? records[i].untrusted_buckets : null,
+    campaigns: campaignsByOpp[i].slice(0, 20),
+    campaign_count: campaignsByOpp[i].length,
+  }));
+  if (failed) {
+    summary.reason = `apr_records_${failed.status}`;
+    return { summary, detail: { ...summary, opportunities: detailOpps }, usable: false };
+  }
+  const retainedTotal = records.reduce((s, x) => s + x.retained_buckets, 0);
+  const expectedTotal = window.expected_buckets * opps.length;
+  summary.retained_buckets = retainedTotal;
+  summary.coverage_pct = merklRound4((retainedTotal / expectedTotal) * 100);
+  if (retainedTotal === 0) {
+    summary.reason = "empty_or_all_untrusted_buckets";
+    return { summary, detail: { ...summary, opportunities: detailOpps }, usable: false };
+  }
+  summary.avg_pct = merklRound4(records.reduce((s, x) => s + x.sum_avg_pct, 0) / window.expected_buckets);
+  summary.status = retainedTotal >= expectedTotal ? "ok" : "partial_coverage";
+  return { summary, detail: { ...summary, opportunities: detailOpps }, usable: true };
+}
+
+// Paid tier only, when the caller supplied an address: Merkl claimable rewards on Base.
+// amount/claimed are cumulative; claimable = amount - claimed. pending is earned but
+// not yet in a live merkle root and is never counted as claimable. Proofs are not
+// relayed (they rotate); fetch fresh claim data from Merkl before claiming.
+async function merklUserRewards(address) {
+  const base = { address, chain_id: MERKL_CHAIN_ID,
+    note: "Claimable = cumulative amount in the live Merkle root minus already-claimed, per Merkl. Pending is earned but not yet claimable and is shown separately. Merkle proofs are not relayed because they rotate; fetch fresh claim data from Merkl and claim with your own wallet. GroundMemo never claims, signs, or holds funds for you." };
+  const r = await fetchJson(`${MERKL_API}/users/${address.toLowerCase()}/rewards?chainId=${MERKL_CHAIN_ID}`, 8000, 0);
+  if (!r.ok) return { ...base, status: "unavailable", reason: r.status ? `http_${r.status}` : "unavailable", rewards: null };
+  if (!Array.isArray(r.data)) return { ...base, status: "unavailable", reason: "invalid_response", rewards: null };
+  const entries = r.data.filter((e) => (e?.chain?.id ?? e?.chainId) === MERKL_CHAIN_ID);
+  if (r.data.length && !entries.length)
+    return { ...base, status: "unavailable", reason: "selector_mismatch", rewards: null };
+  const raw = entries.flatMap((e) => (Array.isArray(e?.rewards) ? e.rewards : []));
+  let inconsistent = false;
+  const rewards = raw.slice(0, 50).map((rw) => {
+    const token = rw?.token || {};
+    const decimals = Number.isInteger(token.decimals) && token.decimals >= 0 && token.decimals <= 36 ? token.decimals : null;
+    const intStr = (x) => (typeof x === "string" && /^\d{1,78}$/.test(x) ? x : null);
+    const amount = intStr(rw?.amount), claimed = intStr(rw?.claimed), pending = intStr(rw?.pending);
+    let claimable = null, earned = null;
+    if (amount !== null && claimed !== null) {
+      const diff = BigInt(amount) - BigInt(claimed);
+      if (diff >= 0n) claimable = diff.toString(); else inconsistent = true;
+    } else inconsistent = true;
+    if (amount !== null && pending !== null) earned = (BigInt(amount) + BigInt(pending)).toString();
+    const price = earnNum(token.price);
+    return {
+      token: { symbol: merklStr(token.symbol, 32),
+        address: EVM_RE.test(token.address || "") ? token.address : null, decimals },
+      cumulative_amount_atomic: amount, claimed_atomic: claimed,
+      claimable_atomic: claimable, claimable_human: atomicToHuman(claimable, decimals),
+      pending_atomic: pending, pending_human: atomicToHuman(pending, decimals),
+      earned_incl_pending_atomic: earned, earned_incl_pending_human: atomicToHuman(earned, decimals),
+      claimable_usd_approx: claimable !== null && price !== null && price > 0 && decimals !== null
+        ? merklRound4((Number(claimable) / 10 ** decimals) * price) : null,
+      proofs_available: Array.isArray(rw?.proofs) && rw.proofs.length > 0,
+      proof_count: Array.isArray(rw?.proofs) ? rw.proofs.length : null,
+      breakdown_count: Array.isArray(rw?.breakdowns) ? rw.breakdowns.length : null,
+    };
+  });
+  const priced = rewards.filter((x) => x.claimable_atomic !== null && x.claimable_atomic !== "0");
+  return { ...base,
+    status: inconsistent ? "partial" : "ok",
+    ...(inconsistent ? { reason: "some_reward_rows_inconsistent" } : {}),
+    reward_token_count: rewards.length, truncated: raw.length > 50,
+    total_claimable_usd_approx: priced.length && priced.every((x) => x.claimable_usd_approx !== null)
+      ? merklRound4(priced.reduce((s, x) => s + x.claimable_usd_approx, 0)) : null,
+    rewards };
+}
+
+function earnVaultDetail(v, detailStatus, input, selectedVaultId) {
+  const flags = [];
+  let score = 0;
+  const addFlag = (flag, level, detail, source, points) => {
+    flags.push({ flag, level, detail, source, score_contribution: points, vault_id: v.vaultId ?? null, vault_name: v.name ?? null });
+    score += points;
+  };
+  const assetDecimals = Number.isInteger(v.asset?.decimals) ? v.asset.decimals : null;
+  const apy = v.metrics?.apy || null;
+  const apyWindow = (w) => apy?.[w] ? { total_pct: bpsPct(apy[w].totalBps), base_pct: bpsPct(apy[w].baseBps), reward_pct: bpsPct(apy[w].rewardBps) } : null;
+  const apy30 = apyWindow("thirtyDay");
+  const tvlUsd = earnNum(v.metrics?.tvlUsd);
+  const tvlUnderlyingHuman = atomicToHuman(v.metrics?.tvlUnderlying, assetDecimals);
+  const lagSeconds = earnNum(v.redemptionLagSeconds);
+  const lagDays = lagSeconds === null ? null : Math.round((lagSeconds / 86400) * 100) / 100;
+
+  if (v.withdrawalMode === "queued")
+    addFlag("queued_withdrawal", "warn", `Withdrawals are queued${lagDays !== null ? ` with a redemption lag of about ${lagDays} day(s)` : ""}: exiting is a request-then-claim flow, not instant. Plan for the wait and for the claim date possibly rolling to the next UTC day.`, "base_earn_vaults", 15);
+  else if (v.withdrawalMode !== "synchronous")
+    addFlag("unknown_withdrawal_mode", "warn", `Base Earn reports withdrawalMode "${v.withdrawalMode ?? "missing"}"; the exit flow is not one of the documented synchronous/queued modes. Verify how to exit before depositing.`, "base_earn_vaults", 15);
+  if (v.depositsPaused === true)
+    addFlag("deposits_paused", "danger", "Base Earn reports deposits are currently paused for this vault.", "base_earn_vaults", 40);
+  if (v.withdrawalsPaused === true)
+    addFlag("withdrawals_paused", "danger", "Base Earn reports withdrawals are currently paused for this vault. Do not deposit money you may need to exit.", "base_earn_vaults", 50);
+
+  if (!apy30 || apy30.total_pct === null)
+    addFlag("apy_unavailable", "warn", "Base Earn returned no 30-day APY for this vault; yield is unknown, not zero.", "base_earn_vaults", 15);
+  else if (apy30.total_pct <= 0)
+    addFlag("zero_apy_30d", "warn", "30-day APY is 0%: this vault has not been earning over the trailing window (APY is variable and can change).", "base_earn_vaults", 10);
+  else if (apy30.total_pct > 50)
+    addFlag("very_high_apy", "danger", `30-day APY is about ${apy30.total_pct}%, far above typical stablecoin/lending yields. Treat it as unsustainable until proven otherwise; high headline APY often means incentives, thin TVL, or elevated risk.`, "base_earn_vaults", 35);
+  else if (apy30.total_pct > 20)
+    addFlag("high_apy", "warn", `30-day APY is about ${apy30.total_pct}%, well above typical lending yields. Check how much is reward/incentive yield and whether it can persist.`, "base_earn_vaults", 20);
+  if (apy30 && apy30.total_pct > 0 && apy30.reward_pct !== null && apy30.reward_pct > apy30.total_pct / 2)
+    addFlag("reward_dominated_apy", "warn", `More than half of the 30-day APY is reward yield (${apy30.reward_pct}% of ${apy30.total_pct}%); incentives can end and the APY can drop sharply.`, "base_earn_vaults", 10);
+  const apyUpdated = apy?.updatedAt && Number.isFinite(Date.parse(apy.updatedAt)) ? apy.updatedAt : null;
+  if (apyUpdated) {
+    const ageDays = (Date.now() - Date.parse(apyUpdated)) / 86400000;
+    if (ageDays > 30) addFlag("stale_apy", "warn", `APY figures were last computed ${apyUpdated} (over 30 days ago); they may not reflect current yield.`, "base_earn_vaults", 20);
+    else if (ageDays > 7) addFlag("aging_apy", "info", `APY figures were last computed ${apyUpdated} (over 7 days ago).`, "base_earn_vaults", 10);
+  }
+  if (v.incentives?.stale === true)
+    addFlag("stale_incentives", "warn", "Base Earn marks this vault's incentive data as stale; reward APY may be out of date.", "base_earn_vaults", 10);
+
+  if (tvlUsd === null && tvlUnderlyingHuman === null)
+    addFlag("tvl_unavailable", "info", "Base Earn returned no TVL for this vault; vault size is unknown, not zero. A missing field means unavailable.", "base_earn_vaults", 5);
+  else if (tvlUsd !== null && tvlUsd < 10000)
+    addFlag("tiny_tvl", "danger", `Base Earn catalog reports only about US$${Math.round(tvlUsd)} TVL for this vault wrapper. A tiny wrapper can mean thin exit liquidity and higher operational risk. This is the wrapper figure from Base Earn, not necessarily the underlying protocol vault's total.`, "base_earn_vaults", 30);
+  else if (tvlUsd !== null && tvlUsd < 100000)
+    addFlag("small_tvl", "warn", `Base Earn catalog reports about US$${Math.round(tvlUsd)} TVL for this vault wrapper, which is small; exits can be constrained by available liquidity.`, "base_earn_vaults", 20);
+  else if (tvlUsd !== null && tvlUsd < 1000000)
+    addFlag("modest_tvl", "info", `Base Earn catalog reports about US$${Math.round(tvlUsd)} TVL for this vault wrapper.`, "base_earn_vaults", 5);
+
+  // Liquidity honesty: the Earn API exposes TVL/totalAssets, not withdrawable liquidity.
+  addFlag("liquidity_not_exposed", "info", "The Base Earn API does not expose currently withdrawable liquidity for this vault. TVL/totalAssets is not the same as liquidity available to exit; even synchronous withdrawals depend on underlying liquidity at the time.", "base_earn_vaults", 5);
+  if (detailStatus !== "ok")
+    addFlag("vault_detail_unavailable", "warn", `Per-vault detail (share price / total assets) could not be loaded (${detailStatus}); this check is based on the catalog row only.`, "base_earn_vault_detail", 10);
+  if (v.provider === "morpho")
+    addFlag("underlying_curator_fee", "info", "The Base Earn wrapper charges 0% performance and 0% management fees, but the underlying Morpho vault curator fee still applies and its rate is not exposed by the Base Earn API. Net yield is after that fee.", "base_earn_vaults", 5);
+  else
+    addFlag("fees_not_exposed", "info", "Vault fees are not exposed by the Base Earn API for this provider; check the provider/curator fee terms before depositing. Absence of a fee field does not mean zero fees.", "base_earn_vaults", 5);
+
+  if (input.amount && v.vaultId === selectedVaultId && tvlUnderlyingHuman !== null) {
+    const amt = Number(input.amount), tvl = Number(tvlUnderlyingHuman);
+    if (Number.isFinite(tvl) && tvl > 0 && amt > tvl)
+      addFlag("deposit_exceeds_reported_tvl", "warn", `Requested deposit (${input.amount} ${v.asset?.symbol ?? input.asset}) is larger than the vault wrapper's reported TVL (about ${tvlUnderlyingHuman} ${v.asset?.symbol ?? input.asset}). You would dominate the wrapper and exiting may be constrained.`, "groundmemo", 20);
+    else if (Number.isFinite(tvl) && tvl > 0 && amt > tvl / 10)
+      addFlag("deposit_large_vs_tvl", "warn", `Requested deposit (${input.amount} ${v.asset?.symbol ?? input.asset}) is over 10% of the vault wrapper's reported TVL (about ${tvlUnderlyingHuman} ${v.asset?.symbol ?? input.asset}); size your exit expectations accordingly.`, "groundmemo", 10);
+  }
+
+  const levelRank = { danger: 0, warn: 1, info: 2 };
+  flags.sort((a, b) => (levelRank[a.level] ?? 3) - (levelRank[b.level] ?? 3) || b.score_contribution - a.score_contribution);
+  const detail = {
+    vault_id: v.vaultId ?? null, name: v.name ?? null, provider: v.provider ?? null, network: v.network ?? null,
+    asset: v.asset ? { symbol: v.asset.symbol ?? null, address: v.asset.address ?? null, decimals: assetDecimals } : null,
+    share: v.share ? { symbol: v.share.symbol ?? null, address: v.share.address ?? null, decimals: Number.isInteger(v.share.decimals) ? v.share.decimals : null } : null,
+    vault_address: v.vaultAddress ?? null,
+    withdrawal: {
+      mode: v.withdrawalMode ?? null,
+      redemption_lag_seconds: lagSeconds, redemption_lag_days: lagDays,
+      deposits_paused: v.depositsPaused ?? null, withdrawals_paused: v.withdrawalsPaused ?? null,
+      note: v.withdrawalMode === "queued"
+        ? "Queued exit: request withdrawal, wait for the claim date, then claim. Not instant."
+        : v.withdrawalMode === "synchronous"
+          ? "Synchronous exit in one withdrawal step, still subject to available underlying liquidity."
+          : "Exit mode not documented as synchronous/queued; verify before depositing.",
+    },
+    apy: {
+      one_hour: apyWindow("oneHour"), one_day: apyWindow("oneDay"),
+      seven_day: apyWindow("sevenDay"), thirty_day: apy30,
+      updated_at: apyUpdated,
+      note: "Trailing-window APY in percent, split into base and reward yield. Variable and not guaranteed; past windows do not promise future yield.",
+    },
+    tvl: {
+      usd: tvlUsd, underlying_atomic: v.metrics?.tvlUnderlying ?? null, underlying_human: tvlUnderlyingHuman,
+      updated_at: v.metrics?.tvlUpdatedAt ?? null,
+      note: "Vault wrapper TVL as reported by the Base Earn catalog; not necessarily the underlying protocol vault total.",
+    },
+    liquidity: {
+      withdrawable: null,
+      note: "Not exposed by the Base Earn API. Do not treat TVL/totalAssets as withdrawable liquidity.",
+    },
+    fees: v.provider === "morpho"
+      ? { wrapper_performance_fee_pct: 0, wrapper_management_fee_pct: 0,
+          underlying_curator_fee: "underlying curator fee applies; rate not exposed by the Base Earn API",
+          fee_vaults_count: Array.isArray(v.feeVaults) ? v.feeVaults.length : null }
+      : { wrapper_performance_fee_pct: null, wrapper_management_fee_pct: null,
+          underlying_curator_fee: "not exposed by the Base Earn API; absence does not mean zero fees",
+          fee_vaults_count: Array.isArray(v.feeVaults) ? v.feeVaults.length : null },
+    share_price_atomic: v.sharePrice ?? null,
+    total_assets_atomic: v.totalAssets ?? null,
+    total_assets_human: atomicToHuman(v.totalAssets, assetDecimals),
+    total_supply_atomic: v.totalSupply ?? null,
+    incentives: v.incentives
+      ? { available: v.incentives.available ?? null, stale: v.incentives.stale ?? null,
+          campaign_count: Array.isArray(v.incentives.campaigns) ? v.incentives.campaigns.length : null }
+      : null,
+    detail_status: detailStatus,
+    risk_score: Math.min(100, score),
+    red_flags: flags,
+  };
+  return { detail, flags, score: Math.min(100, score) };
+}
+
+async function earnCheckData(rawInput, includeDepositPlan = false) {
+  const input = validateEarnInput(rawInput?.asset, rawInput?.address, rawInput?.amount, rawInput?.vaultId);
+  if (input.error) return { error: true, invalid: input.error, sources: {} };
+  const sources = {};
+  const trace = [];
+
+  const listR = await fetchJson(`${EARN_API}/lend/vaults?network=base`, 8000, 1);
+  const catalog = listR.ok && Array.isArray(listR.data?.vaults) ? listR.data.vaults : null;
+  if (!catalog) {
+    sources.base_earn_vaults = listR.status ? `http_${listR.status}` : "unavailable";
+    return { error: true, sources };
+  }
+  sources.base_earn_vaults = "ok";
+  trace.push({ source: "base_earn_vaults", endpoint: "GET https://api.base.org/earn/v1/lend/vaults?network=base", status: "ok",
+    contributed: ["vaults", "apy", "tvl", "withdrawal_mode", "pause_flags", "incentives"] });
+
+  let matched = catalog.filter((v) => String(v.asset?.symbol || "").toLowerCase() === input.asset.toLowerCase());
+  if (input.vaultId) matched = matched.filter((v) => String(v.vaultId || "").toLowerCase() === input.vaultId.toLowerCase());
+  matched = matched.slice(0, 20);
+  if (!matched.length)
+    return { error: true, not_found: true, error_code: input.vaultId ? "vault_not_found_for_asset" : "no_vault_for_asset", sources };
+
+  // Deposit-plan target: explicit vaultId, else prefer synchronous exit, then largest TVL.
+  const selected = [...matched].sort((a, b) =>
+    (a.withdrawalMode === "synchronous" ? 0 : 1) - (b.withdrawalMode === "synchronous" ? 0 : 1) ||
+    (earnNum(b.metrics?.tvlUsd) ?? -1) - (earnNum(a.metrics?.tvlUsd) ?? -1))[0];
+
+  // Per-vault detail (share price / totals). Failure degrades to the catalog row, labelled.
+  const detailResults = await Promise.all(matched.map(async (v) => {
+    if (!EARN_VAULT_ID_RE.test(v.vaultId || "")) return { status: "invalid_vault_id_in_catalog", vault: null };
+    const r = await fetchJson(`${EARN_API}/lend/vaults/${encodeURIComponent(v.vaultId)}`, 8000, 0);
+    if (r.ok && r.data?.vault) return { status: "ok", vault: r.data.vault };
+    return { status: r.status ? `http_${r.status}` : "unavailable", vault: null };
+  }));
+  const detailOk = detailResults.filter((d) => d.status === "ok").length;
+  sources.base_earn_vault_detail = detailOk === matched.length ? "ok" : detailOk > 0 ? "partial" : "unavailable";
+  trace.push({ source: "base_earn_vault_detail", endpoint: "GET https://api.base.org/earn/v1/lend/vaults/{vaultId}", status: sources.base_earn_vault_detail,
+    contributed: detailOk ? ["share_price", "total_assets", "total_supply"] : [] });
+
+  const vaults = matched.map((v, i) => {
+    const merged = detailResults[i].vault ? { ...v, ...detailResults[i].vault } : v;
+    return earnVaultDetail(merged, detailResults[i].status, input, selected.vaultId);
+  });
+
+  // Merkl direct-campaign reward APR per vault (free summary + paid detail).
+  // Failure degrades labelled (sources.merkl + flags); it never blocks the Earn check
+  // and never changes the risk score (reward data is not a risk input here).
+  const merklWin = merklWindow();
+  const merklResults = await Promise.all(
+    vaults.map((x) => merklVaultRewards(x.detail.vault_address, merklWin, Math.floor(Date.now() / 1000))));
+  vaults.forEach((x, i) => { x.detail.merkl = merklResults[i].detail; x.merklSummary = merklResults[i].summary; });
+  const merklUsable = merklResults.filter((x) => x.usable).length;
+  sources.merkl = merklUsable === merklResults.length ? "ok" : merklUsable > 0 ? "partial" : "unavailable";
+  trace.push({ source: "merkl",
+    endpoint: "GET https://api.merkl.xyz/v4/opportunities?chainId=8453&explorerAddress={vaultAddress}&campaigns=true + GET /v4/opportunities/{id}/apr-records?grain=HOUR (trailing 24 complete UTC hours)",
+    status: sources.merkl,
+    contributed: merklUsable ? ["reward_apr_avg_pct_trailing_24h", "merkl_campaigns"] : [] });
+  const merklFlags = [];
+  vaults.forEach((x, i) => {
+    const m = merklResults[i].summary;
+    const baseFlag = { score_contribution: 0, source: "merkl", vault_id: x.detail.vault_id, vault_name: x.detail.name };
+    if (m.status === "unavailable")
+      merklFlags.push({ ...baseFlag, flag: "merkl_rewards_unavailable", level: "warn",
+        detail: `Merkl reward data could not be loaded for this vault (${m.reason || "unavailable"}); reward APR is unknown, not zero. The vault check above is based on Base Earn data only.` });
+    else if (m.status === "partial_coverage")
+      merklFlags.push({ ...baseFlag, flag: "merkl_reward_apr_partial_coverage", level: "info",
+        detail: `Merkl trailing-24h reward APR (${m.avg_pct}%) is coverage-weighted from ${m.retained_buckets} retained hourly bucket(s) (${m.coverage_pct}% coverage); missing/untrusted buckets count as zero, so it can understate the reward rate.` });
+    else if (m.status === "no_direct_campaign")
+      merklFlags.push({ ...baseFlag, flag: "merkl_no_direct_campaign", level: "info",
+        detail: "No direct Merkl campaign found for this vault address. Forwarded/underlying-market rewards are outside this check's scope, so total reward yield may be higher than shown; absence here is not proof of zero rewards." });
+    if (m.avg_pct !== null && m.avg_pct > 20)
+      merklFlags.push({ ...baseFlag, flag: "merkl_reward_apr_high", level: "warn",
+        detail: `Merkl trailing-24h average reward APR is about ${m.avg_pct}%, far above typical lending yields. Reward campaigns can end or shrink quickly; treat it as temporary incentive yield, not base yield.` });
+    const liveEnds = (merklResults[i].detail.opportunities || [])
+      .flatMap((o) => o.campaigns || []).filter((c) => c.status === "live" && c.end_at)
+      .map((c) => c.end_at).sort();
+    if (liveEnds.length && Date.parse(liveEnds[0]) - Date.now() < 7 * 86400000)
+      merklFlags.push({ ...baseFlag, flag: "merkl_campaign_ending_soon", level: "warn",
+        detail: `A live Merkl reward campaign for this vault ends at ${liveEnds[0]} (within 7 days); reward APR can drop sharply after it ends unless renewed.` });
+  });
+
+  const catalogFlags = [
+    { flag: "base_earn_developer_preview", level: "info", score_contribution: 5, source: "base_earn_vaults",
+      detail: "Base Earn is a developer-preview / early-access API with a small curated vault catalog; endpoints, catalog membership and terms can change. Re-check before each deposit.",
+      vault_id: null, vault_name: null },
+  ];
+  if (matched.length === 1)
+    catalogFlags.push({ flag: "single_vault_for_asset", level: "info", score_contribution: 0, source: "base_earn_vaults",
+      detail: `Only one Base Earn vault currently accepts ${input.asset}; there is no in-catalog alternative to compare against.`,
+      vault_id: null, vault_name: null });
+
+  const flags = [...vaults.flatMap((x) => x.flags), ...merklFlags, ...catalogFlags];
+  const levelRank = { danger: 0, warn: 1, info: 2 };
+  flags.sort((a, b) => (levelRank[a.level] ?? 3) - (levelRank[b.level] ?? 3) || b.score_contribution - a.score_contribution);
+  const riskScore = Math.min(100, Math.max(...vaults.map((x) => x.score)) + catalogFlags.reduce((s, f) => s + f.score_contribution, 0));
+
+  const disclosures = {
+    referral_fee: "No referral fee is currently charged by GroundMemo on deposits built through this check. The only GroundMemo fee is the US$0.01 x402 check fee for the full tier.",
+    builder_code: BUILDER_CODE,
+    builder_code_note: "The unsigned deposit plan carries this Builder Code for attribution. Attribution is not a fee taken from your deposit.",
+    custody: "GroundMemo never holds your funds or keys and never signs transactions for you.",
+    signing: "Any deposit plan returned is unsigned. Review every call (including token approvals) and sign it only with your own wallet if you choose to proceed.",
+    apy: "APY is variable and not guaranteed. This check is informational only and is not investment advice.",
+    merkl_rewards: "Merkl reward APR is a trailing-24h coverage-weighted average for direct vault campaigns only (spot APR not shown); it is variable, excludes forwarded/underlying-market rewards, and is not added to Base Earn APY by GroundMemo. Claimable Merkl rewards, when shown, are amount minus claimed with pending separate; GroundMemo does not claim them for you.",
+  };
+
+  // Unsigned deposit plan (paid tier only, and only with address+amount).
+  let depositPlan = null;
+  if (input.address && input.amount) {
+    if (!includeDepositPlan) {
+      depositPlan = { status: "available_in_full_check",
+        note: "Free tier does not build a deposit plan. The full check (US$0.01 via x402) with the same address+amount returns an unsigned plan for your wallet to sign.", disclosures };
+      trace.push({ source: "base_earn_deposit", endpoint: "POST https://api.base.org/earn/v1/lend/deposit", status: "not_requested_free_tier", contributed: [] });
+    } else {
+      const decimals = Number.isInteger(selected.asset?.decimals) ? selected.asset.decimals : null;
+      const assetsAtomic = decimals === null ? null : amountToAtomic(input.amount, decimals);
+      if (assetsAtomic === null) {
+        if (decimals !== null && (input.amount.split(".")[1] || "").length > decimals)
+          return { error: true, invalid: "amount_precision_exceeds_asset_decimals", sources };
+        depositPlan = { status: "unavailable", reason: "asset_decimals_unavailable",
+          note: "Could not convert the amount to atomic units because the catalog did not report asset decimals. No plan was built; nothing was signed or sent.", disclosures };
+        sources.base_earn_deposit = "unavailable";
+        trace.push({ source: "base_earn_deposit", endpoint: "POST https://api.base.org/earn/v1/lend/deposit", status: "unavailable", contributed: [] });
+      } else {
+        const r = await earnPostJson("/lend/deposit", {
+          address: input.address, vaultId: selected.vaultId, assets: assetsAtomic, builderCode: BUILDER_CODE,
+        });
+        const plan = r.ok ? r.data : null;
+        const callsOk = plan && Array.isArray(plan.calls) && plan.calls.length >= 1 && plan.calls.length <= 5 &&
+          plan.calls.every((c) => EVM_RE.test(c?.to || "") && typeof c.data === "string" && /^0x[0-9a-fA-F]{0,8192}$/.test(c.data) &&
+            (c.value === undefined || /^\d{1,78}$/.test(String(c.value))));
+        const fromOk = !plan?.from || String(plan.from).toLowerCase() === input.address.toLowerCase();
+        const chainOk = !plan?.chainId || String(plan.chainId).toLowerCase() === "0x2105";
+        if (callsOk && fromOk && chainOk) {
+          sources.base_earn_deposit = "ok";
+          trace.push({ source: "base_earn_deposit", endpoint: "POST https://api.base.org/earn/v1/lend/deposit {address,vaultId,assets,builderCode}", status: "ok",
+            contributed: ["unsigned_deposit_plan"] });
+          depositPlan = {
+            status: "ok", unsigned: true,
+            vault_id: selected.vaultId, vault_name: selected.name ?? null, provider: selected.provider ?? null,
+            address: input.address, amount: input.amount, asset_symbol: selected.asset?.symbol ?? input.asset,
+            assets_atomic: assetsAtomic, asset_decimals: decimals, builder_code: BUILDER_CODE,
+            plan: {
+              version: plan.version ?? null, from: plan.from ?? input.address, chainId: plan.chainId ?? "0x2105",
+              calls: plan.calls.map((c) => ({ to: c.to, value: String(c.value ?? "0"), data: c.data })),
+              capabilities: plan.capabilities?.dataSuffix && /^0x[0-9a-fA-F]{0,2048}$/.test(plan.capabilities.dataSuffix)
+                ? { dataSuffix: plan.capabilities.dataSuffix } : {},
+            },
+            execution_note: "Execute every call in order as one batch from the address above, forwarding capabilities.dataSuffix if your wallet supports it. The batch typically includes a token approve followed by the vault deposit. Review approval target and amount before signing; balances, APY and liquidity can move before the transaction lands.",
+            disclosures,
+          };
+        } else {
+          sources.base_earn_deposit = r.status ? `http_${r.status}` : "unavailable";
+          trace.push({ source: "base_earn_deposit", endpoint: "POST https://api.base.org/earn/v1/lend/deposit {address,vaultId,assets,builderCode}", status: sources.base_earn_deposit, contributed: [] });
+          depositPlan = { status: "unavailable", reason: r.ok ? "invalid_upstream_plan" : sources.base_earn_deposit,
+            vault_id: selected.vaultId, address: input.address, amount: input.amount, assets_atomic: assetsAtomic,
+            note: "The Base Earn API did not return a usable unsigned deposit plan. The vault check above still stands; no transaction was signed or sent, and no deposit was made. Retry later or build the deposit through the provider directly.",
+            disclosures };
+          flags.push({ flag: "deposit_plan_unavailable", level: "warn", score_contribution: 0, source: "base_earn_deposit",
+            detail: "Unsigned deposit plan could not be built from the Base Earn API response; see deposit_plan. No deposit was made.",
+            vault_id: selected.vaultId, vault_name: selected.name ?? null });
+          flags.sort((a, b) => (levelRank[a.level] ?? 3) - (levelRank[b.level] ?? 3) || b.score_contribution - a.score_contribution);
+        }
+      }
+    }
+  } else {
+    trace.push({ source: "base_earn_deposit", endpoint: "POST https://api.base.org/earn/v1/lend/deposit", status: "not_requested", contributed: [] });
+  }
+
+  // Merkl claimable rewards (paid tier only, and only with an address).
+  let merklRewards = null;
+  if (input.address && includeDepositPlan) {
+    merklRewards = await merklUserRewards(input.address);
+    sources.merkl_user_rewards = merklRewards.status === "ok" ? "ok"
+      : merklRewards.status === "partial" ? "partial" : "unavailable";
+    trace.push({ source: "merkl_user_rewards",
+      endpoint: "GET https://api.merkl.xyz/v4/users/{address}/rewards?chainId=8453",
+      status: sources.merkl_user_rewards,
+      contributed: merklRewards.rewards ? ["merkl_claimable_rewards"] : [] });
+    if (merklRewards.status !== "ok") {
+      flags.push({ flag: "merkl_claimable_unavailable", level: "warn", score_contribution: 0, source: "merkl_user_rewards",
+        detail: `Merkl claimable rewards for the supplied address could not be fully loaded (${merklRewards.reason || merklRewards.status}); claimable balance is unknown, not zero. The vault check above still stands.`,
+        vault_id: null, vault_name: null });
+      flags.sort((a, b) => (levelRank[a.level] ?? 3) - (levelRank[b.level] ?? 3) || b.score_contribution - a.score_contribution);
+    }
+  } else {
+    merklRewards = input.address
+      ? { status: "available_in_full_check",
+          note: "Free tier does not query claimable rewards. The full check (US$0.01 via x402) with the same address+amount returns this address's Merkl claimable rewards on Base (pending shown separately)." }
+      : { status: "not_requested",
+          note: "Pass address+amount in the full check to also query that address's Merkl claimable rewards on Base." };
+    trace.push({ source: "merkl_user_rewards", endpoint: "GET https://api.merkl.xyz/v4/users/{address}/rewards?chainId=8453",
+      status: input.address ? "not_requested_free_tier" : "not_requested", contributed: [] });
+  }
+
+  const reasons = [
+    { item: "risk_score", value: riskScore,
+      reason: "Transparent additive score: highest per-vault flag-point sum among matched vaults, plus catalog-level points, capped at 100. Higher = riskier. Per-vault scores and flag points are in the full check. A low score does not mean a vault is safe or that APY will persist.",
+      source: "groundmemo" },
+    ...flags.map((f) => ({ item: f.flag, level: f.level, reason: f.detail, score_contribution: f.score_contribution, source: f.source, vault_id: f.vault_id, vault_name: f.vault_name })),
+  ];
+
+  const base = {
+    service: "groundmemo", check: "base_earn_vault", asset: input.asset,
+    input: { asset: input.asset, address: input.address, amount: input.amount, vault_id: input.vaultId },
+    generated_at: new Date().toISOString(), risk_score: riskScore,
+    risk_score_note: "0-100 transparent additive score (highest matched-vault score plus catalog points; see scoring_reasons in full check). Higher means riskier.",
+    vault_count: vaults.length, catalog_vault_count: catalog.length,
+    sources, disclaimer: EARN_DISCLAIMER,
+  };
+  return {
+    error: false,
+    free: { ...base, tier: "free",
+      vaults: vaults.map(({ detail, merklSummary }) => ({
+        vault_id: detail.vault_id, name: detail.name, provider: detail.provider,
+        asset_symbol: detail.asset?.symbol ?? null, share_symbol: detail.share?.symbol ?? null,
+        apy_30d_pct: detail.apy.thirty_day?.total_pct ?? null,
+        reward_apr: merklSummary,
+        tvl_usd: detail.tvl.usd, withdrawal_mode: detail.withdrawal.mode,
+        redemption_lag_days: detail.withdrawal.redemption_lag_days,
+        risk_score: detail.risk_score,
+      })),
+      merkl_claimable: merklRewards,
+      top_red_flags: flags.slice(0, 3).map(({ flag, level, detail, source, vault_id, vault_name }) => ({ flag, level, detail, source, vault_id, vault_name })),
+      red_flag_count: flags.length, paid_full_check: earnPaidInfo() },
+    full: { ...base, tier: "full",
+      vaults: vaults.map((x) => x.detail),
+      selected_vault_id: selected.vaultId,
+      red_flags: flags, red_flag_count: flags.length,
+      scoring_reasons: reasons, reasons,
+      disclosures, deposit_plan: depositPlan, merkl_rewards: merklRewards,
+      source_trace: trace,
+      degraded_sources: Object.entries(sources).filter(([, val]) => val !== "ok").map(([k, val]) => ({ source: k, status: val })) },
+  };
+}
+
+
 // ---------- discovery (openapi.json / .well-known/x402) ----------
 const ORIGIN = "https://groundmemo-muse.lovekry19950411.workers.dev";
 function openApiDoc() {
@@ -1536,10 +2266,10 @@ function openApiDoc() {
     openapi: "3.1.0",
     info: {
       title: "GroundMemo",
-      version: "0.5.0",
-      description: "Pre-transaction due-diligence API for AI agents: Solana and Base token memos, x402 seller checks (check a service before paying it), and npm package supply-chain checks (check a package before installing it). Free tier: risk score and top 3 red flags. Paid full token memo: US$0.05 via x402 (Base USDC); paid full seller/package check: US$0.01. MCP endpoint: POST /mcp. Builder Code: " + BUILDER_CODE + ". Informational only, not investment advice or a safety guarantee.",
+      version: "0.6.1",
+      description: "Pre-transaction due-diligence API for AI agents: Solana and Base token memos, x402 seller checks (check a service before paying it), npm package supply-chain checks (check a package before installing it), and Base Earn vault checks (check a yield vault before depositing, with Merkl trailing-24h average reward APR; full check can build an unsigned deposit plan you sign yourself, no custody, no referral fee currently). Free tier: risk score and top 3 red flags. Paid full token memo: US$0.05 via x402 (Base USDC); paid full seller/package/earn check: US$0.01. MCP endpoint: POST /mcp. Builder Code: " + BUILDER_CODE + ". Informational only, not investment advice or a safety guarantee.",
       contact: { name: "GroundMemo", url: "https://github.com/lovekry19950411-wu/groundmemo" },
-      "x-guidance": "Before paying any x402 service, check the seller first: GET /api/seller/check?url=<service_url> (free) or the full cross-check GET /api/seller/check/full?url=<service_url> (US$0.01 via x402). Before installing an npm package, check it: GET /api/package/check?ecosystem=npm&name=<package> (free) or the full check GET /api/package/check/full?ecosystem=npm&name=<package> (US$0.01 via x402, known vulnerabilities + supply-chain flags with reasons). For tokens, start with the free memo for a quick risk score and top red flags: GET /api/memo/{mint} for Solana, GET /api/base/memo/{address} for Base. Before buying, listing, or accepting a token, buy the full memo (US$0.05 via x402 v2, exact scheme, Base USDC on eip155:8453): GET /api/memo/full/{mint} or GET /api/base/memo/full/{address}. Call unpaid first to receive HTTP 402 with a PAYMENT-REQUIRED header, sign, then retry with PAYMENT-SIGNATURE. MCP clients can POST /mcp (initialize, tools/list, tools/call). See /llms.txt for a plain-text summary. Informational only, not investment advice; a low score does not mean a token or package is safe.",
+      "x-guidance": "Before depositing into a Base Earn yield vault, check it first: GET /api/earn/check?asset=USDC (free) or the full check GET /api/earn/check/full?asset=USDC&address=<wallet>&amount=<whole_units> (US$0.01 via x402; vault APY/TVL/withdrawal/fees, Merkl campaign detail and claimable rewards, risk flags with reasons, and an unsigned deposit plan you sign yourself - no custody, no referral fee currently, APY/reward APR variable). Before paying any x402 service, check the seller first: GET /api/seller/check?url=<service_url> (free) or the full cross-check GET /api/seller/check/full?url=<service_url> (US$0.01 via x402). Before installing an npm package, check it: GET /api/package/check?ecosystem=npm&name=<package> (free) or the full check GET /api/package/check/full?ecosystem=npm&name=<package> (US$0.01 via x402, known vulnerabilities + supply-chain flags with reasons). For tokens, start with the free memo for a quick risk score and top red flags: GET /api/memo/{mint} for Solana, GET /api/base/memo/{address} for Base. Before buying, listing, or accepting a token, buy the full memo (US$0.05 via x402 v2, exact scheme, Base USDC on eip155:8453): GET /api/memo/full/{mint} or GET /api/base/memo/full/{address}. Call unpaid first to receive HTTP 402 with a PAYMENT-REQUIRED header, sign, then retry with PAYMENT-SIGNATURE. MCP clients can POST /mcp (initialize, tools/list, tools/call). See /llms.txt for a plain-text summary. Informational only, not investment advice; a low score does not mean a token or package is safe.",
     },
     servers: [{ url: ORIGIN }],
     // ownershipProofs must be an EIP-191 personal_sign of ORIGIN by the payTo wallet;
@@ -1551,6 +2281,7 @@ function openApiDoc() {
       { name: "Base", description: "Base token due-diligence memos" },
       { name: "Seller", description: "x402 seller due-diligence: check a service before paying it" },
       { name: "Package", description: "npm package supply-chain due-diligence: check a package before installing it" },
+      { name: "Earn", description: "Base Earn vault due-diligence: check a yield vault before depositing" },
     ],
     paths: {
       "/api/memo/{mint}": { get: {
@@ -1622,6 +2353,35 @@ function openApiDoc() {
           "402": { description: "Payment required: PAYMENT-REQUIRED header carries x402 v2 terms (exact, eip155:8453, Base USDC, amount 10000 atomic, payTo " + PAY_TO + ")." },
         },
       } },
+      "/api/earn/check": { get: {
+        operationId: "freeEarnCheck", summary: "Free Base Earn vault check (vault list + score + top 3 red flags)", tags: ["Earn"],
+        description: "Free pre-deposit check of Base Earn vaults for an asset (default USDC): simplified vault list with 30-day APY, Merkl trailing-24h average reward APR summary (direct campaigns, not spot APR), TVL, withdrawal mode/lag, transparent risk score and top 3 red flags. No payment or API key. Optional address+amount are validated and echoed; the unsigned deposit plan and Merkl claimable rewards are in the full check.",
+        parameters: [
+          { name: "asset", in: "query", required: false, description: "Deposit asset symbol. Default USDC.", schema: { type: "string", pattern: "^[A-Za-z][A-Za-z0-9]{0,15}$" }, example: "USDC" },
+          { name: "address", in: "query", required: false, description: "User wallet address (0x + 40 hex). Must be given together with amount.", schema: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$" }, example: PAY_TO },
+          { name: "amount", in: "query", required: false, description: "Deposit amount in whole asset units, >0 and at most 1000000, max 6 decimals. Must be given together with address.", schema: { type: "string", pattern: "^(?:0|[1-9][0-9]*)(?:\\.[0-9]{1,6})?$" }, example: "1.5" },
+          { name: "vaultId", in: "query", required: false, description: "Optional Base Earn vaultId to narrow to one vault.", schema: { type: "string", pattern: "^[0-9a-fA-F-]{36}$" } },
+        ],
+        security: [],
+        responses: { "200": { description: "Free Earn check JSON", content: { "application/json": { schema: memoSchema } } },
+          "400": { description: "Invalid asset/address/amount/vaultId." }, "404": { description: "No Base Earn vault for the asset (or vaultId)." } },
+      } },
+      "/api/earn/check/full": { get: {
+        operationId: "fullEarnCheck", summary: "Paid full Base Earn vault due-diligence check (x402, US$0.01)", tags: ["Earn"],
+        description: EARN_RESOURCE_DESCRIPTION,
+        parameters: [
+          { name: "asset", in: "query", required: false, description: "Deposit asset symbol. Default USDC.", schema: { type: "string", pattern: "^[A-Za-z][A-Za-z0-9]{0,15}$" }, example: "USDC" },
+          { name: "address", in: "query", required: false, description: "User wallet address (0x + 40 hex). With amount, also builds an unsigned deposit plan for this wallet to sign itself and queries its Merkl claimable rewards on Base.", schema: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$" }, example: PAY_TO },
+          { name: "amount", in: "query", required: false, description: "Deposit amount in whole asset units, >0 and at most 1000000, max 6 decimals. Must be given together with address.", schema: { type: "string", pattern: "^(?:0|[1-9][0-9]*)(?:\\.[0-9]{1,6})?$" }, example: "1.5" },
+          { name: "vaultId", in: "query", required: false, description: "Optional Base Earn vaultId to narrow to one vault / deposit-plan target.", schema: { type: "string", pattern: "^[0-9a-fA-F-]{36}$" } },
+        ],
+        security: [{ x402: [] }],
+        "x-payment-info": { price: { mode: "fixed", currency: "USD", amount: "0.01" }, protocols: [{ x402: {} }] },
+        responses: {
+          "200": { description: "Full Earn check JSON after x402 settlement (vault detail, Merkl campaign detail, flags with reasons, source trace, disclosures, unsigned deposit plan and Merkl claimable rewards when address+amount given)", content: { "application/json": { schema: memoSchema } } },
+          "402": { description: "Payment required: PAYMENT-REQUIRED header carries x402 v2 terms (exact, eip155:8453, Base USDC, amount 10000 atomic, payTo " + PAY_TO + ")." },
+        },
+      } },
       "/api/memo/full/{mint}": { get: {
         operationId: "fullMemo", summary: "Paid full Solana token due-diligence memo (x402, US$0.05)", tags: ["Solana"],
         description: RESOURCE_DESCRIPTION,
@@ -1651,7 +2411,7 @@ function wellKnownX402() {
     mcp: ORIGIN + "/mcp",
     agentRegistration: ORIGIN + "/.well-known/agent-registration.json",
     ownershipProofs: [],
-    resources: [ORIGIN + "/api/memo/full/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", ORIGIN + "/api/base/memo/full/" + X402_ASSET, ORIGIN + "/api/seller/check/full?url=" + encodeURIComponent(ORIGIN + "/api/memo/full/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"), ORIGIN + "/api/package/check/full?ecosystem=npm&name=lodash"],
+    resources: [ORIGIN + "/api/memo/full/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", ORIGIN + "/api/base/memo/full/" + X402_ASSET, ORIGIN + "/api/seller/check/full?url=" + encodeURIComponent(ORIGIN + "/api/memo/full/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"), ORIGIN + "/api/package/check/full?ecosystem=npm&name=lodash", ORIGIN + "/api/earn/check/full?asset=USDC"],
     endpoints: [
       { method: "GET", path: "/api/memo/{mint}", price: "free", description: "Risk score + top 3 red flags" },
       { method: "GET", path: "/api/memo/full/{mint}", price: "0.05", currency: "USD", protocol: "x402", network: X402_NETWORK, asset: X402_ASSET, payTo: PAY_TO, description: "Full Solana due-diligence memo" },
@@ -1661,6 +2421,8 @@ function wellKnownX402() {
       { method: "GET", path: "/api/seller/check/full?url=<x402_service_url>", price: "0.01", currency: "USD", protocol: "x402", network: X402_NETWORK, asset: X402_ASSET, payTo: PAY_TO, description: "Full x402 seller due-diligence: catalog-vs-live cross-check, builder code, docs, risk flags with reasons" },
       { method: "GET", path: "/api/package/check?ecosystem=npm&name=<package>", price: "free", description: "npm package supply-chain check: risk score + top 3 red flags, known-vulnerability count" },
       { method: "GET", path: "/api/package/check/full?ecosystem=npm&name=<package>", price: "0.01", currency: "USD", protocol: "x402", network: X402_NETWORK, asset: X402_ASSET, payTo: PAY_TO, description: "Full npm package supply-chain due-diligence: OSV vulnerability detail, deprecation, maintainers, license, install scripts, tarball host, dependency counts, red flags with reasons" },
+      { method: "GET", path: "/api/earn/check?asset=USDC", price: "free", description: "Base Earn vault check: simplified vault list with Merkl trailing-24h average reward APR, risk score + top 3 red flags" },
+      { method: "GET", path: "/api/earn/check/full?asset=USDC&address=<wallet>&amount=<whole_units>", price: "0.01", currency: "USD", protocol: "x402", network: X402_NETWORK, asset: X402_ASSET, payTo: PAY_TO, description: "Full Base Earn vault due-diligence: APY/TVL/withdrawal/fees, Merkl campaign detail, red flags with reasons, source trace, unsigned deposit plan and Merkl claimable rewards when address+amount given (you sign, no custody, no referral fee currently)" },
     ],
     contact: { github: "https://github.com/lovekry19950411-wu/groundmemo", x: "https://x.com/OpenBotHQ" },
   };
@@ -1673,19 +2435,21 @@ function llmsTxt() {
   return [
     "# GroundMemo",
     "",
-    "> Pre-transaction due-diligence API for AI agents: Solana/Base token risk memos (full memo US$0.05), x402 seller checks - check a service before paying it (full check US$0.01), and npm package supply-chain checks - check a package before installing it (full check US$0.01), all via x402 in Base USDC. Informational only, not investment advice or a safety guarantee.",
+    "> Pre-transaction due-diligence API for AI agents: Solana/Base token risk memos (full memo US$0.05), x402 seller checks - check a service before paying it (full check US$0.01), npm package supply-chain checks - check a package before installing it (full check US$0.01), and Base Earn vault checks - check a yield vault before depositing (full check US$0.01, unsigned deposit plan you sign yourself), all via x402 in Base USDC. Informational only, not investment advice or a safety guarantee.",
     "",
     "## Free endpoints (no API key)",
     `- GET ${ORIGIN}/api/memo/<solana_mint> - Solana risk score (0-100, higher=riskier) + top 3 red flags`,
     `- GET ${ORIGIN}/api/base/memo/<base_contract> - Base risk score + top 3 red flags`,
     `- GET ${ORIGIN}/api/seller/check?url=<x402_service_url> - x402 seller check: live 402 price/payTo/network + Bazaar catalog presence`,
     `- GET ${ORIGIN}/api/package/check?ecosystem=npm&name=<package> - npm package supply-chain check: risk score + top 3 red flags, known-vulnerability count (optional &version=<semver>)`,
+    `- GET ${ORIGIN}/api/earn/check?asset=USDC - Base Earn vault check: simplified vault list (30d APY, Merkl trailing-24h average reward APR for direct campaigns, TVL, withdrawal mode), risk score + top 3 red flags (asset defaults to USDC; optional &address=<wallet>&amount=<whole_units>)`,
     "",
     "## Paid endpoints (x402 v2, exact scheme, eip155:8453, Base USDC)",
     `- GET ${ORIGIN}/api/memo/full/<solana_mint> - full Solana memo US$0.05`,
     `- GET ${ORIGIN}/api/base/memo/full/<base_contract> - full Base memo US$0.05`,
     `- GET ${ORIGIN}/api/seller/check/full?url=<x402_service_url> - full seller check US$0.01: catalog-vs-live cross-check, Builder Code, openapi/well-known presence, risk flags with reasons`,
     `- GET ${ORIGIN}/api/package/check/full?ecosystem=npm&name=<package> - full package check US$0.01: OSV vulnerability detail, deprecation, maintainers, license, install scripts, tarball host, dependency counts, red flags with reasons`,
+    `- GET ${ORIGIN}/api/earn/check/full?asset=USDC&address=<wallet>&amount=<whole_units> - full Base Earn vault check US$0.01: APY windows, TVL, withdrawal mode/lag, pause flags, fees, liquidity-data limits, Merkl campaign detail (trailing-24h average reward APR, not spot), red flags with reasons, source trace; with address+amount also an unsigned deposit plan and Merkl claimable rewards (pending separate). You sign it yourself; GroundMemo never holds funds/keys and currently charges no referral fee on such deposits. APY/reward APR variable and not guaranteed; not investment advice.`,
     "How to pay: call unpaid to get HTTP 402 with a PAYMENT-REQUIRED header, sign the exact-scheme payment, retry with the PAYMENT-SIGNATURE header. Failed verification/settlement is not charged and returns no full memo.",
     `payTo: ${PAY_TO}`,
     `Builder Code: ${BUILDER_CODE}`,
@@ -1709,7 +2473,7 @@ function agentRegistration() {
     type: "https://eips.ethereum.org/EIPS/eip-8004#registration-v1",
     name: "GroundMemo",
     description:
-      "Pre-transaction due-diligence API for AI agents: Solana and Base token risk memos (full memo US$0.05), x402 seller checks and npm package supply-chain checks (full check US$0.01), via x402 in Base USDC. Informational only, not investment advice or a safety guarantee.",
+      "Pre-transaction due-diligence API for AI agents: Solana and Base token risk memos (full memo US$0.05), x402 seller checks, npm package supply-chain checks and Base Earn vault checks (full check US$0.01), via x402 in Base USDC. Informational only, not investment advice or a safety guarantee.",
     image: ORIGIN + "/favicon.svg",
     services: [
       { name: "web", endpoint: ORIGIN + "/" },
@@ -1750,9 +2514,19 @@ const MCP_TOOLS = [
     }, required: ["name"] },
   },
   {
+    name: "groundmemo_earn_check",
+    description: "Free Base Earn vault check: before depositing into a Base Earn yield vault (Morpho/Upshift on Base), get the simplified vault list for an asset (default USDC) with 30-day APY, Merkl trailing-24h average reward APR (direct campaigns, not spot APR), TVL, withdrawal mode/lag, a transparent risk score (0-100, higher=riskier) and top 3 red flags. Full check (vault detail, Merkl campaign detail, fees, liquidity-data limits, all flags with reasons, source trace, and with address+amount an unsigned deposit plan you sign yourself plus Merkl claimable rewards - no custody, no referral fee currently) costs US$0.01 via x402 at GET /api/earn/check/full?asset=USDC. APY/reward APR variable; informational only, not investment advice.",
+    inputSchema: { type: "object", properties: {
+      asset: { type: "string", description: "Deposit asset symbol (default USDC, e.g. cbXRP)" },
+      address: { type: "string", description: "Optional user wallet address (0x + 40 hex); must be given together with amount" },
+      amount: { type: "string", description: "Optional deposit amount in whole asset units (e.g. 1.5, max 1000000); must be given together with address" },
+      vaultId: { type: "string", description: "Optional Base Earn vaultId to narrow to one vault" },
+    }, required: [] },
+  },
+  {
     name: "groundmemo_paid_memo_info",
-    description: "How to buy a GroundMemo full check via x402 (token memos US$0.05, seller/package checks US$0.01, Base USDC): endpoints, payment terms, what the full check includes. Call this when the free check is not enough and you have an x402-capable wallet.",
-    inputSchema: { type: "object", properties: { chain: { type: "string", enum: ["solana", "base", "seller", "package"], description: "Which full check: solana/base token memo, seller check, or package check" } }, required: ["chain"] },
+    description: "How to buy a GroundMemo full check via x402 (token memos US$0.05, seller/package/earn checks US$0.01, Base USDC): endpoints, payment terms, what the full check includes. Call this when the free check is not enough and you have an x402-capable wallet.",
+    inputSchema: { type: "object", properties: { chain: { type: "string", enum: ["solana", "base", "seller", "package", "earn"], description: "Which full check: solana/base token memo, seller check, package check, or Base Earn vault check" } }, required: ["chain"] },
   },
 ];
 async function mcpCallTool(name, args) {
@@ -1783,10 +2557,20 @@ async function mcpCallTool(name, args) {
     if (d.error) throw new Error("all_sources_unavailable");
     return d.free;
   }
+  if (name === "groundmemo_earn_check") {
+    const v = validateEarnInput(args?.asset, args?.address, args?.amount, args?.vaultId);
+    if (v.error) throw new Error("invalid earn input: " + v.error);
+    const d = await earnCheckData(v, false);
+    if (d.not_found) throw new Error(d.error_code || "no_vault_for_asset");
+    if (d.invalid) throw new Error("invalid earn input: " + d.invalid);
+    if (d.error) throw new Error("all_sources_unavailable");
+    return d.free;
+  }
   if (name === "groundmemo_paid_memo_info") {
     return args?.chain === "base" ? basePaidInfo()
       : args?.chain === "seller" ? sellerPaidInfo()
       : args?.chain === "package" ? packagePaidInfo()
+      : args?.chain === "earn" ? earnPaidInfo()
       : paidInfo();
   }
   throw new Error("unknown tool: " + name);
@@ -1800,8 +2584,8 @@ async function handleMcp(request) {
     return reply({
       protocolVersion: rpc.params?.protocolVersion || "2025-03-26",
       capabilities: { tools: {} },
-      serverInfo: { name: "groundmemo", version: "0.5.0" },
-      instructions: "GroundMemo pre-transaction due-diligence for AI agents. Free Solana/Base token memos, free x402 seller checks and free npm package checks via tools; full memos US$0.05 and full seller/package checks US$0.01 via x402. Informational only, not investment advice or a safety guarantee.",
+      serverInfo: { name: "groundmemo", version: "0.6.0" },
+      instructions: "GroundMemo pre-transaction due-diligence for AI agents. Free Solana/Base token memos, free x402 seller checks, free npm package checks and free Base Earn vault checks via tools; full memos US$0.05 and full seller/package/earn checks US$0.01 via x402. Informational only, not investment advice or a safety guarantee.",
     });
   }
   if (rpc.method === "notifications/initialized" || rpc.method === "notifications/cancelled") {
@@ -1904,7 +2688,7 @@ export default {
       return json({
         service: "groundmemo",
         description:
-          "Pre-transaction due-diligence API for AI agents: Solana/Base token memos, x402 seller checks, npm package supply-chain checks. Free tier: risk score, top red flags, basic fields, source trace. Paid full token memo US$0.05, paid full seller/package check US$0.01, via x402 (Base USDC).",
+          "Pre-transaction due-diligence API for AI agents: Solana/Base token memos, x402 seller checks, npm package supply-chain checks, Base Earn vault checks. Free tier: risk score, top red flags, basic fields, source trace. Paid full token memo US$0.05, paid full seller/package/earn check US$0.01, via x402 (Base USDC).",
         usage: {
           free_memo: "GET /api/memo/<solana_mint>",
           also: "GET /memo?mint=<solana_mint>",
@@ -1918,17 +2702,36 @@ export default {
           seller_check_full: "GET /api/seller/check/full?url=<x402_service_url> (x402 v2 US$0.01; unpaid returns 402)",
           package_check_free: "GET /api/package/check?ecosystem=npm&name=<package> (check a package before installing it; optional &version=<semver>)",
           package_check_full: "GET /api/package/check/full?ecosystem=npm&name=<package> (x402 v2 US$0.01; unpaid returns 402)",
+          earn_check_free: "GET /api/earn/check?asset=USDC (check a Base Earn yield vault before depositing; asset defaults to USDC)",
+          earn_check_full: "GET /api/earn/check/full?asset=USDC&address=<wallet>&amount=<whole_units> (x402 v2 US$0.01; unpaid returns 402; unsigned deposit plan you sign yourself, no custody, no referral fee currently)",
           example_base_usdc: X402_ASSET,
         },
         paid_full_memo: paidInfo(),
-        data_sources: ["rugcheck (solana)", "dexscreener", "goplus", "base_rpc (base)", "cdp_discovery + live 402 probe (seller check)", "npm_registry + deps.dev + osv.dev (package check)"],
+        data_sources: ["rugcheck (solana)", "dexscreener", "goplus", "base_rpc (base)", "cdp_discovery + live 402 probe (seller check)", "npm_registry + deps.dev + osv.dev (package check)", "base_earn_api api.base.org + merkl api.merkl.xyz (earn check)"],
         seller_check: sellerPaidInfo(),
         package_check: packagePaidInfo(),
+        earn_check: earnPaidInfo(),
         base_paid_full_memo: basePaidInfo(),
         disclaimer: DISCLAIMER,
       });
     }
 
+
+    // Base Earn vault check (分店 4)
+    if (path === "/api/earn/check/full" || path === "/api/earn/check") {
+      const v = validateEarnInput(url.searchParams.get("asset"), url.searchParams.get("address"), url.searchParams.get("amount"), url.searchParams.get("vaultId"));
+      if (v.error)
+        return json({ error: v.error, message: v.message, usage: "GET /api/earn/check?asset=USDC (free); /api/earn/check/full?asset=USDC[&address=<wallet>&amount=<whole_units>] (x402 US$0.01)" }, 400, NO_STORE);
+      if (path.endsWith("/full")) return paidMemo(request, env || {}, v, "earn");
+      const data = await earnCheckData(v, false);
+      if (data.invalid)
+        return json({ error: data.invalid, asset: v.asset, sources: data.sources, message: "Input is not valid for this asset. No fee was charged.", disclaimer: EARN_DISCLAIMER }, 400, NO_STORE);
+      if (data.not_found)
+        return json({ error: data.error_code || "no_vault_for_asset", asset: v.asset, vault_id: v.vaultId, sources: data.sources, message: "No Base Earn vault found for this asset (or vaultId). No fee was charged.", disclaimer: EARN_DISCLAIMER }, 404);
+      if (data.error)
+        return json({ error: "all_sources_unavailable", asset: v.asset, sources: data.sources, message: "Base Earn API unavailable. Try again later; no fee was charged.", disclaimer: EARN_DISCLAIMER }, 502);
+      return json(data.free);
+    }
 
     // Package supply-chain check (分店 3 / B店)
     if (path === "/api/package/check/full" || path === "/api/package/check") {
@@ -2005,6 +2808,6 @@ export default {
       return json(data.free);
     }
 
-    return json({ error: "not_found", usage: "GET /api/memo/<solana_mint>, /api/base/memo/<contract>, /api/seller/check?url=<service>, /api/package/check?ecosystem=npm&name=<package> (free); /api/memo/full/<mint>, /api/base/memo/full/<contract>, /api/seller/check/full?url=<service>, /api/package/check/full?ecosystem=npm&name=<package> (x402 paid)" }, 404);
+    return json({ error: "not_found", usage: "GET /api/memo/<solana_mint>, /api/base/memo/<contract>, /api/seller/check?url=<service>, /api/package/check?ecosystem=npm&name=<package>, /api/earn/check?asset=USDC (free); /api/memo/full/<mint>, /api/base/memo/full/<contract>, /api/seller/check/full?url=<service>, /api/package/check/full?ecosystem=npm&name=<package>, /api/earn/check/full?asset=USDC (x402 paid)" }, 404);
   },
 };
