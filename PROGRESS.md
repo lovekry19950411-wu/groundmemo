@@ -1,6 +1,7 @@
 # 進度（PROGRESS）
 
 ## 現在在哪
+- 高頻資料三店＋gas 降價已上線（2026-12-23，二十五間）：需求實查（demand.md）後使用者核准補。新增 price（DexScreener 即時價，合約或 ETH/USDC/WETH/cbETH/cbBTC）、weather（Open-Meteo 免 key，city 或 lat/lon）、prediction（Polymarket Gamma 免 key，q 關鍵字或 24h 量排行），各免費＋付費 US$0.002（2000 atomic）；gas 由 US$0.01 降 US$0.002。部署 groundmemo-muse（KV 分段 staging 20261223d 三段組裝，sha256 eb292acc0796b4646a5078d14b6c79b833d62b5651c398eadaa745aba2fea17c 驗證通過，ALCHEMY/CDP secrets 全保留，staging 已清理；核准卡四張使用者點過）。線上驗證：三新店＋gas 免費 200、付費未付款 402 金額 2000/payTo 正確、假簽名 402 invalid_exact_evm_payload_signature 不結算無收據、Earn 免費 200、/earn 200（前端未動）、openapi 0.12.0（50 路徑）、well-known 25 資源、MCP 27 工具（本機驗證）。代理錢包自付各 US$0.002：price tx 0x1993f3d966fee1301cd20d7fd52ca2297e9eea672cc08ea17f946d8d68372a85、weather tx 0xd55d0c045d30de2300eeb1d88d1bacc0412923f2ba63081322069e7e3ae613e7、prediction tx 0x85e683c141baacc50b5a35c4c9ea5d9cb937eb89b5ab2e8b0d7e1a4c364cac42、gas（新價）tx 0x1ea3ed2a717ec089487f6b527d74f6aa535dc42640620e72df266868bb54f5ca。全自付、尚無外部付費。目錄索引待結算後同步再查，不宣稱已索引。
 - 後端 x402 一條龍整合（2026-12-23）：使用者指示前端停、交其他 AI 堪用即可，後端專攻 AI 市場。整合付款/錢包/CDP/Alchemy/Morpho/Onramp/限額/簽名/結算全部資料存 `backend-onestop.md`：十二間店＋x402 收款＋Alchemy RPC＋CDP facilitator 中段已通，缺口在 CDP 非託管錢包（卡 wallet secret）、Onramp 開通、Morpho key 核准、交易後驗證店、第一筆外部付費。下一步優先序：MCP `_meta` 協議對齊→目錄同步保活→交易後驗證店→打包檢查。未花錢、未動前端。
 - Alchemy x402 相容驗證 + MCP 唯讀 wrapper（2026-12-23，未花錢未 auth）：`@alchemy/cli` 0.31.0 `--estimate` 實測十二間店付費 URL 全 eligible=true（v2/exact/eip155:8453/USDC，direct exact 非 Gateway），買家用 Alchemy CLI 可直接買、不用改店。Alchemy MCP wrapper 裝在 `~/workspace/custom-connectors/custom.alchemy/`（唯讀白名單、封鎖管理/贊助/airdrop/get_app），OAuth 尚未連接、未登入探測 403，等使用者本人授權。Skills `--list` 實測共 6 個，全裝含 agentic-gateway 付費自動續購與 opensea 交易，建議只挑 alchemy-api（+alchemy-mcp）選擇性安裝。細節 `alchemy-x402.md`。
 - Alchemy RPC 接上（2026-12-23）：使用者把 `ALCHEMY_API_KEY` 放進 groundmemo-muse Secret；worker 改 Alchemy Base RPC 第一順位、公開 RPC 備援，部署只動 groundmemo-muse、secrets 全保留（ALCHEMY/CDP 兩把）。線上驗證八間店免費全 200、付費未付款全 402，無 502，Base memo 連打三次 200。key 值未讀未記錄。
@@ -151,3 +152,8 @@
 - 線上驗證（傳播約一分鐘內偶有舊版 404，之後穩定）：gas/contract/counterparty/rewards 免費全 200、付費未付款全 402（金額 10000、payTo 正確、bazaar/builder-code/payment-identifier 齊全）、假簽名 402 invalid_exact_evm_payload_signature 不結算、Earn 免費 200、openapi 0.11.0（44 路徑）、well-known 22 資源、MCP 24 工具。
 - 代理錢包自付首筆結算各 US$0.01：gas tx 0x89ffdd9bbc386159d489cce74a974ae90816998535be5f70d045a402a636232e、contract tx 0x2ca9ee7fc091f740c1581ec81d38b881beb74106e962633938acce2b935f5e96、counterparty tx 0x7ac38c182c1968d77e29dd47d9bf1d05e8e1fc89b8506df3e29ce0aec8b4dfb9、rewards tx 0xed64f393f18d33659cbc866b076e555652dc7ff762a766a9179e3f5be88ea31b。收款累計 0.32 USDC（實查）、代理錢包剩 0.68 USDC，全自付、尚無外部付費。
 - 目錄索引待結算後同步再查，不宣稱已索引。
+
+## 2026-12-23 需求實查（demand.md）
+- Bazaar 24 類查詢去重 317 資源：真需求在 US$0.001–0.002 高頻資料（天氣 23人/2384次、Gas 25人、網頁爬取 17人、代幣價格 12人、圖片 27人）；檢查類單家付款者多半 1–6 人。
+- 我們 22 間只有 4 間進 Bazaar 搜尋（Base/Solana memo、Earn、gas 新索引），沒被買主因是找不到+太貴（US$0.01 為高頻中位數 5 倍、memo US$0.05 為 25 倍）+低頻。
+- 缺口建議：gas 降 US$0.002、補代幣價格/天氣/預測市場高頻店（免費資料源），待使用者決策。尚無外部付費。
