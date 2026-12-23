@@ -35,3 +35,9 @@
 - 簽名前模擬：免費 `GET /api/simulate/check?to=&data=[&from=&value=]` + 付費 `/full`；eth_call + eth_estimateGas、revert 解碼、selector/參數解讀；公開 RPC 無 trace，限制須揭露。
 - Allowance 檢查：免費 `GET /api/allowance/check?owner=&spender=[&token=預設 Base USDC]` + 付費 `/full`；ERC-20 + Permit2 allowance、餘額對照、未簽名撤銷包（用戶自簽）。
 - Base RPC 備援：mainnet.base.org 限流時依序試 publicnode/llamarpc/1rpc，循序呼叫避免並行限流；JSON-RPC revert 視為真實答案不換節點。
+
+## P0 交易生命週期四店（2026-12-23，Base only，各 US$0.01）
+- 持倉 X 光：免費 `GET /api/portfolio/check?address=[&tokens=]` + 付費 `/full`；ETH + USDC/WETH/cbETH/cbBTC（+自訂 tokens）餘額、DexScreener 估值、集中度、閒置 USDC；非全代幣掃描，覆蓋範圍須揭露，USDC 以 $1 計。
+- 再平衡偏離：免費 `GET /api/rebalance/check?holdings=SYM:USD,...&targets=SYM:PCT,...[&threshold_pct=]` + 付費 `/full`；純計算偏離與回目標買賣金額，不下單。
+- 限額守門：免費 `GET /api/guardrail/check?amount_usd=&single_limit_usd=&daily_limit_usd=[&daily_spent_usd=&token=&recipient=&token_allowlist=&recipient_allowlist=]` + 付費 `/full`；pass/block + headroom，純計算不追蹤花費不強制執行。
+- 報價滑點：免費 `GET /api/quote/check?token_in=&token_out=&amount_in=[&slippage_bps=]` + 付費 `/full`；DexScreener 價格/流動性估計預期輸出與價格衝擊，非 router 報價不保證成交價。
