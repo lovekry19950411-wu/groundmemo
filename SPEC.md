@@ -55,3 +55,12 @@
 - 觀察清單快照 watchlist：免費 `GET /api/watchlist/check?tokens=<逗號Base合約 max10>`＋付費 `/full`；DexScreener 批次快照價格/24h變化/流動性/量，異常標記（大漲跌、低流動性、量 churn、無池）。來源失敗免費版降級 200、付費版不結算；全無池付費版回 not_found 不結算。
 - 四店沿用既有付款骨架：KIND_001（10000 atomic）、Builder Code、payment-identifier、MCP `groundmemo_full_check` kind 擴充（momentum/dca/briefing/watchlist）＋四個 MCP 免費工具、discovery（OpenAPI 0.10.0＋x-guidance、/.well-known/x402、llms.txt、root、agent-registration）。
 - 目錄描述優化：既有十四間＋新四間 resource description 一律以「Use this when...」開頭寫清何時用我，帶 agent / pre-trade / check before 關鍵字，長度 <500 字元（實測 353–423）。
+
+## 下一批四店（2026-12-23，Base only，各 US$0.01）
+- 評估沿 Base 交易鏈補缺口、資料源免費現成：選 gas（送出前）、contract（互動前）、counterparty（轉帳前）、rewards（Earn 後領獎前）。不選：橋前檢查（多鏈＋需橋報價源，與專注 Base 決策衝突）、launchpad/開店檢查（與 seller 店重疊、買家窄）、股票/新聞（付費數據）、代客執行（紅線）。
+- Gas 檢查：免費 `GET /api/gas/check[?gas_units=&amount_usd=]`＋付費 `/full`；Base RPC eth_gasPrice/eth_maxPriorityFeePerGas/最新區塊 baseFee＋利用率＋區塊年齡/eth_feeHistory 20 區塊趨勢，建議 EIP-1559 maxFee，成本情境（21k/65k/150k/300k/自訂）ETH+USD（DexScreener WETH 價）；L1 data fee 不含並揭露。RPC 全失敗免費版降級 200（分數 null）、付費版不結算；feeHistory/ETH 價失敗降級標明。
+- 合約檢查：免費 `GET /api/contract/check?address=`＋付費 `/full`；eth_getCode、EIP-1967 impl/admin/beacon 槽、owner()、Sourcify v2 公開 API（免 key，實查 USDC exact_match）驗證 match/編譯/部署/proxyResolution/ABI 管理權函數；ERC-1967 proxy shell（智能錢包形狀）與 EIP-7702 委派特別標明。RPC+Sourcify 全失敗免費版降級 200、付費版不結算；Sourcify 404 = 該源未驗證（可能在 BaseScan 有驗證，文案明說）。
+- 對手方檢查：免費 `GET /api/counterparty/check?address=[&amount_usd=]`＋付費 `/full`；EOA/合約/智能錢包 proxy/EIP-7702 判讀、ETH+USDC 餘額、nonce/pending gap（卡單訊號）、已知合約、新鮮/沉睡地址、大額轉新地址紅旗；近期轉帳樣本走 Alchemy `alchemy_getAssetTransfers`（既有 key，失敗降級標明不假裝）。明說無制裁/KYC/標籤資料源、無紅旗不等於清白。
+- 獎勵領取檢查：免費 `GET /api/rewards/check?address=`＋付費 `/full`；重用 Merkl user rewards（claimable=活根累計−已領、pending 分開不算 claimable、proof 不轉交），加領取 gas 估計（假設 150k gas、L1 fee 不含）對 claimable 價值比較。Merkl 失敗免費版降級 200、付費版不結算；無獎勵回 200 零值（掃描結果本身交付）。
+- 四店沿用既有付款骨架：KIND_001（10000 atomic）、Builder Code、payment-identifier、bazaar discovery（Use this when…開頭、388–418 字元）、MCP `groundmemo_full_check` kind 擴充（gas/contract/counterparty/rewards）＋四個 MCP 免費工具（共 24 工具）、discovery（OpenAPI 0.11.0、44 路徑、/.well-known/x402 22 資源、llms.txt、root、agent-registration）。現在共二十二間店。
+- 本次不花錢：不做代理錢包自付結算；首筆結算待使用者授權，目錄索引需結算觸發、未結算前不宣稱已索引。

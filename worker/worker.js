@@ -378,7 +378,7 @@ function b64decodeJson(s) {
 
 const PRICE_001 = "0.01";
 const AMOUNT_001 = "10000"; // 0.01 USDC, 6 decimals
-const KIND_001 = new Set(["seller","package","earn","sign","simulate","allowance","portfolio","rebalance","guardrail","quote","tx","momentum","dca","briefing","watchlist"]);
+const KIND_001 = new Set(["seller","package","earn","sign","simulate","allowance","portfolio","rebalance","guardrail","quote","tx","momentum","dca","briefing","watchlist","gas","contract","counterparty","rewards"]);
 const kindAmount = (kind) => kind === "bundle" ? "30000" : KIND_001.has(kind) ? AMOUNT_001 : X402_AMOUNT;
 const kindPrice = (kind) => kind === "bundle" ? "0.03" : KIND_001.has(kind) ? PRICE_001 : PRICE_USD;
 function paymentRequirements(amount = X402_AMOUNT) {
@@ -495,7 +495,11 @@ const kindDescription = (kind) =>
   kind === "momentum" ? MOMENTUM_RESOURCE_DESCRIPTION :
   kind === "dca" ? DCA_RESOURCE_DESCRIPTION :
   kind === "briefing" ? BRIEFING_RESOURCE_DESCRIPTION :
-  kind === "watchlist" ? WATCHLIST_RESOURCE_DESCRIPTION : RESOURCE_DESCRIPTION;
+  kind === "watchlist" ? WATCHLIST_RESOURCE_DESCRIPTION :
+  kind === "gas" ? GAS_RESOURCE_DESCRIPTION :
+  kind === "contract" ? CONTRACT_RESOURCE_DESCRIPTION :
+  kind === "counterparty" ? COUNTERPARTY_RESOURCE_DESCRIPTION :
+  kind === "rewards" ? REWARDS_RESOURCE_DESCRIPTION : RESOURCE_DESCRIPTION;
 const kindBazaar = (kind) =>
   kind === "base" ? baseBazaarExtension() :
   kind === "seller" ? sellerBazaarExtension() :
@@ -513,7 +517,11 @@ const kindBazaar = (kind) =>
   kind === "momentum" ? momentumBazaarExtension() :
   kind === "dca" ? dcaBazaarExtension() :
   kind === "briefing" ? briefingBazaarExtension() :
-  kind === "watchlist" ? watchlistBazaarExtension() : bazaarExtension();
+  kind === "watchlist" ? watchlistBazaarExtension() :
+  kind === "gas" ? gasBazaarExtension() :
+  kind === "contract" ? contractBazaarExtension() :
+  kind === "counterparty" ? counterpartyBazaarExtension() :
+  kind === "rewards" ? rewardsBazaarExtension() : bazaarExtension();
 const kindPaidInfo = (kind) =>
   kind === "base" ? basePaidInfo() :
   kind === "seller" ? sellerPaidInfo() :
@@ -531,12 +539,16 @@ const kindPaidInfo = (kind) =>
   kind === "momentum" ? momentumPaidInfo() :
   kind === "dca" ? dcaPaidInfo() :
   kind === "briefing" ? briefingPaidInfo() :
-  kind === "watchlist" ? watchlistPaidInfo() : paidInfo();
+  kind === "watchlist" ? watchlistPaidInfo() :
+  kind === "gas" ? gasPaidInfo() :
+  kind === "contract" ? contractPaidInfo() :
+  kind === "counterparty" ? counterpartyPaidInfo() :
+  kind === "rewards" ? rewardsPaidInfo() : paidInfo();
 const kindDisclaimer = (kind) =>
   kind === "seller" ? SELLER_DISCLAIMER :
   kind === "package" ? PACKAGE_DISCLAIMER :
   kind === "earn" ? EARN_DISCLAIMER :
-  (kind === "sign" || kind === "simulate" || kind === "allowance" || kind === "portfolio" || kind === "rebalance" || kind === "guardrail" || kind === "quote" || kind === "tx" || kind === "bundle" || kind === "momentum" || kind === "dca" || kind === "briefing" || kind === "watchlist") ? TX_DISCLAIMER : DISCLAIMER;
+  (kind === "sign" || kind === "simulate" || kind === "allowance" || kind === "portfolio" || kind === "rebalance" || kind === "guardrail" || kind === "quote" || kind === "tx" || kind === "bundle" || kind === "momentum" || kind === "dca" || kind === "briefing" || kind === "watchlist" || kind === "gas" || kind === "contract" || kind === "counterparty" || kind === "rewards") ? TX_DISCLAIMER : DISCLAIMER;
 
 function paymentRequired(resourceUrl, error, kind) {
   return {
@@ -728,6 +740,10 @@ async function executePaid(env, kind, mint, resourceUrl, payload, fingerprintExt
     : kind === "dca" ? await dcaCheckData(mint)
     : kind === "briefing" ? await briefingCheckData(mint)
     : kind === "watchlist" ? await watchlistCheckData(mint)
+    : kind === "gas" ? await gasCheckData(mint)
+    : kind === "contract" ? await contractCheckData(mint)
+    : kind === "counterparty" ? await counterpartyCheckData(mint)
+    : kind === "rewards" ? await rewardsCheckData(mint)
     : await memoData(mint);
   if (data.error) {
     if (data.invalid)
@@ -3862,6 +3878,542 @@ async function watchlistCheckData(input) {
 }
 
 
+// ---------- 下一批四店 (2026-12-23): gas / 合約 / 對手方 / 獎勵領取 ----------
+// Base only, 各免費簡版 + 付費完整版 US$0.01。資料源全免費: Base RPC (Alchemy 優先)
+// + Sourcify 公開 API + Merkl 公開 API + DexScreener ETH 價。沿交易鏈補缺口:
+// 送出前看 gas、互動前看合約、轉帳前看對手方、Earn 後看未領獎勵。
+// 不保管、不代簽、不代領、不給投資建議; 單源失敗降級標明, 免費版仍回降級簡報,
+// 付費版在核心資料源全失敗時不結算 (data.error, executePaid 在 settle 前擋下)。
+const GAS_RESOURCE_DESCRIPTION =
+  "Use this when an agent needs a pre-trade gas check before sending or batching Base transactions: current base fee, priority fee, block utilization, recent fee trend, suggested EIP-1559 maxFee, and estimated L2 execution cost in ETH/USD for common and caller-supplied gas units, with red flags and source trace. Check before sending; L1 data fee excluded and disclosed. Informational only.";
+const gasPaidInfo = () => shopPaidInfo("gas",
+  "GET /api/gas/check/full[?gas_units=150000&amount_usd=100]", "GET /api/gas/check[?gas_units=150000]",
+  "base/priority/suggested fees, block utilization and age, 20-block fee trend, cost scenarios (transfer/approve/swap/complex/custom) in ETH and USD, fee share of trade amount, all red flags with reasons, source trace");
+const gasBazaarExtension = () => shopBazaar(
+  { input: { gas_units: "150000" },
+    output: { service: "groundmemo", check: "gas_check", tier: "full", base_fee_gwei: 0.006, risk_score: 0, red_flags: [], disclaimer: TX_DISCLAIMER } },
+  { gas_units: { type: "string", pattern: "^[0-9]+$", description: "Optional gas units for your planned transaction (default scenarios included anyway)." },
+    amount_usd: { type: "string", pattern: "^[0-9]+(\\.[0-9]+)?$", description: "Optional trade amount in USD to express estimated gas cost as a share of the trade." } },
+  []);
+const CONTRACT_RESOURCE_DESCRIPTION =
+  "Use this when an agent needs a pre-trade contract check before interacting with an unknown Base contract: bytecode presence/size, Sourcify source-verification match, proxy/implementation and admin slots (EIP-1967), owner status, deployment info, admin-power functions in the verified ABI, red flags with reasons and source trace. Check before approving or calling; informational only, not a safety guarantee.";
+const contractPaidInfo = () => shopPaidInfo("contract",
+  "GET /api/contract/check/full?address=<base_contract>", "GET /api/contract/check?address=<base_contract>",
+  "verification match and compiler detail, proxy/implementation/admin/beacon resolution, owner/admin type (EOA vs contract), deployment block/deployer/age estimate, admin-power ABI functions, all red flags with reasons, source trace");
+const contractBazaarExtension = () => shopBazaar(
+  { input: { address: X402_ASSET },
+    output: { service: "groundmemo", check: "contract_check", tier: "full", is_contract: true, source_verified: true, risk_score: 10, red_flags: [], disclaimer: TX_DISCLAIMER } },
+  { address: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$", description: "Base contract address to check before interacting." } },
+  ["address"]);
+const COUNTERPARTY_RESOURCE_DESCRIPTION =
+  "Use this when an agent needs a pre-trade counterparty check before sending funds to a Base address: EOA-vs-contract, native ETH and USDC balances, transaction count, pending-nonce gap (possible stuck transactions), known-contract match, recent transfer activity when available, red flags with reasons and source trace. Check before transferring; no sanctions/KYC/labels source, informational only.";
+const counterpartyPaidInfo = () => shopPaidInfo("counterparty",
+  "GET /api/counterparty/check/full?address=<base_address>[&amount_usd=100]", "GET /api/counterparty/check?address=<base_address>",
+  "address type, balances, nonce/pending gap, known-contract match, recent in/out transfer sample with distinct counterparties and last-activity age (when the transfers source is available), all red flags with reasons, coverage limits, source trace");
+const counterpartyBazaarExtension = () => shopBazaar(
+  { input: { address: PAY_TO },
+    output: { service: "groundmemo", check: "counterparty_check", tier: "full", address_type: "eoa", risk_score: 0, red_flags: [], disclaimer: TX_DISCLAIMER } },
+  { address: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$", description: "Base address you are about to send to or interact with." },
+    amount_usd: { type: "string", pattern: "^[0-9]+(\\.[0-9]+)?$", description: "Optional planned transfer amount in USD; large amounts to fresh addresses are flagged harder." } },
+  ["address"]);
+const REWARDS_RESOURCE_DESCRIPTION =
+  "Use this when an agent needs a check before claiming Merkl rewards on Base, or a periodic scan for unclaimed Earn incentives: claimable vs pending amounts per reward token (claimable = live Merkle root minus already claimed), approximate USD value, proof availability, estimated claim gas cost vs claimable value, red flags with reasons and source trace. You claim yourself; no custody, no signing, informational only.";
+const rewardsPaidInfo = () => shopPaidInfo("rewards",
+  "GET /api/rewards/check/full?address=<base_wallet>", "GET /api/rewards/check?address=<base_wallet>",
+  "per-token claimable/pending/earned amounts with USD approximations, proof availability, claim-gas-vs-value estimate, all red flags with reasons, claim-yourself next steps, source trace");
+const rewardsBazaarExtension = () => shopBazaar(
+  { input: { address: PAY_TO },
+    output: { service: "groundmemo", check: "rewards_claimable", tier: "full", reward_token_count: 0, total_claimable_usd_approx: 0, risk_score: 0, red_flags: [], disclaimer: TX_DISCLAIMER } },
+  { address: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$", description: "Base wallet to scan for claimable Merkl rewards." } },
+  ["address"]);
+
+const hexBig = (h) => { try { return typeof h === "string" && /^0x[0-9a-fA-F]+$/.test(h) ? BigInt(h) : null; } catch { return null; } };
+const gweiOf = (wei) => wei === null ? null : Math.round(Number(wei) / 1e3) / 1e6; // wei -> gwei, 6dp
+const sortFlags = (flags) => { const r = { danger: 0, warn: 1, info: 2 }; flags.sort((a, b) => (r[a.level] ?? 3) - (r[b.level] ?? 3) || (b.score_contribution || 0) - (a.score_contribution || 0)); };
+const scoreOf = (flags) => Math.min(100, flags.reduce((s, f) => s + (f.score_contribution || 0), 0));
+
+// ----- 1) Gas 檢查 -----
+function validateGasInput(q) {
+  const out = { gas_units: null, amount_usd: null };
+  const gu = q.get("gas_units");
+  if (gu !== null && gu !== "") {
+    if (!/^[0-9]+$/.test(gu) || Number(gu) < 21000 || Number(gu) > 30000000)
+      return { error: "invalid_gas_units", message: "gas_units must be an integer between 21000 and 30000000." };
+    out.gas_units = Number(gu);
+  }
+  const amt = parseUsdParam(q.get("amount_usd"), "amount_usd", false);
+  if (amt.error) return amt;
+  out.amount_usd = amt.value;
+  return out;
+}
+async function gasCheckData(input) {
+  const flags = [], reasons = [], trace = [], sources = {};
+  const addFlag = (flag, level, detail, source, score) => { flags.push({ flag, level, detail, source, score_contribution: score }); reasons.push({ item: flag, reason: detail, source }); };
+  const [gasPriceR, priorityR, blockR, historyR, wethPool] = await Promise.all([
+    rpcCall("eth_gasPrice", []),
+    rpcCall("eth_maxPriorityFeePerGas", []),
+    rpcCall("eth_getBlockByNumber", ["latest", false]),
+    rpcCall("eth_feeHistory", ["0x14", "latest", [50]]),
+    dexTopPool("0x4200000000000000000000000000000000000006"),
+  ]);
+  const gasPriceWei = gasPriceR.ok ? hexBig(gasPriceR.result) : null;
+  const priorityWei = priorityR.ok ? hexBig(priorityR.result) : null;
+  const block = blockR.ok && blockR.result && typeof blockR.result === "object" ? blockR.result : null;
+  const baseFeeWei = block ? hexBig(block.baseFeePerGas) : null;
+  const ethPrice = wethPool.ok ? wethPool.price_usd : null;
+  sources.base_rpc = (gasPriceWei !== null || block) ? "ok" : "unavailable";
+  sources.fee_history = historyR.ok && historyR.result ? "ok" : "unavailable";
+  sources.dexscreener_eth_price = ethPrice !== null ? "ok" : (wethPool.status || "unavailable");
+  trace.push({ source: "base_rpc", endpoint: "eth_gasPrice + eth_maxPriorityFeePerGas + eth_getBlockByNumber(latest)", status: sources.base_rpc, contributed: ["gas_price", "priority_fee", "base_fee", "block_utilization", "block_age"] });
+  trace.push({ source: "fee_history", endpoint: "eth_feeHistory(20 blocks, 50th percentile)", status: sources.fee_history, contributed: ["fee_trend"] });
+  trace.push({ source: "dexscreener", endpoint: "GET https://api.dexscreener.com/tokens/v1/base/{weth}", status: sources.dexscreener_eth_price, contributed: ["eth_price_usd"] });
+  if (gasPriceWei === null && !block) {
+    addFlag("base_rpc_unavailable", "warn", "Base RPC could not be reached for gas price or latest block; current gas is unknown, not cheap. Retry before sending or batching transactions.", "base_rpc", 0);
+    const base = { service: "groundmemo", check: "gas_check", chain: "base", chain_id: 8453, generated_at: new Date().toISOString(),
+      gas_price_gwei: null, base_fee_gwei: null, risk_score: null,
+      score_note: "Risk score is null because Base RPC was unavailable; null does not mean gas is cheap.",
+      sources, disclaimer: TX_DISCLAIMER };
+    return { error: true, error_code: "base_rpc_unavailable", sources,
+      free: { ...base, tier: "free", top_red_flags: flags.slice(0, 3), red_flag_count: flags.length, degraded: true, paid_full_check: gasPaidInfo() },
+      full: { ...base, tier: "full", red_flags: flags, scoring_reasons: reasons, source_trace: trace,
+        degraded_sources: Object.entries(sources).filter(([, v]) => v !== "ok").map(([k, v]) => ({ source: k, status: v })) } };
+  }
+  const effectiveWei = gasPriceWei ?? baseFeeWei;
+  const gasGwei = gweiOf(effectiveWei), baseGwei = gweiOf(baseFeeWei), priorityGwei = gweiOf(priorityWei);
+  if (gasGwei !== null && gasGwei > 0.5)
+    addFlag("gas_very_high_for_base", "danger", `Effective gas price is about ${gasGwei} gwei, far above Base's usual sub-0.05 gwei range. Non-urgent transactions and batches should wait or be re-priced; check for congestion or an incident before sending.`, "base_rpc", 40);
+  else if (gasGwei !== null && gasGwei > 0.1)
+    addFlag("gas_elevated_for_base", "warn", `Effective gas price is about ${gasGwei} gwei, elevated for Base. Small transfers may cost a meaningful share of their value; consider waiting if not urgent.`, "base_rpc", 20);
+  else if (gasGwei !== null && gasGwei > 0.03)
+    addFlag("gas_above_typical", "info", `Effective gas price is about ${gasGwei} gwei, above Base's typical quiet range but not extreme.`, "base_rpc", 5);
+  let utilization = null, blockAgeSec = null, blockNumber = null;
+  if (block) {
+    blockNumber = hexBig(block.number) !== null ? Number(hexBig(block.number)) : null;
+    const used = hexBig(block.gasUsed), limit = hexBig(block.gasLimit);
+    if (used !== null && limit !== null && limit > 0n) utilization = round2(Number(used) / Number(limit) * 100);
+    const ts = hexBig(block.timestamp);
+    if (ts !== null) blockAgeSec = Math.max(0, Math.floor(Date.now() / 1000) - Number(ts));
+    if (utilization !== null && utilization > 90)
+      addFlag("block_nearly_full", "warn", `Latest block is about ${utilization}% full; base fee will rise next blocks if demand holds. Add fee headroom or wait.`, "base_rpc", 15);
+    else if (utilization !== null && utilization > 70)
+      addFlag("block_busy", "info", `Latest block is about ${utilization}% full; fees may drift up while demand holds.`, "base_rpc", 5);
+    if (blockAgeSec !== null && blockAgeSec > 30)
+      addFlag("stale_latest_block", "warn", `Latest block seen via RPC is about ${blockAgeSec}s old (Base normally produces a block about every 2s). The RPC view may lag or the sequencer may be impaired; fee figures may be stale.`, "base_rpc", 20);
+    else if (blockAgeSec !== null && blockAgeSec > 10)
+      addFlag("aging_latest_block", "info", `Latest block seen via RPC is about ${blockAgeSec}s old; figures may lag slightly.`, "base_rpc", 5);
+  }
+  let trend = null;
+  if (historyR.ok && Array.isArray(historyR.result?.baseFeePerGas) && historyR.result.baseFeePerGas.length >= 2) {
+    const fees = historyR.result.baseFeePerGas.map(hexBig).filter((x) => x !== null);
+    if (fees.length >= 2 && fees[0] > 0n) {
+      const changePct = round2((Number(fees[fees.length - 1]) / Number(fees[0]) - 1) * 100);
+      trend = { blocks: fees.length - 1, base_fee_start_gwei: gweiOf(fees[0]), base_fee_end_gwei: gweiOf(fees[fees.length - 1]), change_pct: changePct };
+      if (changePct > 100)
+        addFlag("base_fee_rising_fast", "warn", `Base fee roughly doubled over the last ${trend.blocks} blocks (${trend.base_fee_start_gwei} -> ${trend.base_fee_end_gwei} gwei). Fees set from a stale quote may underprice and stall.`, "fee_history", 15);
+      else if (changePct < -50)
+        addFlag("base_fee_falling", "info", `Base fee fell about ${Math.abs(changePct)}% over the last ${trend.blocks} blocks; congestion is clearing.`, "fee_history", 0);
+    }
+  } else {
+    addFlag("fee_history_unavailable", "info", "eth_feeHistory was unavailable from the RPC endpoints tried; fee trend is unknown, current fee figures still apply.", "fee_history", 0);
+  }
+  if (ethPrice === null)
+    addFlag("eth_price_unavailable", "info", "ETH/USD price could not be loaded from DexScreener; USD cost estimates are omitted rather than guessed.", "dexscreener", 0);
+  const costFor = (units) => {
+    if (effectiveWei === null) return { gas_units: units, cost_eth: null, cost_usd: null };
+    const eth = Number(effectiveWei) * units / 1e18;
+    return { gas_units: units, cost_eth: Math.round(eth * 1e10) / 1e10, cost_usd: ethPrice !== null ? Math.round(eth * ethPrice * 1e6) / 1e6 : null };
+  };
+  const scenarios = [
+    { label: "eth_transfer", ...costFor(21000) },
+    { label: "erc20_approve_or_transfer", ...costFor(65000) },
+    { label: "swap_typical", ...costFor(150000) },
+    { label: "complex_defi", ...costFor(300000) },
+    ...(input.gas_units ? [{ label: "your_gas_units", ...costFor(input.gas_units) }] : []),
+  ];
+  const focus = input.gas_units ? costFor(input.gas_units) : costFor(150000);
+  let feeSharePct = null;
+  if (input.amount_usd && input.amount_usd > 0 && focus.cost_usd !== null) {
+    feeSharePct = round2(focus.cost_usd / input.amount_usd * 100);
+    if (feeSharePct > 5)
+      addFlag("gas_large_share_of_amount", "danger", `Estimated L2 gas (about $${focus.cost_usd}) is about ${feeSharePct}% of the $${input.amount_usd} amount. Batch, wait for cheaper gas, or increase size before sending.`, "groundmemo", 25);
+    else if (feeSharePct > 1)
+      addFlag("gas_meaningful_share_of_amount", "warn", `Estimated L2 gas (about $${focus.cost_usd}) is about ${feeSharePct}% of the $${input.amount_usd} amount.`, "groundmemo", 10);
+  }
+  const suggested = (baseFeeWei !== null || effectiveWei !== null) ? {
+    max_priority_fee_gwei: priorityGwei,
+    max_fee_gwei: gweiOf((baseFeeWei ?? effectiveWei) * 2n + (priorityWei ?? 0n)),
+    note: "maxFee = 2x current base fee + suggested priority fee (headroom for base-fee rises). You pay base fee + priority, capped at maxFee; unused headroom is not spent.",
+  } : null;
+  sortFlags(flags);
+  const score = scoreOf(flags);
+  const fields = { chain: "base", chain_id: 8453, generated_at: new Date().toISOString(),
+    block_number: blockNumber, block_age_seconds: blockAgeSec, block_utilization_pct: utilization,
+    gas_price_gwei: gasGwei, base_fee_gwei: baseGwei, priority_fee_gwei: priorityGwei,
+    suggested_fees: suggested, eth_price_usd: ethPrice,
+    focus_estimate: { ...focus, basis: input.gas_units ? "your_gas_units" : "swap_typical_150000", amount_usd: input.amount_usd, fee_share_of_amount_pct: feeSharePct },
+    fee_trend_20_blocks: trend, risk_score: score,
+    score_note: "Gas risk score 0-100, transparent additive points for elevated fees, full blocks, stale RPC view and fee share of amount (higher = worse time / pricier to send). It is a timing signal, not a prediction.",
+    l1_fee_note: "Estimates cover Base L2 execution gas only (eth_gasPrice). Base transactions also pay an L1 data fee that varies with calldata size and Ethereum conditions; total cost will be higher than these figures.",
+    sources, disclaimer: TX_DISCLAIMER };
+  const free = { service: "groundmemo", check: "gas_check", tier: "free", ...fields,
+    top_red_flags: flags.slice(0, 3), red_flag_count: flags.length, paid_full_check: gasPaidInfo() };
+  const full = { service: "groundmemo", check: "gas_check", tier: "full", ...fields,
+    cost_scenarios: scenarios, red_flags: flags, scoring_reasons: reasons,
+    next_steps: ["Before signing, simulate the exact transaction: GET /api/simulate/check?to=<contract>&data=<calldata> for a per-transaction gas estimate and revert check.",
+      "If fees are elevated and the action is not urgent, re-check in a few minutes instead of overpaying priority fee; Base fees usually settle quickly.",
+      "Keep enough native ETH for gas separate from trade size; a wallet full of USDC with no ETH cannot send."],
+    source_trace: trace,
+    degraded_sources: Object.entries(sources).filter(([, v]) => v !== "ok").map(([k, v]) => ({ source: k, status: v })) };
+  return { free, full, sources };
+}
+
+// ----- 2) 合約檢查 -----
+const EIP1967_IMPL_SLOT = "0x360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc";
+const EIP1967_ADMIN_SLOT = "0xb53127684a568b3173ae13b9f8a6016e243e63b6e8ee1178d6a717850b5d6103";
+const EIP1967_BEACON_SLOT = "0xa3f0ad74e5423aebfd80d3ef4346578335f9a72aeaee59ff6cb3582b35133d50";
+function validateContractInput(q) {
+  const address = q.get("address") || "";
+  if (!EVM_RE.test(address)) return { error: "invalid_address", message: "Expected ?address=<Base contract 0x+40hex>." };
+  return { address };
+}
+const slotAddr = (r) => {
+  if (!r.ok || typeof r.result !== "string") return null;
+  const a = "0x" + r.result.slice(-40);
+  return /^0x0{40}$/i.test(a) ? null : a.toLowerCase();
+};
+async function contractCheckData(input) {
+  const addr = input.address.toLowerCase();
+  const flags = [], reasons = [], trace = [], sources = {};
+  const addFlag = (flag, level, detail, source, score) => { flags.push({ flag, level, detail, source, score_contribution: score }); reasons.push({ item: flag, reason: detail, source }); };
+  const [codeR, implR, adminR, beaconR, ownerR, blockR, sourcify] = await Promise.all([
+    rpcCall("eth_getCode", [addr, "latest"]),
+    rpcCall("eth_getStorageAt", [addr, EIP1967_IMPL_SLOT, "latest"]),
+    rpcCall("eth_getStorageAt", [addr, EIP1967_ADMIN_SLOT, "latest"]),
+    rpcCall("eth_getStorageAt", [addr, EIP1967_BEACON_SLOT, "latest"]),
+    ethCall(addr, "0x8da5cb5b"), // owner()
+    rpcCall("eth_blockNumber", []),
+    fetchJson(`https://sourcify.dev/server/v2/contract/8453/${addr}?fields=abi,compilation,proxyResolution,deployment`, 8000, 1),
+  ]);
+  const hasCode = codeR.ok ? (typeof codeR.result === "string" && codeR.result !== "0x" && codeR.result.length > 2) : null;
+  const bytecodeBytes = hasCode ? (codeR.result.length - 2) / 2 : (hasCode === false ? 0 : null);
+  const implSlot = slotAddr(implR), adminSlot = slotAddr(adminR), beaconSlot = slotAddr(beaconR);
+  const ownerRaw = ownerR.ok ? decodeAddr(ownerR.result) : null;
+  const owner = ownerRaw && !/^0x0{40}$/i.test(ownerRaw) ? ownerRaw.toLowerCase() : null;
+  const ownershipRenounced = ownerRaw ? /^0x0{40}$/i.test(ownerRaw) : null;
+  sources.base_rpc = codeR.ok ? "ok" : "unavailable";
+  const sourcifyData = sourcify.ok && sourcify.data && typeof sourcify.data === "object" ? sourcify.data : null;
+  const verified = sourcifyData ? Boolean(sourcifyData.match) : (sourcify.status === 404 ? false : null);
+  sources.sourcify = sourcifyData ? "ok" : (sourcify.status === 404 ? "not_verified" : (sourcify.status ? `http_${sourcify.status}` : "unavailable"));
+  trace.push({ source: "base_rpc", endpoint: "eth_getCode + eth_getStorageAt(EIP-1967 impl/admin/beacon) + eth_call owner()", status: sources.base_rpc, contributed: ["is_contract", "bytecode_bytes", "proxy_slots", "owner"] });
+  trace.push({ source: "sourcify", endpoint: "GET https://sourcify.dev/server/v2/contract/8453/{address}?fields=abi,compilation,proxyResolution,deployment", status: sources.sourcify, contributed: ["source_verification", "compilation", "proxy_resolution", "deployment", "abi"] });
+  if (hasCode === null && verified === null) {
+    addFlag("contract_sources_unavailable", "warn", "Both Base RPC and Sourcify were unavailable; whether this address is a contract and whether its source is verified are unknown, not clean. Retry before interacting.", "groundmemo", 0);
+    const base = { service: "groundmemo", check: "contract_check", chain: "base", chain_id: 8453, address: input.address,
+      generated_at: new Date().toISOString(), is_contract: null, source_verified: null, risk_score: null,
+      score_note: "Risk score is null because both core sources failed; null does not mean the contract is safe.",
+      sources, disclaimer: TX_DISCLAIMER };
+    return { error: true, error_code: "contract_sources_unavailable", sources,
+      free: { ...base, tier: "free", top_red_flags: flags.slice(0, 3), red_flag_count: flags.length, degraded: true, paid_full_check: contractPaidInfo() },
+      full: { ...base, tier: "full", red_flags: flags, scoring_reasons: reasons, source_trace: trace,
+        degraded_sources: Object.entries(sources).filter(([, v]) => v !== "ok").map(([k, v]) => ({ source: k, status: v })) } };
+  }
+  const proxyRes = sourcifyData?.proxyResolution || null;
+  const isProxy = Boolean(proxyRes?.isProxy || implSlot || beaconSlot);
+  const implementations = Array.isArray(proxyRes?.implementations)
+    ? proxyRes.implementations.slice(0, 5).map((i) => ({ address: EVM_RE.test(i?.address || "") ? i.address : null, name: typeof i?.name === "string" ? i.name.slice(0, 80) : null }))
+    : (implSlot ? [{ address: implSlot, name: null }] : []);
+  const known = KNOWN_BASE_TOKENS[addr] || (addr === PERMIT2.toLowerCase() ? { symbol: "Permit2", name: "Uniswap Permit2" } : null);
+  if (known) addFlag("known_base_contract", "info", `This is the well-known Base ${known.name} (${known.symbol}) contract. Still verify you meant this exact address; lookalike contracts exist.`, "groundmemo", 0);
+  const codeHex = codeR.ok && typeof codeR.result === "string" ? codeR.result.toLowerCase() : "";
+  const is7702Delegated = codeHex.startsWith("0xef0100");
+  const isProxyShell = hasCode && bytecodeBytes !== null && bytecodeBytes <= 200 && codeHex.includes("360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc");
+  if (is7702Delegated)
+    addFlag("eip7702_delegated_eoa", "warn", "Bytecode is an EIP-7702 delegation designator: this is an EOA that delegated execution to another contract. The delegate can act with this account's authority; verify the delegate address before trusting signatures or transfers from it.", "base_rpc", 15);
+  if (isProxyShell)
+    addFlag("erc1967_proxy_shell", "info", "Bytecode is a small ERC-1967 proxy shell (common for smart-contract wallets and upgradeable deployments). The shell itself is usually not source-verified per-instance; the implementation contract is what matters - check it with this same endpoint.", "base_rpc", 0);
+  if (hasCode === false)
+    addFlag("not_a_contract", "danger", "Address has no bytecode on Base; it is an EOA (or empty address), not a contract. Calling it as a contract, or approving it as a spender, is almost certainly a mistake or a scam setup.", "base_rpc", 60);
+  if (hasCode === null)
+    addFlag("bytecode_unknown", "warn", "Base RPC could not return bytecode; contract existence is unknown from chain data (Sourcify data below may still apply).", "base_rpc", 10);
+  if (hasCode && verified === false)
+    addFlag("source_not_verified_on_sourcify", "warn", "Sourcify has no verified source match for this contract on Base. Unverified bytecode cannot be audited from source; it may still be verified on an explorer such as BaseScan, so check there too before trusting it with approvals or funds.", "sourcify", 25);
+  else if (verified === null)
+    addFlag("verification_unknown", "warn", `Sourcify lookup failed (${sources.sourcify}); source-verification status is unknown, not verified.`, "sourcify", 10);
+  else if (sourcifyData && sourcifyData.match && sourcifyData.match !== "exact_match")
+    addFlag("partial_source_match", "warn", `Sourcify match is "${sourcifyData.match}", not an exact match; deployed bytecode may differ from the verified source in metadata or more. Treat source review as approximate.`, "sourcify", 10);
+  if (isProxy)
+    addFlag("upgradeable_proxy", "warn", `This contract is a proxy${proxyRes?.proxyType ? ` (${proxyRes.proxyType})` : ""}; its logic can be changed by whoever controls the admin/upgrade path. Today's verified implementation is not a guarantee about tomorrow's. Check the implementation and admin before large approvals.`, "sourcify+base_rpc", 15);
+  // Admin / owner type (EOA vs contract) — one extra RPC round only when present.
+  const adminAddr = adminSlot;
+  let adminType = null, ownerType = null;
+  if (adminAddr) { const c = await isContract(adminAddr); adminType = c.ok ? (c.contract ? "contract" : "eoa") : null; }
+  if (owner) { const c = await isContract(owner); ownerType = c.ok ? (c.contract ? "contract" : "eoa") : null; }
+  if (adminAddr && adminType === "eoa")
+    addFlag("proxy_admin_is_eoa", "warn", `Proxy admin ${adminAddr} is an externally owned account (single key), not a multisig/timelock contract. One compromised key could upgrade the logic.`, "base_rpc", 15);
+  if (owner)
+    addFlag("owner_active", ownerType === "eoa" ? "warn" : "info", `owner() returns ${owner}${ownerType ? ` (${ownerType})` : ""}; ownership is not renounced, so owner-only powers in the ABI may still be exercised.`, "base_rpc", ownerType === "eoa" ? 10 : 5);
+  const abi = Array.isArray(sourcifyData?.abi) ? sourcifyData.abi : null;
+  const fnNames = abi ? abi.filter((x) => x?.type === "function" && typeof x.name === "string").map((x) => x.name) : [];
+  const adminFns = [...new Set(fnNames.filter((n) => /upgrade|mint|pause|blacklist|freeze|setfee|settax|withdraw|rescue|sweep|setowner|transferownership|grantrole|setminter/i.test(n)))].slice(0, 20);
+  if (adminFns.length)
+    addFlag("admin_power_functions", "info", `Verified ABI exposes admin-power function names: ${adminFns.join(", ")}. Presence alone is not malicious, but confirm who can call them and under what timelock/multisig before trusting the contract.`, "sourcify", 5);
+  const deployment = sourcifyData?.deployment || null;
+  const currentBlock = blockR.ok ? hexBig(blockR.result) : null;
+  const deployBlock = deployment?.blockNumber !== undefined ? hexBig(String(deployment.blockNumber).startsWith("0x") ? deployment.blockNumber : "0x" + BigInt(deployment.blockNumber).toString(16)) : null;
+  const ageDaysApprox = (currentBlock !== null && deployBlock !== null && currentBlock >= deployBlock)
+    ? round2(Number(currentBlock - deployBlock) * 2 / 86400) : null;
+  if (ageDaysApprox !== null && ageDaysApprox < 7 && hasCode)
+    addFlag("recently_deployed", "warn", `Deployment block suggests this contract is about ${ageDaysApprox} day(s) old (approx. 2s/block). New contracts have little track record; size approvals accordingly.`, "sourcify", 10);
+  sortFlags(flags);
+  const score = scoreOf(flags);
+  const fields = { chain: "base", chain_id: 8453, address: input.address, generated_at: new Date().toISOString(),
+    is_contract: hasCode, bytecode_bytes: bytecodeBytes, known_contract: known,
+    source_verified: verified, verification_match: sourcifyData?.match ?? null,
+    verified_at: typeof sourcifyData?.verifiedAt === "string" ? sourcifyData.verifiedAt : null,
+    contract_name: typeof sourcifyData?.compilation?.name === "string" ? sourcifyData.compilation.name.slice(0, 120) : null,
+    is_proxy: isProxy, is_erc1967_proxy_shell: isProxyShell, is_eip7702_delegated: is7702Delegated, proxy_type: typeof proxyRes?.proxyType === "string" ? proxyRes.proxyType : null,
+    implementations, proxy_admin: adminAddr, proxy_admin_type: adminType, beacon: beaconSlot,
+    owner, owner_type: ownerType, ownership_renounced: ownershipRenounced,
+    deployment: deployment ? { block_number: deployBlock !== null ? Number(deployBlock) : null,
+      deployer: EVM_RE.test(deployment.deployer || "") ? deployment.deployer : null,
+      transaction_hash: typeof deployment.transactionHash === "string" && /^0x[0-9a-fA-F]{64}$/.test(deployment.transactionHash) ? deployment.transactionHash : null,
+      age_days_approx: ageDaysApprox } : null,
+    risk_score: score,
+    score_note: "Contract risk score 0-100, transparent additive points (not-a-contract, unverified source, upgradeable proxy, single-key admin/owner, admin powers, young deployment). Verified source does not prove a contract is safe or honest.",
+    sources, disclaimer: TX_DISCLAIMER };
+  const free = { service: "groundmemo", check: "contract_check", tier: "free", ...fields,
+    top_red_flags: flags.slice(0, 3), red_flag_count: flags.length, paid_full_check: contractPaidInfo() };
+  const full = { service: "groundmemo", check: "contract_check", tier: "full", ...fields,
+    compilation: sourcifyData?.compilation ? { language: sourcifyData.compilation.language ?? null,
+      compiler: sourcifyData.compilation.compiler ?? null, compiler_version: sourcifyData.compilation.compilerVersion ?? null,
+      name: fields.contract_name } : null,
+    abi_summary: abi ? { function_count: fnNames.length, admin_power_functions: adminFns,
+      functions_sample: fnNames.slice(0, 40) } : null,
+    red_flags: flags, scoring_reasons: reasons,
+    next_steps: [...(implementations.length && implementations[0].address
+      ? [`Check the implementation contract itself: GET /api/contract/check?address=${implementations[0].address} (the proxy shell is not the logic you are trusting).`] : []),
+      "Before approving this contract to spend tokens, check existing allowance: GET /api/allowance/check?owner=<wallet>&spender=" + input.address,
+      "Before signing anything for this contract, decode it: GET /api/sign/check?payload=<base64url_typed_data> and simulate: GET /api/simulate/check?to=" + input.address + "&data=<calldata>."],
+    source_trace: trace,
+    degraded_sources: Object.entries(sources).filter(([, v]) => v !== "ok").map(([k, v]) => ({ source: k, status: v })) };
+  return { free, full, sources };
+}
+
+// ----- 3) 對手方檢查 -----
+function validateCounterpartyInput(q) {
+  const address = q.get("address") || "";
+  if (!EVM_RE.test(address)) return { error: "invalid_address", message: "Expected ?address=<Base address 0x+40hex>." };
+  const amt = parseUsdParam(q.get("amount_usd"), "amount_usd", false);
+  if (amt.error) return amt;
+  return { address, amount_usd: amt.value };
+}
+async function counterpartyCheckData(input) {
+  const addr = input.address.toLowerCase();
+  const flags = [], reasons = [], trace = [], sources = {};
+  const addFlag = (flag, level, detail, source, score) => { flags.push({ flag, level, detail, source, score_contribution: score }); reasons.push({ item: flag, reason: detail, source }); };
+  const transferParams = (dir) => [{ fromBlock: "0x0", toBlock: "latest",
+    ...(dir === "out" ? { fromAddress: addr } : { toAddress: addr }),
+    category: ["external", "erc20"], maxCount: "0x14", order: "desc", withMetadata: true }];
+  const [codeR, balR, nonceR, pendingR, usdcR, outR, inR] = await Promise.all([
+    rpcCall("eth_getCode", [addr, "latest"]),
+    rpcCall("eth_getBalance", [addr, "latest"]),
+    rpcCall("eth_getTransactionCount", [addr, "latest"]),
+    rpcCall("eth_getTransactionCount", [addr, "pending"]),
+    ethCall(X402_ASSET, "0x70a08231" + padAddr(addr)),
+    rpcCall("alchemy_getAssetTransfers", transferParams("out")),
+    rpcCall("alchemy_getAssetTransfers", transferParams("in")),
+  ]);
+  const isContract = codeR.ok ? (typeof codeR.result === "string" && codeR.result !== "0x" && codeR.result.length > 2) : null;
+  const ethWei = balR.ok ? hexBig(balR.result) : null;
+  const nonce = nonceR.ok ? hexBig(nonceR.result) : null;
+  const pendingNonce = pendingR.ok ? hexBig(pendingR.result) : null;
+  const usdcAtomic = usdcR.ok ? wordUint(usdcR.result, 0) : null;
+  const coreOk = codeR.ok || balR.ok || nonceR.ok;
+  sources.base_rpc = coreOk ? "ok" : "unavailable";
+  const summarizeTransfers = (r) => {
+    const list = r.ok && Array.isArray(r.result?.transfers) ? r.result.transfers : null;
+    if (!list) return null;
+    return list.slice(0, 20).map((t) => ({
+      hash: typeof t?.hash === "string" && /^0x[0-9a-fA-F]{64}$/.test(t.hash) ? t.hash : null,
+      from: EVM_RE.test(t?.from || "") ? t.from.toLowerCase() : null,
+      to: EVM_RE.test(t?.to || "") ? t.to.toLowerCase() : null,
+      value: typeof t?.value === "number" && Number.isFinite(t.value) ? t.value : null,
+      asset: typeof t?.asset === "string" ? t.asset.slice(0, 20) : null,
+      category: typeof t?.category === "string" ? t.category.slice(0, 20) : null,
+      block_timestamp: typeof t?.metadata?.blockTimestamp === "string" ? t.metadata.blockTimestamp : null,
+    }));
+  };
+  const outTransfers = summarizeTransfers(outR), inTransfers = summarizeTransfers(inR);
+  const transfersOk = outTransfers !== null || inTransfers !== null;
+  sources.alchemy_transfers = transfersOk ? "ok" : "unavailable";
+  trace.push({ source: "base_rpc", endpoint: "eth_getCode + eth_getBalance + eth_getTransactionCount(latest/pending) + eth_call USDC balanceOf", status: sources.base_rpc, contributed: ["address_type", "balances", "nonce", "pending_gap"] });
+  trace.push({ source: "alchemy_transfers", endpoint: "alchemy_getAssetTransfers (external+erc20, latest 20 each direction)", status: sources.alchemy_transfers, contributed: transfersOk ? ["recent_activity", "distinct_counterparties", "last_activity"] : [] });
+  if (!coreOk) {
+    addFlag("base_rpc_unavailable", "warn", "Base RPC could not be reached; counterparty type, balances and activity are unknown, not clean. Retry before sending funds.", "base_rpc", 0);
+    const base = { service: "groundmemo", check: "counterparty_check", chain: "base", chain_id: 8453, address: input.address,
+      generated_at: new Date().toISOString(), address_type: null, risk_score: null,
+      score_note: "Risk score is null because Base RPC was unavailable; null does not mean the counterparty is trustworthy.",
+      sources, disclaimer: TX_DISCLAIMER };
+    return { error: true, error_code: "base_rpc_unavailable", sources,
+      free: { ...base, tier: "free", top_red_flags: flags.slice(0, 3), red_flag_count: flags.length, degraded: true, paid_full_check: counterpartyPaidInfo() },
+      full: { ...base, tier: "full", red_flags: flags, scoring_reasons: reasons, source_trace: trace,
+        degraded_sources: Object.entries(sources).filter(([, v]) => v !== "ok").map(([k, v]) => ({ source: k, status: v })) } };
+  }
+  const known = KNOWN_BASE_TOKENS[addr] || (addr === PERMIT2.toLowerCase() ? { symbol: "Permit2", name: "Uniswap Permit2" } : null);
+  const cpCodeHex = codeR.ok && typeof codeR.result === "string" ? codeR.result.toLowerCase() : "";
+  const cp7702 = cpCodeHex.startsWith("0xef0100");
+  const cpProxyShell = isContract && cpCodeHex.length <= 402 && cpCodeHex.includes("360894a13ba1a3210667c828492db98dca3e2076cc3735a920a3ca505d382bbc");
+  const ethHuman = ethWei !== null ? Number(ethWei) / 1e18 : null;
+  const usdcHuman = usdcAtomic !== null ? Number(usdcAtomic) / 1e6 : null;
+  const fresh = nonce === 0n && (ethWei === 0n || ethWei === null) && (usdcAtomic === 0n || usdcAtomic === null) && !isContract;
+  if (/^0x0{40}$/.test(addr))
+    addFlag("zero_address", "danger", "This is the zero address. Funds sent here are burned/unrecoverable; only send if burning is truly intended.", "groundmemo", 60);
+  if (known)
+    addFlag("known_base_contract", "info", `This is the well-known Base ${known.name} (${known.symbol}) contract, not a personal wallet. Sending tokens directly to a token contract usually does not credit you anywhere; use the intended deposit/swap flow instead.`, "groundmemo", 10);
+  else if (cp7702)
+    addFlag("counterparty_eip7702_delegated", "warn", "Counterparty is an EOA with EIP-7702 delegation (bytecode designator present): another contract can execute with this account's authority. Confirm the delegate is expected before sending large amounts.", "base_rpc", 10);
+  else if (cpProxyShell)
+    addFlag("counterparty_possible_smart_wallet", "info", "Counterparty bytecode is a small ERC-1967 proxy shell, the usual shape of a smart-contract wallet (e.g. Coinbase Smart Wallet). Receiving funds there is normal if this is the recipient's wallet address; still confirm the address out-of-band.", "base_rpc", 0);
+  else if (isContract)
+    addFlag("counterparty_is_contract", "warn", "Counterparty is a contract, not a plain wallet. If you expected a person's wallet, stop and re-check the address. If interaction is intended, run GET /api/contract/check on it first.", "base_rpc", 10);
+  if (fresh)
+    addFlag("fresh_or_empty_address", "warn", "Address has never sent a transaction (nonce 0) and holds no ETH or USDC on Base. It may be brand new, the wrong address, or an address from another chain. Confirm through a second channel and consider a small test transfer first.", "base_rpc", 25);
+  else if (nonce === 0n && !isContract)
+    addFlag("funded_but_never_sent", "info", "Address holds funds but has never sent a transaction on Base (nonce 0). Common for new or receive-only wallets; still confirm the address out-of-band for large amounts.", "base_rpc", 5);
+  if (nonce !== null && pendingNonce !== null && pendingNonce > nonce)
+    addFlag("pending_nonce_gap", "warn", `Pending nonce (${pendingNonce}) is ahead of latest nonce (${nonce}): this address has in-flight or stuck transaction(s). Payments or approvals from it may be delayed until the gap clears.`, "base_rpc", 15);
+  if (input.amount_usd !== null && input.amount_usd >= 1000 && fresh)
+    addFlag("large_amount_to_fresh_address", "danger", `Planned amount is $${input.amount_usd} to a fresh/empty address. Do a small test transfer and confirm receipt before sending the full amount.`, "groundmemo", 25);
+  else if (input.amount_usd !== null && input.amount_usd >= 10000 && !known)
+    addFlag("large_amount", "info", `Planned amount is $${input.amount_usd}. For amounts this size, verify the address through a second channel and consider splitting or escrow arrangements; on-chain transfers are irreversible.`, "groundmemo", 5);
+  let activity = null;
+  if (transfersOk) {
+    const all = [...(outTransfers || []), ...(inTransfers || [])];
+    const stamps = all.map((t) => t.block_timestamp).filter(Boolean).sort();
+    const lastActivity = stamps.length ? stamps[stamps.length - 1] : null;
+    const distinct = new Set(all.flatMap((t) => [t.from, t.to]).filter((a) => a && a !== addr));
+    activity = { sample_out_count: (outTransfers || []).length, sample_in_count: (inTransfers || []).length,
+      distinct_counterparties_in_sample: distinct.size, last_activity_at: lastActivity,
+      note: "Sample is the latest 20 external/ERC-20 transfers in each direction via Alchemy; not a full history and not a label/sanctions check." };
+    if (!all.length && nonce !== null && nonce > 0n)
+      addFlag("no_transfers_in_sample", "info", "Address has sent transactions but no external/ERC-20 transfers appear in the sample (activity may be contract calls without token movement).", "alchemy_transfers", 0);
+    if (lastActivity) {
+      const ageDays = (Date.now() - Date.parse(lastActivity)) / 86400000;
+      if (Number.isFinite(ageDays) && ageDays > 180)
+        addFlag("dormant_address", "warn", `Last sampled transfer activity was about ${Math.floor(ageDays)} days ago (${lastActivity}). Dormant addresses may be abandoned or keys lost; confirm the recipient still controls it before sending.`, "alchemy_transfers", 10);
+    }
+  } else {
+    addFlag("transfer_history_unavailable", "info", "Recent transfer history could not be loaded (transfers source unavailable); activity and dormancy are unknown. Type/balance/nonce checks above still apply.", "alchemy_transfers", 0);
+  }
+  sortFlags(flags);
+  const score = scoreOf(flags);
+  const fields = { chain: "base", chain_id: 8453, address: input.address, generated_at: new Date().toISOString(),
+    address_type: isContract === null ? null : (cp7702 ? "eoa_eip7702_delegated" : cpProxyShell ? "contract_possible_smart_wallet_proxy" : isContract ? "contract" : "eoa"),
+    known_contract: known, eth_balance: ethHuman !== null ? round6(ethHuman) : null,
+    usdc_balance: usdcHuman !== null ? round2(usdcHuman) : null,
+    transaction_count_nonce: nonce !== null ? Number(nonce) : null,
+    pending_nonce: pendingNonce !== null ? Number(pendingNonce) : null,
+    pending_gap: (nonce !== null && pendingNonce !== null) ? Number(pendingNonce - nonce) : null,
+    planned_amount_usd: input.amount_usd, activity,
+    risk_score: score,
+    score_note: "Counterparty risk score 0-100, transparent additive points (zero/fresh/dormant address, contract-vs-wallet mismatch, pending gap, large amount). It measures address hygiene only.",
+    coverage: "No sanctions, KYC, identity or label database is consulted; absence of flags is not a clearance. Balances shown are native ETH + Base USDC only.",
+    sources, disclaimer: TX_DISCLAIMER };
+  const free = { service: "groundmemo", check: "counterparty_check", tier: "free", ...fields,
+    top_red_flags: flags.slice(0, 3), red_flag_count: flags.length, paid_full_check: counterpartyPaidInfo() };
+  const full = { service: "groundmemo", check: "counterparty_check", tier: "full", ...fields,
+    recent_transfers_out: outTransfers, recent_transfers_in: inTransfers,
+    red_flags: flags, scoring_reasons: reasons,
+    next_steps: [...(isContract ? ["Run the contract check before interacting: GET /api/contract/check?address=" + input.address] : []),
+      "For a first payment to this address, send a small test amount and confirm receipt out-of-band before the full amount.",
+      "After sending, verify settlement: GET /api/tx/check?hash=<tx_hash> with expected recipient/amount."],
+    source_trace: trace,
+    degraded_sources: Object.entries(sources).filter(([, v]) => v !== "ok").map(([k, v]) => ({ source: k, status: v })) };
+  return { free, full, sources };
+}
+
+// ----- 4) 獎勵領取檢查 (Merkl 未領掃描) -----
+function validateRewardsInput(q) {
+  const address = q.get("address") || "";
+  if (!EVM_RE.test(address)) return { error: "invalid_address", message: "Expected ?address=<Base wallet 0x+40hex>." };
+  return { address };
+}
+async function rewardsCheckData(input) {
+  const flags = [], reasons = [], trace = [], sources = {};
+  const addFlag = (flag, level, detail, source, score) => { flags.push({ flag, level, detail, source, score_contribution: score }); reasons.push({ item: flag, reason: detail, source }); };
+  const [merkl, gasPriceR, wethPool] = await Promise.all([
+    merklUserRewards(input.address),
+    rpcCall("eth_gasPrice", []),
+    dexTopPool("0x4200000000000000000000000000000000000006"),
+  ]);
+  const gasWei = gasPriceR.ok ? hexBig(gasPriceR.result) : null;
+  const ethPrice = wethPool.ok ? wethPool.price_usd : null;
+  sources.merkl = merkl.status === "ok" ? "ok" : merkl.status;
+  sources.base_rpc_gas = gasWei !== null ? "ok" : "unavailable";
+  sources.dexscreener_eth_price = ethPrice !== null ? "ok" : (wethPool.status || "unavailable");
+  trace.push({ source: "merkl", endpoint: "GET https://api.merkl.xyz/v4/users/{address}/rewards?chainId=8453", status: sources.merkl, contributed: ["claimable", "pending", "proof_availability"] });
+  trace.push({ source: "base_rpc", endpoint: "eth_gasPrice", status: sources.base_rpc_gas, contributed: ["claim_gas_estimate"] });
+  trace.push({ source: "dexscreener", endpoint: "GET https://api.dexscreener.com/tokens/v1/base/{weth}", status: sources.dexscreener_eth_price, contributed: ["eth_price_usd"] });
+  if (merkl.status === "unavailable") {
+    addFlag("merkl_unavailable", "warn", `Merkl rewards lookup failed (${merkl.reason || "unavailable"}); claimable rewards are unknown, not zero. Retry before assuming there is nothing to claim.`, "merkl", 0);
+    const base = { service: "groundmemo", check: "rewards_claimable", chain: "base", chain_id: 8453, address: input.address,
+      generated_at: new Date().toISOString(), reward_token_count: null, total_claimable_usd_approx: null, risk_score: null,
+      score_note: "Risk score is null because Merkl was unavailable; null does not mean zero rewards.",
+      sources, disclaimer: TX_DISCLAIMER };
+    return { error: true, error_code: "merkl_unavailable", sources,
+      free: { ...base, tier: "free", top_red_flags: flags.slice(0, 3), red_flag_count: flags.length, degraded: true, paid_full_check: rewardsPaidInfo() },
+      full: { ...base, tier: "full", red_flags: flags, scoring_reasons: reasons, source_trace: trace,
+        degraded_sources: Object.entries(sources).filter(([, v]) => v !== "ok").map(([k, v]) => ({ source: k, status: v })) } };
+  }
+  const rewards = Array.isArray(merkl.rewards) ? merkl.rewards : [];
+  const claimableRows = rewards.filter((r) => r.claimable_atomic !== null && r.claimable_atomic !== "0");
+  const pendingRows = rewards.filter((r) => r.pending_atomic !== null && r.pending_atomic !== "0");
+  const totalClaimableUsd = merkl.total_claimable_usd_approx ?? (claimableRows.length ? null : 0);
+  // Claim-gas estimate: assume ~150k gas for a Merkl claim call; L1 data fee excluded.
+  const claimGasEth = gasWei !== null ? Number(gasWei) * 150000 / 1e18 : null;
+  const claimGasUsd = (claimGasEth !== null && ethPrice !== null) ? Math.round(claimGasEth * ethPrice * 1e6) / 1e6 : null;
+  if (!rewards.length)
+    addFlag("no_merkl_rewards_found", "info", "Merkl reports no reward rows for this address on Base. Rewards from other distributors or chains are not covered by this check.", "merkl", 0);
+  if (claimableRows.length)
+    addFlag("claimable_rewards_waiting", "info", `${claimableRows.length} reward token(s) have claimable amounts in the live Merkle root${totalClaimableUsd !== null ? `, about $${totalClaimableUsd} in total at Merkl prices` : ""}. Unclaimed rewards earn nothing; claim with your own wallet when the amount justifies gas.`, "merkl", 0);
+  if (pendingRows.length)
+    addFlag("pending_rewards_not_claimable_yet", "info", `${pendingRows.length} reward token(s) have pending amounts: earned but not yet in a live Merkle root, so not claimable yet. Pending is never counted as claimable here.`, "merkl", 0);
+  if (merkl.status === "partial")
+    addFlag("some_reward_rows_inconsistent", "warn", "Some Merkl reward rows were inconsistent (e.g. claimed above cumulative amount); affected claimable figures are shown as null rather than guessed.", "merkl", 10);
+  const noProof = claimableRows.filter((r) => r.proofs_available === false);
+  if (noProof.length)
+    addFlag("claimable_without_proof_in_response", "warn", `${noProof.length} claimable row(s) came back without Merkle proofs in the Merkl response; fetch fresh claim data from Merkl right before claiming (proofs rotate and are not relayed here).`, "merkl", 10);
+  if (totalClaimableUsd !== null && totalClaimableUsd > 0 && claimGasUsd !== null && claimGasUsd >= totalClaimableUsd)
+    addFlag("claim_gas_exceeds_value", "warn", `Estimated claim gas (about $${claimGasUsd} L2 execution at current prices, L1 data fee excluded) meets or exceeds total claimable value (about $${totalClaimableUsd}). Wait for rewards to accumulate or gas to fall before claiming.`, "groundmemo", 15);
+  else if (totalClaimableUsd !== null && totalClaimableUsd > 0 && claimGasUsd !== null && claimGasUsd > totalClaimableUsd * 0.1)
+    addFlag("claim_gas_meaningful_share", "info", `Estimated claim gas (about $${claimGasUsd}) is over 10% of claimable value (about $${totalClaimableUsd}); batching later may be cheaper.`, "groundmemo", 5);
+  if (gasWei === null || ethPrice === null)
+    addFlag("claim_gas_estimate_unavailable", "info", "Claim gas cost could not be estimated (gas price or ETH price source unavailable); compare claimable value against current gas yourself before claiming.", "groundmemo", 0);
+  sortFlags(flags);
+  const score = scoreOf(flags);
+  const fields = { chain: "base", chain_id: 8453, address: input.address, generated_at: new Date().toISOString(),
+    reward_token_count: merkl.reward_token_count, claimable_token_count: claimableRows.length,
+    pending_token_count: pendingRows.length, total_claimable_usd_approx: totalClaimableUsd,
+    claimable_symbols: claimableRows.map((r) => r.token?.symbol).filter(Boolean).slice(0, 10),
+    claim_gas_estimate: { assumed_gas_units: 150000, gas_price_gwei: gweiOf(gasWei), eth_price_usd: ethPrice,
+      cost_eth: claimGasEth !== null ? Math.round(claimGasEth * 1e10) / 1e10 : null, cost_usd: claimGasUsd,
+      note: "L2 execution gas only; Base L1 data fee excluded, actual claim cost will be higher and depends on the claim calldata." },
+    risk_score: score,
+    score_note: "Rewards risk score 0-100, transparent additive points for inconsistent rows, missing proofs and claim-gas-vs-value friction. Reward amounts and USD values are Merkl-reported and variable; not a promise of future rewards.",
+    sources, disclaimer: TX_DISCLAIMER };
+  const free = { service: "groundmemo", check: "rewards_claimable", tier: "free", ...fields,
+    top_red_flags: flags.slice(0, 3), red_flag_count: flags.length, paid_full_check: rewardsPaidInfo() };
+  const full = { service: "groundmemo", check: "rewards_claimable", tier: "full", ...fields,
+    rewards_detail: merkl, red_flags: flags, scoring_reasons: reasons,
+    next_steps: ["Fetch fresh claim data (amounts + Merkle proofs) from Merkl immediately before claiming; proofs rotate and are intentionally not relayed here.",
+      "Claim with your own wallet only; GroundMemo never claims, signs, or holds funds for you. Verify the claim contract and amounts in your wallet before signing.",
+      "After claiming, verify receipt: GET /api/tx/check?hash=<claim_tx_hash>."],
+    source_trace: trace,
+    degraded_sources: Object.entries(sources).filter(([, v]) => v !== "ok").map(([k, v]) => ({ source: k, status: v })) };
+  return { free, full, sources };
+}
+
+
 // ---------- discovery (openapi.json / .well-known/x402) ----------
 const ORIGIN = "https://groundmemo-muse.lovekry19950411.workers.dev";
 const BufferishB64 = (o) => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -3872,10 +4424,10 @@ function openApiDoc() {
     openapi: "3.1.0",
     info: {
       title: "GroundMemo",
-      version: "0.10.0",
-      description: "Pre-transaction due-diligence API for AI agents: Solana and Base token memos, x402 seller checks (check a service before paying it), npm package supply-chain checks (check a package before installing it), Base Earn vault checks (check a yield vault before depositing, with Merkl trailing-24h average reward APR; full check can build an unsigned deposit plan you sign yourself, no custody, no referral fee currently), and Base transaction-safety checks: EIP-712/permit signature explainer, pre-signing transaction simulation, ERC-20 + Permit2 allowance checks with unsigned revoke plans, and portfolio/trade-lifecycle checks: wallet portfolio X-ray (holdings, concentration, idle USDC), rebalance drift check, spend-limit guardrail check, and swap quote/slippage check, plus P1 planning checks: momentum overheating check before chasing a pumping Base token, DCA plan calculator (per-period amounts, average-cost scenarios, guardrails; no orders), morning briefing (portfolio X-ray + Earn summary + today checklist), and watchlist snapshot for up to 10 Base tokens with anomaly flags. Free tier: risk score and top 3 red flags. Paid full token memo: US$0.05 via x402 (Base USDC); paid full seller/package/earn/sign/simulate/allowance/portfolio/rebalance/guardrail/quote/tx/momentum/dca/briefing/watchlist check: US$0.01 (bundle US$0.03). MCP endpoint: POST /mcp. Builder Code: " + BUILDER_CODE + ". Informational only, not investment advice or a safety guarantee.",
+      version: "0.11.0",
+      description: "Pre-transaction due-diligence API for AI agents: Solana and Base token memos, x402 seller checks (check a service before paying it), npm package supply-chain checks (check a package before installing it), Base Earn vault checks (check a yield vault before depositing, with Merkl trailing-24h average reward APR; full check can build an unsigned deposit plan you sign yourself, no custody, no referral fee currently), and Base transaction-safety checks: EIP-712/permit signature explainer, pre-signing transaction simulation, ERC-20 + Permit2 allowance checks with unsigned revoke plans, and portfolio/trade-lifecycle checks: wallet portfolio X-ray (holdings, concentration, idle USDC), rebalance drift check, spend-limit guardrail check, and swap quote/slippage check, plus P1 planning checks: momentum overheating check before chasing a pumping Base token, DCA plan calculator (per-period amounts, average-cost scenarios, guardrails; no orders), morning briefing (portfolio X-ray + Earn summary + today checklist), watchlist snapshot for up to 10 Base tokens with anomaly flags, plus gas check before sending (base/priority fee, utilization, cost scenarios), contract check before interacting (Sourcify verification, proxy/admin/owner), counterparty check before transferring (EOA-vs-contract, fresh/dormant, pending gap), and Merkl rewards claimable scan before claiming. Free tier: risk score and top 3 red flags. Paid full token memo: US$0.05 via x402 (Base USDC); paid full seller/package/earn/sign/simulate/allowance/portfolio/rebalance/guardrail/quote/tx/momentum/dca/briefing/watchlist/gas/contract/counterparty/rewards check: US$0.01 (bundle US$0.03). MCP endpoint: POST /mcp. Builder Code: " + BUILDER_CODE + ". Informational only, not investment advice or a safety guarantee.",
       contact: { name: "GroundMemo", url: "https://github.com/lovekry19950411-wu/groundmemo" },
-      "x-guidance": "Start the day with a briefing: GET /api/briefing/check?address=<wallet> (free) or /full (US$0.01) for portfolio concentration, idle USDC, Earn APY/risk summary and a today checklist. Before chasing a pumping Base token, check momentum overheating: GET /api/momentum/check?token=<contract> (free) or /full (US$0.01). Planning recurring buys: GET /api/dca/check?amount_usd=1200&periods=12&interval_days=7 (free) or /full (US$0.01) for per-period amounts and average-cost scenarios; it places no orders. Watching several tokens: GET /api/watchlist/check?tokens=<comma_contracts_max_10> (free) or /full (US$0.01) for a batch snapshot with anomaly flags. Before trading, X-ray the wallet: GET /api/portfolio/check?address=<wallet> (free) or /full (US$0.01). Check allocation drift: GET /api/rebalance/check?holdings=USDC:600,WETH:400&targets=USDC:50,WETH:50 (free) or /full (US$0.01). Before an agent spends, run the guardrail: GET /api/guardrail/check?amount_usd=50&single_limit_usd=100&daily_limit_usd=200&daily_spent_usd=0 (free) or /full (US$0.01). Before swapping, sanity-check the quote: GET /api/quote/check?token_in=<contract>&token_out=<contract>&amount_in=100 (free) or /full (US$0.01). Before signing any EIP-712 typed data on Base (Permit, TransferWithAuthorization, Permit2), decode it first: GET /api/sign/check?payload=<base64url_json> (free) or /api/sign/check/full (US$0.01). Before sending a Base transaction, simulate it: GET /api/simulate/check?to=<contract>&data=<0x_calldata>&from=<wallet> (free) or /full (US$0.01). After trading or depositing, check leftover approvals: GET /api/allowance/check?owner=<wallet>&spender=<contract> (free) or /full (US$0.01, includes unsigned revoke plan). Before depositing into a Base Earn yield vault, check it first: GET /api/earn/check?asset=USDC (free) or the full check GET /api/earn/check/full?asset=USDC&address=<wallet>&amount=<whole_units> (US$0.01 via x402; vault APY/TVL/withdrawal/fees, Merkl campaign detail and claimable rewards, risk flags with reasons, and an unsigned deposit plan you sign yourself - no custody, no referral fee currently, APY/reward APR variable). Before paying any x402 service, check the seller first: GET /api/seller/check?url=<service_url> (free) or the full cross-check GET /api/seller/check/full?url=<service_url> (US$0.01 via x402). Before installing an npm package, check it: GET /api/package/check?ecosystem=npm&name=<package> (free) or the full check GET /api/package/check/full?ecosystem=npm&name=<package> (US$0.01 via x402, known vulnerabilities + supply-chain flags with reasons). For tokens, start with the free memo for a quick risk score and top red flags: GET /api/memo/{mint} for Solana, GET /api/base/memo/{address} for Base. Before buying, listing, or accepting a token, buy the full memo (US$0.05 via x402 v2, exact scheme, Base USDC on eip155:8453): GET /api/memo/full/{mint} or GET /api/base/memo/full/{address}. Call unpaid first to receive HTTP 402 with a PAYMENT-REQUIRED header, sign, then retry with PAYMENT-SIGNATURE. MCP clients can POST /mcp (initialize, tools/list, tools/call). See /llms.txt for a plain-text summary. Informational only, not investment advice; a low score does not mean a token or package is safe.",
+      "x-guidance": "Before sending or batching Base transactions, check gas: GET /api/gas/check?gas_units=150000 (free) or /full (US$0.01) for base/priority fee, block utilization, fee trend and cost scenarios (L1 data fee excluded). Before interacting with an unknown Base contract, check it: GET /api/contract/check?address=<contract> (free) or /full (US$0.01) for Sourcify source verification, proxy/implementation/admin and owner status. Before transferring to an address, check the counterparty: GET /api/counterparty/check?address=<address> (free) or /full (US$0.01) for EOA-vs-contract, fresh/dormant signals and pending-nonce gaps (no sanctions/labels source). Periodically scan for unclaimed Merkl rewards: GET /api/rewards/check?address=<wallet> (free) or /full (US$0.01) for claimable vs pending and claim-gas-vs-value. Start the day with a briefing: GET /api/briefing/check?address=<wallet> (free) or /full (US$0.01) for portfolio concentration, idle USDC, Earn APY/risk summary and a today checklist. Before chasing a pumping Base token, check momentum overheating: GET /api/momentum/check?token=<contract> (free) or /full (US$0.01). Planning recurring buys: GET /api/dca/check?amount_usd=1200&periods=12&interval_days=7 (free) or /full (US$0.01) for per-period amounts and average-cost scenarios; it places no orders. Watching several tokens: GET /api/watchlist/check?tokens=<comma_contracts_max_10> (free) or /full (US$0.01) for a batch snapshot with anomaly flags. Before trading, X-ray the wallet: GET /api/portfolio/check?address=<wallet> (free) or /full (US$0.01). Check allocation drift: GET /api/rebalance/check?holdings=USDC:600,WETH:400&targets=USDC:50,WETH:50 (free) or /full (US$0.01). Before an agent spends, run the guardrail: GET /api/guardrail/check?amount_usd=50&single_limit_usd=100&daily_limit_usd=200&daily_spent_usd=0 (free) or /full (US$0.01). Before swapping, sanity-check the quote: GET /api/quote/check?token_in=<contract>&token_out=<contract>&amount_in=100 (free) or /full (US$0.01). Before signing any EIP-712 typed data on Base (Permit, TransferWithAuthorization, Permit2), decode it first: GET /api/sign/check?payload=<base64url_json> (free) or /api/sign/check/full (US$0.01). Before sending a Base transaction, simulate it: GET /api/simulate/check?to=<contract>&data=<0x_calldata>&from=<wallet> (free) or /full (US$0.01). After trading or depositing, check leftover approvals: GET /api/allowance/check?owner=<wallet>&spender=<contract> (free) or /full (US$0.01, includes unsigned revoke plan). Before depositing into a Base Earn yield vault, check it first: GET /api/earn/check?asset=USDC (free) or the full check GET /api/earn/check/full?asset=USDC&address=<wallet>&amount=<whole_units> (US$0.01 via x402; vault APY/TVL/withdrawal/fees, Merkl campaign detail and claimable rewards, risk flags with reasons, and an unsigned deposit plan you sign yourself - no custody, no referral fee currently, APY/reward APR variable). Before paying any x402 service, check the seller first: GET /api/seller/check?url=<service_url> (free) or the full cross-check GET /api/seller/check/full?url=<service_url> (US$0.01 via x402). Before installing an npm package, check it: GET /api/package/check?ecosystem=npm&name=<package> (free) or the full check GET /api/package/check/full?ecosystem=npm&name=<package> (US$0.01 via x402, known vulnerabilities + supply-chain flags with reasons). For tokens, start with the free memo for a quick risk score and top red flags: GET /api/memo/{mint} for Solana, GET /api/base/memo/{address} for Base. Before buying, listing, or accepting a token, buy the full memo (US$0.05 via x402 v2, exact scheme, Base USDC on eip155:8453): GET /api/memo/full/{mint} or GET /api/base/memo/full/{address}. Call unpaid first to receive HTTP 402 with a PAYMENT-REQUIRED header, sign, then retry with PAYMENT-SIGNATURE. MCP clients can POST /mcp (initialize, tools/list, tools/call). See /llms.txt for a plain-text summary. Informational only, not investment advice; a low score does not mean a token or package is safe.",
     },
     servers: [{ url: ORIGIN }],
     // ownershipProofs must be an EIP-191 personal_sign of ORIGIN by the payTo wallet;
@@ -4259,6 +4811,74 @@ function openApiDoc() {
           "402": { description: "Payment required: PAYMENT-REQUIRED header carries x402 v2 terms (exact, eip155:8453, Base USDC, amount 10000 atomic, payTo " + PAY_TO + ")." },
         },
       } },
+      "/api/gas/check": { get: {
+        operationId: "freeGasCheck", summary: "Free gas check on Base", tags: ["Gas"],
+        description: "Use this when an agent needs a pre-trade gas check before sending or batching Base transactions. Free tier: base/priority fee, block utilization/age, fee trend, focus cost estimate, top 3 red flags. L1 data fee excluded. No payment or API key.",
+        parameters: [{ name: "gas_units", in: "query", required: false, description: "Planned transaction gas units.", schema: { type: "string" } }, { name: "amount_usd", in: "query", required: false, description: "Trade amount USD for fee-share.", schema: { type: "string" } }],
+        responses: { "200": { description: "Free check JSON (degraded sections/sources marked when upstream data fails)", content: { "application/json": { schema: memoSchema } } } },
+      } },
+      "/api/gas/check/full": { get: {
+        operationId: "fullGasCheck", summary: "Paid full gas check on base (x402, US$0.01)", tags: ["Gas"],
+        description: GAS_RESOURCE_DESCRIPTION,
+        parameters: [{ name: "gas_units", in: "query", required: false, description: "Planned transaction gas units.", schema: { type: "string" } }, { name: "amount_usd", in: "query", required: false, description: "Trade amount USD for fee-share.", schema: { type: "string" } }],
+        security: [{ x402: [] }],
+        "x-payment-info": { price: { mode: "fixed", currency: "USD", amount: "0.01" }, protocols: [{ x402: {} }] },
+        responses: {
+          "200": { description: "Full check JSON after x402 settlement", content: { "application/json": { schema: memoSchema } } },
+          "402": { description: "Payment required: PAYMENT-REQUIRED header carries x402 v2 terms (exact, eip155:8453, Base USDC, amount 10000 atomic, payTo " + PAY_TO + ")." },
+        },
+      } },
+      "/api/contract/check": { get: {
+        operationId: "freeContractCheck", summary: "Free contract check on Base", tags: ["Contract"],
+        description: "Use this when an agent needs a pre-trade contract check before interacting with an unknown Base contract. Free tier: bytecode, Sourcify verification, proxy/admin/owner, top 3 red flags. No payment or API key.",
+        parameters: [{ name: "address", in: "query", required: true, description: "Base address (0x+40hex).", schema: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$" } }],
+        responses: { "200": { description: "Free check JSON (degraded sections/sources marked when upstream data fails)", content: { "application/json": { schema: memoSchema } } } },
+      } },
+      "/api/contract/check/full": { get: {
+        operationId: "fullContractCheck", summary: "Paid full contract check on base (x402, US$0.01)", tags: ["Contract"],
+        description: CONTRACT_RESOURCE_DESCRIPTION,
+        parameters: [{ name: "address", in: "query", required: true, description: "Base address (0x+40hex).", schema: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$" } }],
+        security: [{ x402: [] }],
+        "x-payment-info": { price: { mode: "fixed", currency: "USD", amount: "0.01" }, protocols: [{ x402: {} }] },
+        responses: {
+          "200": { description: "Full check JSON after x402 settlement", content: { "application/json": { schema: memoSchema } } },
+          "402": { description: "Payment required: PAYMENT-REQUIRED header carries x402 v2 terms (exact, eip155:8453, Base USDC, amount 10000 atomic, payTo " + PAY_TO + ")." },
+        },
+      } },
+      "/api/counterparty/check": { get: {
+        operationId: "freeCounterpartyCheck", summary: "Free counterparty check on Base", tags: ["Counterparty"],
+        description: "Use this when an agent needs a pre-trade counterparty check before transferring to a Base address. Free tier: EOA-vs-contract, ETH/USDC balances, nonce/pending gap, activity summary, top 3 red flags. No sanctions/labels source. No payment or API key.",
+        parameters: [{ name: "address", in: "query", required: true, description: "Base address (0x+40hex).", schema: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$" } }, { name: "amount_usd", in: "query", required: false, description: "Planned transfer amount USD.", schema: { type: "string" } }],
+        responses: { "200": { description: "Free check JSON (degraded sections/sources marked when upstream data fails)", content: { "application/json": { schema: memoSchema } } } },
+      } },
+      "/api/counterparty/check/full": { get: {
+        operationId: "fullCounterpartyCheck", summary: "Paid full counterparty check on base (x402, US$0.01)", tags: ["Counterparty"],
+        description: COUNTERPARTY_RESOURCE_DESCRIPTION,
+        parameters: [{ name: "address", in: "query", required: true, description: "Base address (0x+40hex).", schema: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$" } }, { name: "amount_usd", in: "query", required: false, description: "Planned transfer amount USD.", schema: { type: "string" } }],
+        security: [{ x402: [] }],
+        "x-payment-info": { price: { mode: "fixed", currency: "USD", amount: "0.01" }, protocols: [{ x402: {} }] },
+        responses: {
+          "200": { description: "Full check JSON after x402 settlement", content: { "application/json": { schema: memoSchema } } },
+          "402": { description: "Payment required: PAYMENT-REQUIRED header carries x402 v2 terms (exact, eip155:8453, Base USDC, amount 10000 atomic, payTo " + PAY_TO + ")." },
+        },
+      } },
+      "/api/rewards/check": { get: {
+        operationId: "freeRewardsCheck", summary: "Free Merkl rewards claimable check on Base", tags: ["Rewards"],
+        description: "Use this when an agent needs a check before claiming Merkl rewards or a periodic unclaimed-rewards scan. Free tier: claimable/pending counts, total claimable USD approx, claim-gas estimate, top 3 red flags. No payment or API key.",
+        parameters: [{ name: "address", in: "query", required: true, description: "Base address (0x+40hex).", schema: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$" } }],
+        responses: { "200": { description: "Free check JSON (degraded sections/sources marked when upstream data fails)", content: { "application/json": { schema: memoSchema } } } },
+      } },
+      "/api/rewards/check/full": { get: {
+        operationId: "fullRewardsCheck", summary: "Paid full merkl rewards claimable check on base (x402, US$0.01)", tags: ["Rewards"],
+        description: REWARDS_RESOURCE_DESCRIPTION,
+        parameters: [{ name: "address", in: "query", required: true, description: "Base address (0x+40hex).", schema: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$" } }],
+        security: [{ x402: [] }],
+        "x-payment-info": { price: { mode: "fixed", currency: "USD", amount: "0.01" }, protocols: [{ x402: {} }] },
+        responses: {
+          "200": { description: "Full check JSON after x402 settlement", content: { "application/json": { schema: memoSchema } } },
+          "402": { description: "Payment required: PAYMENT-REQUIRED header carries x402 v2 terms (exact, eip155:8453, Base USDC, amount 10000 atomic, payTo " + PAY_TO + ")." },
+        },
+      } },
       "/api/memo/full/{mint}": { get: {
         operationId: "fullMemo", summary: "Paid full Solana token due-diligence memo (x402, US$0.05)", tags: ["Solana"],
         description: RESOURCE_DESCRIPTION,
@@ -4288,7 +4908,7 @@ function wellKnownX402() {
     mcp: ORIGIN + "/mcp",
     agentRegistration: ORIGIN + "/.well-known/agent-registration.json",
     ownershipProofs: [],
-    resources: [ORIGIN + "/api/memo/full/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", ORIGIN + "/api/base/memo/full/" + X402_ASSET, ORIGIN + "/api/seller/check/full?url=" + encodeURIComponent(ORIGIN + "/api/memo/full/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"), ORIGIN + "/api/package/check/full?ecosystem=npm&name=lodash", ORIGIN + "/api/earn/check/full?asset=USDC", ORIGIN + "/api/sign/check/full?payload=" + encodeURIComponent(BufferishB64({domain:{name:"USD Coin",version:"2",chainId:8453,verifyingContract:X402_ASSET},primaryType:"Permit",types:{},message:{owner:PAY_TO,spender:PERMIT2,value:"1000000",nonce:0,deadline:4102444800}})), ORIGIN + "/api/simulate/check/full?to=" + X402_ASSET + "&data=0x095ea7b3" + "0".repeat(128), ORIGIN + "/api/allowance/check/full?owner=" + PAY_TO + "&spender=" + PERMIT2, ORIGIN + "/api/portfolio/check/full?address=" + PAY_TO, ORIGIN + "/api/rebalance/check/full?holdings=USDC:600,WETH:400&targets=USDC:50,WETH:50", ORIGIN + "/api/guardrail/check/full?amount_usd=50&single_limit_usd=100&daily_limit_usd=200&daily_spent_usd=0", ORIGIN + "/api/quote/check/full?token_in=" + X402_ASSET + "&token_out=0x4200000000000000000000000000000000000006&amount_in=100", ORIGIN + "/api/tx/check/full?hash=0x46f3b6376556c686708e624958747bc4ca4393d74a3fa15a056dd92710b3aa8d", ORIGIN + "/api/bundle/check/full?address=" + PAY_TO + "&spender=" + PERMIT2 + "&amount_usd=50&single_limit_usd=100&daily_limit_usd=200", ORIGIN + "/api/momentum/check/full?token=0x4200000000000000000000000000000000000006", ORIGIN + "/api/dca/check/full?amount_usd=1200&periods=12&interval_days=7", ORIGIN + "/api/briefing/check/full?address=" + PAY_TO, ORIGIN + "/api/watchlist/check/full?tokens=" + X402_ASSET + ",0x4200000000000000000000000000000000000006"],
+    resources: [ORIGIN + "/api/memo/full/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", ORIGIN + "/api/base/memo/full/" + X402_ASSET, ORIGIN + "/api/seller/check/full?url=" + encodeURIComponent(ORIGIN + "/api/memo/full/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"), ORIGIN + "/api/package/check/full?ecosystem=npm&name=lodash", ORIGIN + "/api/earn/check/full?asset=USDC", ORIGIN + "/api/sign/check/full?payload=" + encodeURIComponent(BufferishB64({domain:{name:"USD Coin",version:"2",chainId:8453,verifyingContract:X402_ASSET},primaryType:"Permit",types:{},message:{owner:PAY_TO,spender:PERMIT2,value:"1000000",nonce:0,deadline:4102444800}})), ORIGIN + "/api/simulate/check/full?to=" + X402_ASSET + "&data=0x095ea7b3" + "0".repeat(128), ORIGIN + "/api/allowance/check/full?owner=" + PAY_TO + "&spender=" + PERMIT2, ORIGIN + "/api/portfolio/check/full?address=" + PAY_TO, ORIGIN + "/api/rebalance/check/full?holdings=USDC:600,WETH:400&targets=USDC:50,WETH:50", ORIGIN + "/api/guardrail/check/full?amount_usd=50&single_limit_usd=100&daily_limit_usd=200&daily_spent_usd=0", ORIGIN + "/api/quote/check/full?token_in=" + X402_ASSET + "&token_out=0x4200000000000000000000000000000000000006&amount_in=100", ORIGIN + "/api/tx/check/full?hash=0x46f3b6376556c686708e624958747bc4ca4393d74a3fa15a056dd92710b3aa8d", ORIGIN + "/api/bundle/check/full?address=" + PAY_TO + "&spender=" + PERMIT2 + "&amount_usd=50&single_limit_usd=100&daily_limit_usd=200", ORIGIN + "/api/momentum/check/full?token=0x4200000000000000000000000000000000000006", ORIGIN + "/api/dca/check/full?amount_usd=1200&periods=12&interval_days=7", ORIGIN + "/api/briefing/check/full?address=" + PAY_TO, ORIGIN + "/api/watchlist/check/full?tokens=" + X402_ASSET + ",0x4200000000000000000000000000000000000006", ORIGIN + "/api/gas/check/full?gas_units=150000", ORIGIN + "/api/contract/check/full?address=" + X402_ASSET, ORIGIN + "/api/counterparty/check/full?address=" + PAY_TO, ORIGIN + "/api/rewards/check/full?address=" + PAY_TO],
     endpoints: [
       { method: "GET", path: "/api/memo/{mint}", price: "free", description: "Risk score + top 3 red flags" },
       { method: "GET", path: "/api/memo/full/{mint}", price: "0.05", currency: "USD", protocol: "x402", network: X402_NETWORK, asset: X402_ASSET, payTo: PAY_TO, description: "Full Solana due-diligence memo" },
@@ -4326,6 +4946,14 @@ function wellKnownX402() {
       { method: "GET", path: "/api/briefing/check/full?address=<wallet>", price: "0.01", currency: "USD", protocol: "x402", network: X402_NETWORK, asset: X402_ASSET, payTo: PAY_TO, description: BRIEFING_RESOURCE_DESCRIPTION },
       { method: "GET", path: "/api/watchlist/check?tokens=<comma_contracts_max_10>", price: "free", description: "Use this when watching Base tokens: batch price/24h/liquidity/volume snapshot with anomaly flags" },
       { method: "GET", path: "/api/watchlist/check/full?tokens=<comma_contracts_max_10>", price: "0.01", currency: "USD", protocol: "x402", network: X402_NETWORK, asset: X402_ASSET, payTo: PAY_TO, description: WATCHLIST_RESOURCE_DESCRIPTION },
+      { method: "GET", path: "/api/gas/check?gas_units=150000", price: "free", description: "Use this when sending/batching Base transactions: base/priority fee, utilization, cost estimate, top red flags" },
+      { method: "GET", path: "/api/gas/check/full?gas_units=150000", price: "0.01", currency: "USD", protocol: "x402", network: X402_NETWORK, asset: X402_ASSET, payTo: PAY_TO, description: GAS_RESOURCE_DESCRIPTION },
+      { method: "GET", path: "/api/contract/check?address=<base_contract>", price: "free", description: "Use this when interacting with an unknown Base contract: Sourcify verification, proxy/admin/owner, top red flags" },
+      { method: "GET", path: "/api/contract/check/full?address=<base_contract>", price: "0.01", currency: "USD", protocol: "x402", network: X402_NETWORK, asset: X402_ASSET, payTo: PAY_TO, description: CONTRACT_RESOURCE_DESCRIPTION },
+      { method: "GET", path: "/api/counterparty/check?address=<base_address>", price: "free", description: "Use this when transferring to a Base address: EOA-vs-contract, fresh/dormant, pending gap, top red flags" },
+      { method: "GET", path: "/api/counterparty/check/full?address=<base_address>", price: "0.01", currency: "USD", protocol: "x402", network: X402_NETWORK, asset: X402_ASSET, payTo: PAY_TO, description: COUNTERPARTY_RESOURCE_DESCRIPTION },
+      { method: "GET", path: "/api/rewards/check?address=<base_wallet>", price: "free", description: "Use this when scanning for unclaimed Merkl rewards: claimable vs pending, claim-gas estimate, top red flags" },
+      { method: "GET", path: "/api/rewards/check/full?address=<base_wallet>", price: "0.01", currency: "USD", protocol: "x402", network: X402_NETWORK, asset: X402_ASSET, payTo: PAY_TO, description: REWARDS_RESOURCE_DESCRIPTION },
     ],
     contact: { github: "https://github.com/lovekry19950411-wu/groundmemo", x: "https://x.com/OpenBotHQ" },
   };
@@ -4338,7 +4966,7 @@ function llmsTxt() {
   return [
     "# GroundMemo",
     "",
-    "> Pre-transaction due-diligence API for AI agents: Solana/Base token risk memos (full memo US$0.05), x402 seller checks - check a service before paying it (full check US$0.01), npm package supply-chain checks - check a package before installing it (full check US$0.01), Base Earn vault checks - check a yield vault before depositing (full check US$0.01, unsigned deposit plan you sign yourself), and Base transaction-safety checks: EIP-712/permit signature explainer, pre-signing transaction simulation, ERC-20 + Permit2 allowance checks, portfolio X-ray, rebalance drift, spend-limit guardrail, quote/slippage, momentum overheating, DCA plan, morning briefing and watchlist snapshot checks (full checks US$0.01), all via x402 in Base USDC. Informational only, not investment advice or a safety guarantee.",
+    "> Pre-transaction due-diligence API for AI agents: Solana/Base token risk memos (full memo US$0.05), x402 seller checks - check a service before paying it (full check US$0.01), npm package supply-chain checks - check a package before installing it (full check US$0.01), Base Earn vault checks - check a yield vault before depositing (full check US$0.01, unsigned deposit plan you sign yourself), and Base transaction-safety checks: EIP-712/permit signature explainer, pre-signing transaction simulation, ERC-20 + Permit2 allowance checks, portfolio X-ray, rebalance drift, spend-limit guardrail, quote/slippage, momentum overheating, DCA plan, morning briefing, watchlist snapshot, gas, contract, counterparty and Merkl rewards claimable checks (full checks US$0.01), all via x402 in Base USDC. Informational only, not investment advice or a safety guarantee.",
     "",
     "## Free endpoints (no API key)",
     `- GET ${ORIGIN}/api/memo/<solana_mint> - Solana risk score (0-100, higher=riskier) + top 3 red flags`,
@@ -4359,6 +4987,10 @@ function llmsTxt() {
     `- GET ${ORIGIN}/api/dca/check?amount_usd=1200&periods=12&interval_days=7 - use this when planning recurring buys: per-period amount (amount_usd is total budget), average-cost scenarios, guardrail reminders; pure calculation, no orders (optional &token=&start_price_usd=)`,
     `- GET ${ORIGIN}/api/briefing/check?address=<wallet> - morning briefing: portfolio value/concentration/idle USDC + Earn APY/risk summary + today checklist (optional &tokens=)`,
     `- GET ${ORIGIN}/api/watchlist/check?tokens=<comma_contracts_max_10> - watchlist snapshot: batch price/24h change/liquidity/volume with anomaly flags`,
+    `- GET ${ORIGIN}/api/gas/check?gas_units=150000 - use this when sending/batching Base transactions: base/priority fee, block utilization, fee trend, L2 cost estimate (L1 data fee excluded)`,
+    `- GET ${ORIGIN}/api/contract/check?address=<base_contract> - use this when interacting with an unknown Base contract: Sourcify source verification, proxy/implementation/admin, owner`,
+    `- GET ${ORIGIN}/api/counterparty/check?address=<base_address> - use this when transferring to a Base address: EOA-vs-contract, balances, nonce/pending gap, fresh/dormant signals (no sanctions/labels source)`,
+    `- GET ${ORIGIN}/api/rewards/check?address=<base_wallet> - use this when scanning for unclaimed Merkl rewards: claimable vs pending, claim-gas-vs-value`,
     "",
     "## Paid endpoints (x402 v2, exact scheme, eip155:8453, Base USDC)",
     `- GET ${ORIGIN}/api/memo/full/<solana_mint> - full Solana memo US$0.05`,
@@ -4379,6 +5011,10 @@ function llmsTxt() {
     `- GET ${ORIGIN}/api/dca/check/full?amount_usd=1200&periods=12&interval_days=7 - full DCA plan US$0.01: per-period schedule, full average-cost scenario table vs lump sum, guardrail/pre-signing checklist; no orders placed`,
     `- GET ${ORIGIN}/api/briefing/check/full?address=<wallet> - full morning briefing US$0.01: full portfolio + Earn sections, combined red flags, full today checklist, degraded sections marked`,
     `- GET ${ORIGIN}/api/watchlist/check/full?tokens=<comma_contracts_max_10> - full watchlist snapshot US$0.01: multi-window detail per token, movers ranking, all anomaly flags with reasons`,
+    `- GET ${ORIGIN}/api/gas/check/full?gas_units=150000 - full gas check US$0.01: cost scenarios in ETH/USD, suggested EIP-1559 fees, fee share of amount, all red flags with reasons`,
+    `- GET ${ORIGIN}/api/contract/check/full?address=<base_contract> - full contract check US$0.01: compilation/deployment detail, admin-power ABI functions, all red flags with reasons`,
+    `- GET ${ORIGIN}/api/counterparty/check/full?address=<base_address> - full counterparty check US$0.01: recent transfer sample, distinct counterparties, last activity, all red flags with reasons`,
+    `- GET ${ORIGIN}/api/rewards/check/full?address=<base_wallet> - full rewards check US$0.01: per-token claimable/pending detail, proof availability, claim-gas estimate, all red flags with reasons`,
     "MCP paid tool: POST /mcp tools/call groundmemo_full_check with {kind, params}; unpaid returns isError + PaymentRequired structuredContent, retry with the signed PaymentPayload in params._meta[\"x402/payment\"], receipt returns in result._meta[\"x402/payment-response\"]. All paid endpoints also support the optional payment-identifier extension for safe retries (same id + same request replays the settled response for 15 minutes; different request with same id returns 409).",
     "How to pay: call unpaid to get HTTP 402 with a PAYMENT-REQUIRED header, sign the exact-scheme payment, retry with the PAYMENT-SIGNATURE header. Failed verification/settlement is not charged and returns no full memo.",
     `payTo: ${PAY_TO}`,
@@ -4403,7 +5039,7 @@ function agentRegistration() {
     type: "https://eips.ethereum.org/EIPS/eip-8004#registration-v1",
     name: "GroundMemo",
     description:
-      "Pre-transaction due-diligence API for AI agents: Solana and Base token risk memos (full memo US$0.05), x402 seller checks, npm package supply-chain checks, Base Earn vault checks, EIP-712 signature explainer, pre-signing transaction simulation, allowance, portfolio X-ray, rebalance drift, guardrail, quote, momentum overheating, DCA plan, morning briefing and watchlist snapshot checks (full check US$0.01), via x402 in Base USDC. Informational only, not investment advice or a safety guarantee.",
+      "Pre-transaction due-diligence API for AI agents: Solana and Base token risk memos (full memo US$0.05), x402 seller checks, npm package supply-chain checks, Base Earn vault checks, EIP-712 signature explainer, pre-signing transaction simulation, allowance, portfolio X-ray, rebalance drift, guardrail, quote, momentum overheating, DCA plan, morning briefing, watchlist snapshot, gas, contract, counterparty and Merkl rewards claimable checks (full check US$0.01), via x402 in Base USDC. Informational only, not investment advice or a safety guarantee.",
     image: ORIGIN + "/favicon.svg",
     services: [
       { name: "web", endpoint: ORIGIN + "/" },
@@ -4573,18 +5209,38 @@ const MCP_TOOLS = [
     inputSchema: { type: "object", properties: { tokens: { type: "string", description: "Comma-separated Base token contracts (max 10)" } }, required: ["tokens"] },
   },
   {
+    name: "groundmemo_gas_check",
+    description: "Use this when an agent needs a pre-trade gas check before sending or batching Base transactions: free base/priority fee, block utilization/age, 20-block fee trend, suggested EIP-1559 fees and L2 cost estimate (L1 data fee excluded and disclosed). Full check (cost scenarios in ETH/USD, fee share of amount, all flags with reasons) costs US$0.01 via groundmemo_full_check kind=gas or GET /api/gas/check/full. Informational only.",
+    inputSchema: { type: "object", properties: { gas_units: { type: "string", description: "Optional planned transaction gas units" }, amount_usd: { type: "string", description: "Optional trade amount USD for fee-share" } }, required: [] },
+  },
+  {
+    name: "groundmemo_contract_check",
+    description: "Use this when an agent needs a pre-trade contract check before interacting with an unknown Base contract: free bytecode presence, Sourcify source-verification match, proxy/implementation/admin (EIP-1967), owner status and top red flags. Full check (compilation/deployment, admin-power ABI functions, all flags with reasons) costs US$0.01 via groundmemo_full_check kind=contract or GET /api/contract/check/full. Informational only, not a safety guarantee.",
+    inputSchema: { type: "object", properties: { address: { type: "string", description: "Base contract address (0x + 40 hex)" } }, required: ["address"] },
+  },
+  {
+    name: "groundmemo_counterparty_check",
+    description: "Use this when an agent needs a pre-trade counterparty check before transferring to a Base address: free EOA-vs-contract, ETH/USDC balances, nonce and pending-gap, fresh/dormant signals and top red flags. No sanctions/KYC/labels source. Full check (recent transfer sample, distinct counterparties, all flags with reasons) costs US$0.01 via groundmemo_full_check kind=counterparty or GET /api/counterparty/check/full. Informational only.",
+    inputSchema: { type: "object", properties: { address: { type: "string", description: "Base address to check (0x + 40 hex)" }, amount_usd: { type: "string", description: "Optional planned transfer amount USD" } }, required: ["address"] },
+  },
+  {
+    name: "groundmemo_rewards_check",
+    description: "Use this when an agent needs a check before claiming Merkl rewards on Base or a periodic unclaimed-rewards scan: free claimable vs pending counts, total claimable USD approx, claim-gas-vs-value estimate and top red flags. You claim yourself; no custody. Full check (per-token detail, proof availability, all flags with reasons) costs US$0.01 via groundmemo_full_check kind=rewards or GET /api/rewards/check/full. Informational only.",
+    inputSchema: { type: "object", properties: { address: { type: "string", description: "Base wallet address (0x + 40 hex)" } }, required: ["address"] },
+  },
+  {
     name: "groundmemo_full_check",
-    description: "PAID full GroundMemo check via x402 over MCP. kind selects the check: solana/base token memo US$0.05; seller/package/earn/sign/simulate/allowance/portfolio/rebalance/guardrail/quote/tx/momentum/dca/briefing/watchlist US$0.01; bundle US$0.03 (Base USDC, exact scheme, eip155:8453). Call without payment first: the tool result returns isError=true with a PaymentRequired object in structuredContent. Sign the payment and retry the same tools/call with the PaymentPayload in params._meta[\"x402/payment\"]; the settlement receipt returns in result._meta[\"x402/payment-response\"]. params carries the same parameters as the corresponding HTTP endpoint query string. Informational only, not investment advice or a safety guarantee.",
+    description: "PAID full GroundMemo check via x402 over MCP. kind selects the check: solana/base token memo US$0.05; seller/package/earn/sign/simulate/allowance/portfolio/rebalance/guardrail/quote/tx/momentum/dca/briefing/watchlist/gas/contract/counterparty/rewards US$0.01; bundle US$0.03 (Base USDC, exact scheme, eip155:8453). Call without payment first: the tool result returns isError=true with a PaymentRequired object in structuredContent. Sign the payment and retry the same tools/call with the PaymentPayload in params._meta[\"x402/payment\"]; the settlement receipt returns in result._meta[\"x402/payment-response\"]. params carries the same parameters as the corresponding HTTP endpoint query string. Informational only, not investment advice or a safety guarantee.",
     inputSchema: { type: "object", properties: {
-      kind: { type: "string", enum: ["solana","base","seller","package","earn","sign","simulate","allowance","portfolio","rebalance","guardrail","quote","tx","bundle","momentum","dca","briefing","watchlist"], description: "Which full check to buy" },
-      params: { type: "object", description: "Check parameters, same names as the HTTP endpoint query parameters (e.g. {address} for portfolio/briefing, {hash} for tx, {url} for seller, {mint} for solana, {payload} for sign, {token} for momentum, {tokens} for watchlist, {amount_usd,periods,interval_days} for dca)", additionalProperties: true },
+      kind: { type: "string", enum: ["solana","base","seller","package","earn","sign","simulate","allowance","portfolio","rebalance","guardrail","quote","tx","bundle","momentum","dca","briefing","watchlist","gas","contract","counterparty","rewards"], description: "Which full check to buy" },
+      params: { type: "object", description: "Check parameters, same names as the HTTP endpoint query parameters (e.g. {address} for portfolio/briefing, {hash} for tx, {url} for seller, {mint} for solana, {payload} for sign, {token} for momentum, {tokens} for watchlist, {amount_usd,periods,interval_days} for dca, {gas_units} for gas, {address} for contract/counterparty/rewards)", additionalProperties: true },
     }, required: ["kind"] },
     _meta: { "x402/price": { amount: "10000", asset: X402_ASSET, network: X402_NETWORK, payTo: PAY_TO, note: "Most kinds US$0.01 (10000 atomic); solana/base token memos US$0.05 (50000); bundle US$0.03 (30000). The PaymentRequired challenge carries the exact amount for the chosen kind." } },
   },
   {
     name: "groundmemo_paid_memo_info",
-    description: "How to buy a GroundMemo full check via x402 (token memos US$0.05, seller/package/earn/sign/simulate/allowance/portfolio/rebalance/guardrail/quote/tx/momentum/dca/briefing/watchlist checks US$0.01, Base USDC): endpoints, payment terms, what the full check includes. Call this when the free check is not enough and you have an x402-capable wallet.",
-    inputSchema: { type: "object", properties: { chain: { type: "string", enum: ["solana", "base", "seller", "package", "earn", "sign", "simulate", "allowance", "portfolio", "rebalance", "guardrail", "quote", "tx", "bundle", "momentum", "dca", "briefing", "watchlist"], description: "Which full check: solana/base token memo, seller, package, Base Earn vault, signature explainer, transaction simulation, allowance, portfolio X-ray, rebalance drift, guardrail, quote, tx verification, bundle, momentum overheating, DCA plan, morning briefing, or watchlist snapshot" } }, required: ["chain"] },
+    description: "How to buy a GroundMemo full check via x402 (token memos US$0.05, seller/package/earn/sign/simulate/allowance/portfolio/rebalance/guardrail/quote/tx/momentum/dca/briefing/watchlist/gas/contract/counterparty/rewards checks US$0.01, Base USDC): endpoints, payment terms, what the full check includes. Call this when the free check is not enough and you have an x402-capable wallet.",
+    inputSchema: { type: "object", properties: { chain: { type: "string", enum: ["solana", "base", "seller", "package", "earn", "sign", "simulate", "allowance", "portfolio", "rebalance", "guardrail", "quote", "tx", "bundle", "momentum", "dca", "briefing", "watchlist", "gas", "contract", "counterparty", "rewards"], description: "Which full check: solana/base token memo, seller, package, Base Earn vault, signature explainer, transaction simulation, allowance, portfolio X-ray, rebalance drift, guardrail, quote, tx verification, bundle, momentum overheating, DCA plan, morning briefing, watchlist snapshot, gas, contract, counterparty, or Merkl rewards claimable" } }, required: ["chain"] },
   },
 ];
 async function mcpCallTool(name, args) {
@@ -4734,6 +5390,22 @@ async function mcpCallTool(name, args) {
     if (d.error && !d.free) throw new Error("all_sources_unavailable");
     return d.free;
   }
+  if (name === "groundmemo_gas_check" || name === "groundmemo_contract_check" || name === "groundmemo_counterparty_check" || name === "groundmemo_rewards_check") {
+    const q = new URLSearchParams();
+    for (const k of ["address","gas_units","amount_usd"])
+      if (args?.[k] !== undefined && args?.[k] !== null && args?.[k] !== "") q.set(k, String(args[k]));
+    const v = name === "groundmemo_gas_check" ? validateGasInput(q)
+      : name === "groundmemo_contract_check" ? validateContractInput(q)
+      : name === "groundmemo_counterparty_check" ? validateCounterpartyInput(q)
+      : validateRewardsInput(q);
+    if (v.error) throw new Error("invalid input: " + v.error);
+    const d = name === "groundmemo_gas_check" ? await gasCheckData(v)
+      : name === "groundmemo_contract_check" ? await contractCheckData(v)
+      : name === "groundmemo_counterparty_check" ? await counterpartyCheckData(v)
+      : await rewardsCheckData(v);
+    if (d.error && !d.free) throw new Error("all_sources_unavailable");
+    return d.free;
+  }
   if (name === "groundmemo_paid_memo_info") {
     return args?.chain === "base" ? basePaidInfo()
       : args?.chain === "seller" ? sellerPaidInfo()
@@ -4752,6 +5424,10 @@ async function mcpCallTool(name, args) {
       : args?.chain === "dca" ? dcaPaidInfo()
       : args?.chain === "briefing" ? briefingPaidInfo()
       : args?.chain === "watchlist" ? watchlistPaidInfo()
+      : args?.chain === "gas" ? gasPaidInfo()
+      : args?.chain === "contract" ? contractPaidInfo()
+      : args?.chain === "counterparty" ? counterpartyPaidInfo()
+      : args?.chain === "rewards" ? rewardsPaidInfo()
       : paidInfo();
   }
   throw new Error("unknown tool: " + name);
@@ -4809,6 +5485,10 @@ function mcpPaidTarget(args) {
     case "dca": { const v = validateDcaInput(q); return v.error ? bad("invalid dca input: " + v.error) : { kind, input: v, resourceUrl: ORIGIN + "/api/dca/check/full?" + q.toString() }; }
     case "briefing": { const v = validateBriefingInput(q); return v.error ? bad("invalid briefing input: " + v.error) : { kind, input: v, resourceUrl: ORIGIN + "/api/briefing/check/full?" + q.toString() }; }
     case "watchlist": { const v = validateWatchlistInput(q); return v.error ? bad("invalid watchlist input: " + v.error) : { kind, input: v, resourceUrl: ORIGIN + "/api/watchlist/check/full?" + q.toString() }; }
+    case "gas": { const v = validateGasInput(q); return v.error ? bad("invalid gas input: " + v.error) : { kind, input: v, resourceUrl: ORIGIN + "/api/gas/check/full" + (q.toString() ? "?" + q.toString() : "") }; }
+    case "contract": { const v = validateContractInput(q); return v.error ? bad("invalid contract input: " + v.error) : { kind, input: v, resourceUrl: ORIGIN + "/api/contract/check/full?" + q.toString() }; }
+    case "counterparty": { const v = validateCounterpartyInput(q); return v.error ? bad("invalid counterparty input: " + v.error) : { kind, input: v, resourceUrl: ORIGIN + "/api/counterparty/check/full?" + q.toString() }; }
+    case "rewards": { const v = validateRewardsInput(q); return v.error ? bad("invalid rewards input: " + v.error) : { kind, input: v, resourceUrl: ORIGIN + "/api/rewards/check/full?" + q.toString() }; }
     default: return bad("unknown kind: " + kind);
   }
 }
@@ -4841,8 +5521,8 @@ async function handleMcp(request, env) {
     return reply({
       protocolVersion: rpc.params?.protocolVersion || "2025-03-26",
       capabilities: { tools: {} },
-      serverInfo: { name: "groundmemo", version: "0.10.0" },
-      instructions: "GroundMemo pre-transaction due-diligence for AI agents on Base. Free Solana/Base token memos, x402 seller checks, npm package checks, Base Earn vault checks, EIP-712 signature explainer, transaction simulation, allowance, portfolio X-ray, rebalance drift, guardrail, quote, momentum overheating, DCA plan, morning briefing and watchlist snapshot checks via tools; full memos US$0.05 and full seller/package/earn/sign/simulate/allowance/portfolio/rebalance/guardrail/quote/tx/momentum/dca/briefing/watchlist checks US$0.01 via x402. Informational only, not investment advice or a safety guarantee.",
+      serverInfo: { name: "groundmemo", version: "0.11.0" },
+      instructions: "GroundMemo pre-transaction due-diligence for AI agents on Base. Free Solana/Base token memos, x402 seller checks, npm package checks, Base Earn vault checks, EIP-712 signature explainer, transaction simulation, allowance, portfolio X-ray, rebalance drift, guardrail, quote, momentum overheating, DCA plan, morning briefing, watchlist snapshot, gas, contract, counterparty and Merkl rewards claimable checks via tools; full memos US$0.05 and full seller/package/earn/sign/simulate/allowance/portfolio/rebalance/guardrail/quote/tx/momentum/dca/briefing/watchlist/gas/contract/counterparty/rewards checks US$0.01 via x402. Informational only, not investment advice or a safety guarantee.",
     });
   }
   if (rpc.method === "notifications/initialized" || rpc.method === "notifications/cancelled") {
@@ -5556,7 +6236,7 @@ export default {
       return json({
         service: "groundmemo",
         description:
-          "Pre-transaction due-diligence API for AI agents on Base: Solana/Base token memos, x402 seller checks, npm package supply-chain checks, Base Earn vault checks, EIP-712 signature explainer, pre-signing transaction simulation, allowance, portfolio X-ray, rebalance drift, spend-limit guardrail, quote/slippage, momentum overheating, DCA plan, morning briefing and watchlist snapshot checks. Free tier: risk score, top red flags, basic fields, source trace. Paid full token memo US$0.05, paid full seller/package/earn/sign/simulate/allowance/portfolio/rebalance/guardrail/quote/tx/momentum/dca/briefing/watchlist check US$0.01 (bundle US$0.03), via x402 (Base USDC).",
+          "Pre-transaction due-diligence API for AI agents on Base: Solana/Base token memos, x402 seller checks, npm package supply-chain checks, Base Earn vault checks, EIP-712 signature explainer, pre-signing transaction simulation, allowance, portfolio X-ray, rebalance drift, spend-limit guardrail, quote/slippage, momentum overheating, DCA plan, morning briefing, watchlist snapshot, gas, contract, counterparty and Merkl rewards claimable checks. Free tier: risk score, top red flags, basic fields, source trace. Paid full token memo US$0.05, paid full seller/package/earn/sign/simulate/allowance/portfolio/rebalance/guardrail/quote/tx/momentum/dca/briefing/watchlist/gas/contract/counterparty/rewards check US$0.01 (bundle US$0.03), via x402 (Base USDC).",
         usage: {
           free_memo: "GET /api/memo/<solana_mint>",
           also: "GET /memo?mint=<solana_mint>",
@@ -5599,10 +6279,18 @@ export default {
           briefing_check_full: "GET /api/briefing/check/full?address=<wallet> (x402 v2 US$0.01; unpaid returns 402)",
           watchlist_check_free: "GET /api/watchlist/check?tokens=<comma_contracts_max_10> (batch snapshot with anomaly flags)",
           watchlist_check_full: "GET /api/watchlist/check/full?tokens=<comma_contracts_max_10> (x402 v2 US$0.01; unpaid returns 402)",
+          gas_check_free: "GET /api/gas/check?gas_units=150000 (base/priority fee, utilization, L2 cost estimate; L1 data fee excluded)",
+          gas_check_full: "GET /api/gas/check/full?gas_units=150000 (x402 v2 US$0.01; unpaid returns 402)",
+          contract_check_free: "GET /api/contract/check?address=<base_contract> (Sourcify verification, proxy/admin/owner)",
+          contract_check_full: "GET /api/contract/check/full?address=<base_contract> (x402 v2 US$0.01; unpaid returns 402)",
+          counterparty_check_free: "GET /api/counterparty/check?address=<base_address> (EOA-vs-contract, fresh/dormant, pending gap)",
+          counterparty_check_full: "GET /api/counterparty/check/full?address=<base_address> (x402 v2 US$0.01; unpaid returns 402)",
+          rewards_check_free: "GET /api/rewards/check?address=<base_wallet> (Merkl claimable vs pending scan)",
+          rewards_check_full: "GET /api/rewards/check/full?address=<base_wallet> (x402 v2 US$0.01; unpaid returns 402)",
           example_base_usdc: X402_ASSET,
         },
         paid_full_memo: paidInfo(),
-        data_sources: ["rugcheck (solana)", "dexscreener", "goplus", "base_rpc (base)", "cdp_discovery + live 402 probe (seller check)", "npm_registry + deps.dev + osv.dev (package check)", "base_earn_api api.base.org + merkl api.merkl.xyz (earn check)", "base_rpc eth_call/eth_estimateGas/eth_getCode (sign/simulate/allowance checks)", "base_rpc balanceOf + dexscreener prices (portfolio/quote checks)", "local calculation (rebalance/guardrail/dca checks)", "dexscreener batch pools (momentum/watchlist checks)", "portfolio + base_earn_api/merkl sections (briefing check)"],
+        data_sources: ["rugcheck (solana)", "dexscreener", "goplus", "base_rpc (base)", "cdp_discovery + live 402 probe (seller check)", "npm_registry + deps.dev + osv.dev (package check)", "base_earn_api api.base.org + merkl api.merkl.xyz (earn check)", "base_rpc eth_call/eth_estimateGas/eth_getCode (sign/simulate/allowance checks)", "base_rpc balanceOf + dexscreener prices (portfolio/quote checks)", "local calculation (rebalance/guardrail/dca checks)", "dexscreener batch pools (momentum/watchlist checks)", "portfolio + base_earn_api/merkl sections (briefing check)", "base_rpc eth_gasPrice/eth_feeHistory + dexscreener eth price (gas check)", "sourcify.dev v2 + base_rpc eth_getCode/eth_getStorageAt (contract check)", "base_rpc + alchemy_getAssetTransfers when available (counterparty check)", "merkl api.merkl.xyz user rewards + base_rpc gas (rewards check)"],
         seller_check: sellerPaidInfo(),
         package_check: packagePaidInfo(),
         earn_check: earnPaidInfo(),
@@ -5619,6 +6307,10 @@ export default {
         dca_check: dcaPaidInfo(),
         briefing_check: briefingPaidInfo(),
         watchlist_check: watchlistPaidInfo(),
+        gas_check: gasPaidInfo(),
+        contract_check: contractPaidInfo(),
+        counterparty_check: counterpartyPaidInfo(),
+        rewards_check: rewardsPaidInfo(),
         base_paid_full_memo: basePaidInfo(),
         disclaimer: DISCLAIMER,
       });
@@ -5747,6 +6439,41 @@ export default {
       return json(data.free);
     }
 
+    // 下一批四店 (2026-12-23): gas / 合約 / 對手方 / 獎勵領取
+    // 免費版核心源全失敗回降級 200 (標明來源失敗); 付費版核心源全失敗時 executePaid 不結算。
+    if (path === "/api/gas/check/full" || path === "/api/gas/check") {
+      const v = validateGasInput(url.searchParams);
+      if (v.error)
+        return json({ error: v.error, message: v.message, usage: "GET /api/gas/check[?gas_units=150000&amount_usd=100] (free); /api/gas/check/full?... (x402 US$0.01)" }, 400, NO_STORE);
+      if (path.endsWith("/full")) return paidMemo(request, env || {}, v, "gas");
+      const data = await gasCheckData(v);
+      return json(data.free);
+    }
+    if (path === "/api/contract/check/full" || path === "/api/contract/check") {
+      const v = validateContractInput(url.searchParams);
+      if (v.error)
+        return json({ error: v.error, message: v.message, usage: "GET /api/contract/check?address=<base_contract> (free); /api/contract/check/full?address=... (x402 US$0.01)" }, 400, NO_STORE);
+      if (path.endsWith("/full")) return paidMemo(request, env || {}, v, "contract");
+      const data = await contractCheckData(v);
+      return json(data.free);
+    }
+    if (path === "/api/counterparty/check/full" || path === "/api/counterparty/check") {
+      const v = validateCounterpartyInput(url.searchParams);
+      if (v.error)
+        return json({ error: v.error, message: v.message, usage: "GET /api/counterparty/check?address=<base_address>[&amount_usd=100] (free); /api/counterparty/check/full?... (x402 US$0.01)" }, 400, NO_STORE);
+      if (path.endsWith("/full")) return paidMemo(request, env || {}, v, "counterparty");
+      const data = await counterpartyCheckData(v);
+      return json(data.free);
+    }
+    if (path === "/api/rewards/check/full" || path === "/api/rewards/check") {
+      const v = validateRewardsInput(url.searchParams);
+      if (v.error)
+        return json({ error: v.error, message: v.message, usage: "GET /api/rewards/check?address=<base_wallet> (free); /api/rewards/check/full?address=... (x402 US$0.01)" }, 400, NO_STORE);
+      if (path.endsWith("/full")) return paidMemo(request, env || {}, v, "rewards");
+      const data = await rewardsCheckData(v);
+      return json(data.free);
+    }
+
     // Base Earn vault check (分店 4)
     if (path === "/api/earn/check/full" || path === "/api/earn/check") {
       const v = validateEarnInput(url.searchParams.get("asset"), url.searchParams.get("address"), url.searchParams.get("amount"), url.searchParams.get("vaultId"));
@@ -5838,6 +6565,6 @@ export default {
       return json(data.free);
     }
 
-    return json({ error: "not_found", usage: "GET /api/memo/<solana_mint>, /api/base/memo/<contract>, /api/seller/check?url=<service>, /api/package/check?ecosystem=npm&name=<package>, /api/earn/check?asset=USDC, /api/sign/check?payload=<b64url>, /api/simulate/check?to=&data=, /api/allowance/check?owner=&spender=, /api/portfolio/check?address=, /api/rebalance/check?holdings=&targets=, /api/guardrail/check?amount_usd=&single_limit_usd=&daily_limit_usd=, /api/quote/check?token_in=&token_out=&amount_in=, /api/tx/check?hash=, /api/bundle/check?address=, /api/momentum/check?token=, /api/dca/check?amount_usd=&periods=&interval_days=, /api/briefing/check?address=, /api/watchlist/check?tokens= (free); same paths with /full (x402 paid US$0.01, bundle US$0.03, token memos US$0.05)" }, 404);
+    return json({ error: "not_found", usage: "GET /api/memo/<solana_mint>, /api/base/memo/<contract>, /api/seller/check?url=<service>, /api/package/check?ecosystem=npm&name=<package>, /api/earn/check?asset=USDC, /api/sign/check?payload=<b64url>, /api/simulate/check?to=&data=, /api/allowance/check?owner=&spender=, /api/portfolio/check?address=, /api/rebalance/check?holdings=&targets=, /api/guardrail/check?amount_usd=&single_limit_usd=&daily_limit_usd=, /api/quote/check?token_in=&token_out=&amount_in=, /api/tx/check?hash=, /api/bundle/check?address=, /api/momentum/check?token=, /api/dca/check?amount_usd=&periods=&interval_days=, /api/briefing/check?address=, /api/watchlist/check?tokens=, /api/gas/check, /api/contract/check?address=, /api/counterparty/check?address=, /api/rewards/check?address= (free); same paths with /full (x402 paid US$0.01, bundle US$0.03, token memos US$0.05)" }, 404);
   },
 };

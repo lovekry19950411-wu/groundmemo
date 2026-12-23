@@ -123,3 +123,31 @@
 - 部署 groundmemo-muse（KV 分段 staging 組裝，staging 已刪；核准卡已核准通過），ALCHEMY/CDP secrets 全保留。線上驗證：四店免費 200、付費未付款 402 金額 10000/payTo/Builder Code/payment-identifier/bazaar 齊全、假簽名 402 不結算、Earn 免費 200、/earn 200（前端未動）。
 - 代理錢包自付首筆結算各 US$0.01：momentum tx 0x1a340e09c082c4183e0fa88d544a85b4fa46be55e859327605dbc9357e314a28、dca tx 0xfd23f8d874d603f4bd5dc510de62a4f752b69c5ce2fd17b9d5a51fb3c08618f6、briefing tx 0x01cec19a6f6f4206148ddd93c5a10008e0fc66e3feff1266f6827fb1f7dd2a80、watchlist tx 0x59fc7dc39d8e54c1fc3d1d5563e85acaac00f8414a416fd8161948544d8f96b1。收款累計 0.28 USDC（實查收款地址餘額），全自付、尚無外部付費。
 - 推廣包 promotion-pack-2026-12-23.md：GitHub README 草稿（已更新十八間 live 並推上 repo，舊 hackathon 段保留）、X 三版草稿（不發等使用者確認）、awesome-x402 更新草稿（fork 403/issue 核准逾時，推薦手動 fork+PR）、目錄狀態清單與保活（30 天無結算移除，最近結算 2026-12-23）、MCP 描述優化候選。目錄索引待結算後同步再查，不宣稱已索引。
+
+## 全權發布包（2026-12-23）
+- 使用者全權：圖配文標記、該發發、該申請申請、免費就用。發布包存 publish-pack-2026-12-23.md（X 十八間英文/中英圖配文 tag @baseposting @CoinbaseDev @BaseAPAC、Office Hours 講稿、申請與目錄清單）。
+- awesome-x402 issue 用 GitHub 連接器送出被擋 403 Resource not accessible by integration，未送出；需瀏覽器登入 GitHub 手動 fork+PR 或開 issue。
+- X 發文、Base Office Hours/Builder Grant/Solana 表單、Glama claim 均需瀏覽器登入送出，子代理無法操作，交父代理瀏覽器任務執行。未花錢。
+
+## 目錄同步＋Glama＋Office Hours＋awesome 實查（2026-12-23 晚間）
+- Bazaar discovery search（公開免 key）仍只索引 3 資源：Base/Solana 代幣盡調（各 US$0.05）＋Earn（US$0.01）；其餘 15 間仍 processing 待同步，不宣稱 18 間已索引。保活死線約 2027-01-22，建議 2027-01-17 前檢查，自付保活需使用者點頭。
+- Agentic.Market 專頁存在（agentic.market/?service=groundmemo-muse-lovekry19950411-workers-dev），公開頁看不到完整 endpoint 數，先前兩條紀錄維持待同步說法。
+- x402scan id 核對：49f1 版頁面 Not Found（promotion-pack 筆誤），正確是 `4a4d4872-a31c-49f2-a1c7-2e305e7e7fd6`（200，資源數公開頁讀不到待瀏覽器確認）。
+- Glama 已出現：glama.ai/mcp/connectors/io.github.lovekry19950411-wu/groundmemo，Healthy、uptime 100%、13 工具（Registry 0.6.1 舊版，線上已 20 工具，待發新版同步）、評分 4/5、4/5、5/5、4/5；未 claim，待使用者本人登入連結 GitHub claim（免費）。
+- Office Hours：docs.base.org/get-started/builders 的 Book 指向 Google 表單 forms.gle/iG1oWfGkuMPAp8HX7，10 欄全必填、第一頁無選時段（每週五）、未送出；欄位值已備好，唯一卡點是必填 Loom 走查影片連結還沒有，錄好後交瀏覽器任務填送。
+- awesome-x402：README 全文無 GroundMemo；分類 Ecosystem Projects → DeFi & Finance、格式與 PR 慣例已實查，18 live 版一行＋PR/issue 內文＋手動 fork+PR 步驟備好（連接器 403 不重試）。
+- 細節與證據連結：directory-office-awesome-2026-12-23.md。未花錢、未登入、未送表單、前端未動；收款累計 0.28 USDC 全自付、尚無外部付費。
+
+## 下一批四店 gas/contract/counterparty/rewards（2026-12-23，本機完成、待部署驗證）
+- 評估：沿 Base 交易鏈、AI agent 會踩到、免費資料源現成，選送出前 gas、互動前 contract、轉帳前 counterparty、Earn 後 rewards 四間；橋前（多鏈/付費源）、launchpad 開店檢查（重疊 seller）、股票新聞、代客執行不做。現在共二十二間店（部署後）。
+- 端點：免費 `/api/gas/check`、`/api/contract/check?address=`、`/api/counterparty/check?address=`、`/api/rewards/check?address=`；付費 `/full` 各 US$0.01（KIND_001、Builder Code、payment-identifier、bazaar Use this when… 388–418 字元）。discovery OpenAPI 0.11.0（44 路徑）/well-known（22 資源）/llms/root/agent-registration；MCP 24 工具（新增四免費工具，full_check kind 擴至 22）。前端 /earn 未動。
+- 資料源實查：Sourcify v2 免 key 查 Base USDC 回 exact_match＋proxyResolution＋deployment；Merkl user rewards 免 key；Base RPC gas/feeHistory 可用。單源失敗降級標明；核心源全失敗免費版降級 200（分數 null）、付費版不結算。合約/對手方特別判讀 ERC-1967 proxy shell（智能錢包形狀，如收款地址本身）與 EIP-7702 委派，避免誤報。
+- 本機驗證（node 直接呼叫 handler）：四店免費 200（gas 0.006 gwei、contract USDC exact_match proxy、counterparty 收款地址判 possible_smart_wallet_proxy 分數 0、rewards 零值 total 0）、壞輸入 400、四店付費未付款 402 金額 10000/payTo/Builder Code/bazaar/payment-identifier 齊全、假簽名本機無 CDP secret 回 502 facilitator_unavailable 未結算無收據（線上應回 invalid signature）、MCP 24 工具＋gas 免費工具＋full_check kind=contract 未付款挑戰正確、既有 earn/momentum 免費 200、watchlist/base 付費 402、/earn 200 未受影響。
+- 本次不花錢：未做代理錢包自付結算。待辦：部署（核准卡需使用者點）→線上驗證（免費 200/未付款 402/假簽名 402 不結算/既有店抽查//earn 200，含 counterparty Alchemy transfers 線上是否可用）→首筆自付結算待使用者授權（目錄索引需結算觸發）→feature 分支合併 main。
+- 部署卡點（2026-12-23）：KV 分段 staging 第 0 段已核准上傳（staging:deploy:20261223b:0 在 tracker KV，待部署完成後清理）；第 1 段核准卡逾時未執行，依指示不自行重試。線上仍是十八間店版本，新四店尚未上線、未合併 main。待使用者在場核准後：續傳 staging 第 1/2 段（或重傳三段）→final 組裝部署（sha256 驗證、secrets 前後檢查、staging 清理）→線上驗證→feature 分支合併 main。staging payload 產生方式見本段與 worker.js sha256 7df2aaa7a9587bb563ab9999bd2e358d8eed89b042db0e46bcbe9721cfac294f（541561 bytes）。
+
+## 下一批四店部署＋首筆結算（2026-12-23 上線，二十二間）
+- 使用者在場核准，KV 分段 staging（20261223c 三段）組裝部署 groundmemo-muse，sha256 7df2aaa7a9587bb563ab9999bd2e358d8eed89b042db0e46bcbe9721cfac294f 驗證通過，ALCHEMY/CDP secrets 部署前後全保留，staging 已清理（含舊 20261223b:0）。前端 /earn 未動（200）。
+- 線上驗證（傳播約一分鐘內偶有舊版 404，之後穩定）：gas/contract/counterparty/rewards 免費全 200、付費未付款全 402（金額 10000、payTo 正確、bazaar/builder-code/payment-identifier 齊全）、假簽名 402 invalid_exact_evm_payload_signature 不結算、Earn 免費 200、openapi 0.11.0（44 路徑）、well-known 22 資源、MCP 24 工具。
+- 代理錢包自付首筆結算各 US$0.01：gas tx 0x89ffdd9bbc386159d489cce74a974ae90816998535be5f70d045a402a636232e、contract tx 0x2ca9ee7fc091f740c1581ec81d38b881beb74106e962633938acce2b935f5e96、counterparty tx 0x7ac38c182c1968d77e29dd47d9bf1d05e8e1fc89b8506df3e29ce0aec8b4dfb9、rewards tx 0xed64f393f18d33659cbc866b076e555652dc7ff762a766a9179e3f5be88ea31b。收款累計 0.32 USDC（實查）、代理錢包剩 0.68 USDC，全自付、尚無外部付費。
+- 目錄索引待結算後同步再查，不宣稱已索引。
