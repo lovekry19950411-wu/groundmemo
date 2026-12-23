@@ -11,3 +11,4 @@
 - 2026-12-22：Base 版風險分數用透明加總制（每個紅旗標明加幾分，總分上限 100），不用黑箱模型；資料源 DexScreener（Base 池）+ GoPlus EVM（合約檢查/holders/LP）+ Base 公開 RPC（合約存在、name/symbol/owner 鏈上真值），單源失敗降級標明。
 - 2026-12-22：使用者核准交易前雙店各 US$0.01：A 店 x402 賣家盡調（付錢前查服務）、B 店套件供應鏈盡調（安裝前查套件，先只 npm，OSV.dev + npm registry + deps.dev 免費源）。沿交易鏈開店、不隨機開；兩店同 x402 管線、同收款地址，部署需使用者核准 Cloudflare 後一次上。
 - 2026-12-23：資源有限不擴散多鏈，專注 Base、以交易為中心；Solana 既有店保留不擴。Base AI 功能優先序見 base-ai-functions-eval.md，P0 交易安全三件套（簽名解讀/簽名前模擬/allowance 檢查，各 US$0.01）先開。
+- 2026-12-23：P0 四店（持倉 X 光/再平衡偏離/限額守門/報價滑點，各 US$0.01）依 Coinbase for Agents 盤點開店，補齊交易生命週期；資料源免費（Base RPC/Alchemy + DexScreener + 純計算），不保管不代簽不給投資建議。
