@@ -378,8 +378,8 @@ function b64decodeJson(s) {
 
 const PRICE_001 = "0.01";
 const AMOUNT_001 = "10000"; // 0.01 USDC, 6 decimals
-const kindAmount = (kind) => (kind === "seller" || kind === "package" || kind === "earn" || kind === "sign" || kind === "simulate" || kind === "allowance") ? AMOUNT_001 : X402_AMOUNT;
-const kindPrice = (kind) => (kind === "seller" || kind === "package" || kind === "earn" || kind === "sign" || kind === "simulate" || kind === "allowance") ? PRICE_001 : PRICE_USD;
+const kindAmount = (kind) => (kind === "seller" || kind === "package" || kind === "earn" || kind === "sign" || kind === "simulate" || kind === "allowance" || kind === "portfolio" || kind === "rebalance" || kind === "guardrail" || kind === "quote") ? AMOUNT_001 : X402_AMOUNT;
+const kindPrice = (kind) => (kind === "seller" || kind === "package" || kind === "earn" || kind === "sign" || kind === "simulate" || kind === "allowance" || kind === "portfolio" || kind === "rebalance" || kind === "guardrail" || kind === "quote") ? PRICE_001 : PRICE_USD;
 function paymentRequirements(amount = X402_AMOUNT) {
   return {
     scheme: "exact",
@@ -469,7 +469,11 @@ const kindDescription = (kind) =>
   kind === "earn" ? EARN_RESOURCE_DESCRIPTION :
   kind === "sign" ? SIGN_RESOURCE_DESCRIPTION :
   kind === "simulate" ? SIM_RESOURCE_DESCRIPTION :
-  kind === "allowance" ? ALLOWANCE_RESOURCE_DESCRIPTION : RESOURCE_DESCRIPTION;
+  kind === "allowance" ? ALLOWANCE_RESOURCE_DESCRIPTION :
+  kind === "portfolio" ? PORTFOLIO_RESOURCE_DESCRIPTION :
+  kind === "rebalance" ? REBALANCE_RESOURCE_DESCRIPTION :
+  kind === "guardrail" ? GUARDRAIL_RESOURCE_DESCRIPTION :
+  kind === "quote" ? QUOTE_RESOURCE_DESCRIPTION : RESOURCE_DESCRIPTION;
 const kindBazaar = (kind) =>
   kind === "base" ? baseBazaarExtension() :
   kind === "seller" ? sellerBazaarExtension() :
@@ -477,7 +481,11 @@ const kindBazaar = (kind) =>
   kind === "earn" ? earnBazaarExtension() :
   kind === "sign" ? signBazaarExtension() :
   kind === "simulate" ? simBazaarExtension() :
-  kind === "allowance" ? allowanceBazaarExtension() : bazaarExtension();
+  kind === "allowance" ? allowanceBazaarExtension() :
+  kind === "portfolio" ? portfolioBazaarExtension() :
+  kind === "rebalance" ? rebalanceBazaarExtension() :
+  kind === "guardrail" ? guardrailBazaarExtension() :
+  kind === "quote" ? quoteBazaarExtension() : bazaarExtension();
 const kindPaidInfo = (kind) =>
   kind === "base" ? basePaidInfo() :
   kind === "seller" ? sellerPaidInfo() :
@@ -485,12 +493,16 @@ const kindPaidInfo = (kind) =>
   kind === "earn" ? earnPaidInfo() :
   kind === "sign" ? signPaidInfo() :
   kind === "simulate" ? simPaidInfo() :
-  kind === "allowance" ? allowancePaidInfo() : paidInfo();
+  kind === "allowance" ? allowancePaidInfo() :
+  kind === "portfolio" ? portfolioPaidInfo() :
+  kind === "rebalance" ? rebalancePaidInfo() :
+  kind === "guardrail" ? guardrailPaidInfo() :
+  kind === "quote" ? quotePaidInfo() : paidInfo();
 const kindDisclaimer = (kind) =>
   kind === "seller" ? SELLER_DISCLAIMER :
   kind === "package" ? PACKAGE_DISCLAIMER :
   kind === "earn" ? EARN_DISCLAIMER :
-  (kind === "sign" || kind === "simulate" || kind === "allowance") ? TX_DISCLAIMER : DISCLAIMER;
+  (kind === "sign" || kind === "simulate" || kind === "allowance" || kind === "portfolio" || kind === "rebalance" || kind === "guardrail" || kind === "quote") ? TX_DISCLAIMER : DISCLAIMER;
 
 function paymentRequired(resourceUrl, error, kind) {
   return {
@@ -643,6 +655,10 @@ async function paidMemo(request, env, mint, kind = "solana") {
     : kind === "sign" ? await signCheckData(mint)
     : kind === "simulate" ? await simulateCheckData(mint)
     : kind === "allowance" ? await allowanceCheckData(mint)
+    : kind === "portfolio" ? await portfolioCheckData(mint)
+    : kind === "rebalance" ? await rebalanceCheckData(mint)
+    : kind === "guardrail" ? await guardrailCheckData(mint)
+    : kind === "quote" ? await quoteCheckData(mint)
     : await memoData(mint);
   if (data.error) {
     if (data.invalid)
@@ -700,12 +716,19 @@ const BASE_RPC = "https://mainnet.base.org";
 // which made Base shops return 502. HTTP/network/rate-limit failures try the next
 // endpoint; a JSON-RPC error (e.g. eth_call revert) is a real answer and returns at once.
 const BASE_RPCS = [BASE_RPC, "https://base-rpc.publicnode.com", "https://base.llamarpc.com", "https://1rpc.io/base"];
+// Alchemy (free tier) first when ALCHEMY_API_KEY secret is set; public RPCs stay as fallback.
+// Key value only lives in the Worker Secret, never in code/git/logs.
+let ALCHEMY_KEY = null;
+const rpcEndpoints = () => [
+  ...(ALCHEMY_KEY ? [`https://base-mainnet.g.alchemy.com/v2/${ALCHEMY_KEY}`] : []),
+  ...BASE_RPCS,
+];
 
 async function rpcCall(method, params) {
   let last = { ok: false, error: "rpc_unavailable" };
   for (let pass = 0; pass < 2; pass++) {
    if (pass) await new Promise((res) => setTimeout(res, 900));
-   for (const endpoint of BASE_RPCS) {
+   for (const endpoint of rpcEndpoints()) {
     try {
       const ctrl = new AbortController();
       const t = setTimeout(() => ctrl.abort(), 6000);
@@ -2667,6 +2690,434 @@ async function allowanceCheckData(input) {
 }
 
 
+// ---------- P0 交易生命週期四店 (2026-12-23): 持倉 X 光 / 再平衡偏離 / 限額守門 / 報價滑點 ----------
+// Base only。免費簡版 + 付費完整版 US$0.01。唯讀 RPC + DexScreener 免費源; 純計算店不碰錢。
+// 不保管、不代簽、不給投資建議; 估值/報價為估計, 來源失敗降級標明不假裝完整。
+const PORTFOLIO_RESOURCE_DESCRIPTION =
+  "GroundMemo full Base wallet portfolio X-ray for AI agents: native ETH plus major ERC-20 holdings (USDC, WETH, cbETH, cbBTC and caller-supplied tokens), per-token balances, DexScreener USD prices and values, concentration (top holding share), idle USDC, and red flags with per-item reasons and source trace. Know your position before rebalancing, depositing or trading. Informational only, not investment advice.";
+const portfolioPaidInfo = () => shopPaidInfo("portfolio",
+  "GET /api/portfolio/check/full?address=<wallet>[&tokens=<comma_token_contracts>]", "GET /api/portfolio/check?address=<wallet>",
+  "per-token balances, prices and USD values, total value, concentration, idle USDC, all red flags with reasons, source trace");
+const portfolioBazaarExtension = () => shopBazaar(
+  { input: { address: PAY_TO },
+    output: { service: "groundmemo", check: "portfolio_xray", tier: "full", total_value_usd: 0, risk_score: 0, red_flags: [], disclaimer: TX_DISCLAIMER } },
+  { address: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$", description: "Base wallet address to X-ray." },
+    tokens: { type: "string", maxLength: 500, description: "Optional comma-separated extra ERC-20 contracts on Base (max 10)." } },
+  ["address"]);
+const REBALANCE_RESOURCE_DESCRIPTION =
+  "GroundMemo full rebalance drift check for AI agents: given current holdings in USD and target allocation percentages, returns current vs target weights, per-asset drift in percentage points, USD buy/sell amounts to return to target, threshold breaches and red flags with per-item reasons. Pure calculation, no custody, no orders placed. Informational only, not investment advice.";
+const rebalancePaidInfo = () => shopPaidInfo("rebalance",
+  "GET /api/rebalance/check/full?holdings=USDC:600,WETH:400&targets=USDC:50,WETH:50[&threshold_pct=5]", "GET /api/rebalance/check?holdings=USDC:600,WETH:400&targets=USDC:50,WETH:50",
+  "per-asset current/target weights, drift percentage points, USD trade amounts to return to target, threshold breaches, all red flags with reasons");
+const rebalanceBazaarExtension = () => shopBazaar(
+  { input: { holdings: "USDC:600,WETH:400", targets: "USDC:50,WETH:50" },
+    output: { service: "groundmemo", check: "rebalance_drift", tier: "full", max_drift_pct_points: 10, risk_score: 10, red_flags: [], disclaimer: TX_DISCLAIMER } },
+  { holdings: { type: "string", maxLength: 1000, description: "Current holdings as SYMBOL:USD_VALUE pairs, comma-separated (max 20)." },
+    targets: { type: "string", maxLength: 1000, description: "Target allocation as SYMBOL:PCT pairs, comma-separated; percentages should sum to 100." },
+    threshold_pct: { type: "string", pattern: "^[0-9]+(\\.[0-9]+)?$", description: "Drift alert threshold in percentage points (default 5)." } },
+  ["holdings", "targets"]);
+const GUARDRAIL_RESOURCE_DESCRIPTION =
+  "GroundMemo full agent spend-limit guardrail check: given a planned spend in USD and the owner's limits (single-transaction limit, daily limit, already-spent today, optional token and recipient allowlists), returns pass/block with per-rule reasons and remaining headroom. The last gate before an AI agent spends. Pure calculation, no custody. Informational only, not a safety guarantee.";
+const guardrailPaidInfo = () => shopPaidInfo("guardrail",
+  "GET /api/guardrail/check/full?amount_usd=50&single_limit_usd=100&daily_limit_usd=200&daily_spent_usd=0", "GET /api/guardrail/check?amount_usd=50&single_limit_usd=100&daily_limit_usd=200&daily_spent_usd=0",
+  "pass/block decision, per-rule checks with reasons, single/daily headroom after this spend, allowlist results, all red flags");
+const guardrailBazaarExtension = () => shopBazaar(
+  { input: { amount_usd: "50", single_limit_usd: "100", daily_limit_usd: "200", daily_spent_usd: "0" },
+    output: { service: "groundmemo", check: "spend_guardrail", tier: "full", decision: "pass", risk_score: 0, red_flags: [], disclaimer: TX_DISCLAIMER } },
+  { amount_usd: { type: "string", pattern: "^[0-9]+(\\.[0-9]+)?$", description: "Planned spend amount in USD." },
+    single_limit_usd: { type: "string", pattern: "^[0-9]+(\\.[0-9]+)?$", description: "Per-transaction limit in USD." },
+    daily_limit_usd: { type: "string", pattern: "^[0-9]+(\\.[0-9]+)?$", description: "Daily limit in USD." },
+    daily_spent_usd: { type: "string", pattern: "^[0-9]+(\\.[0-9]+)?$", description: "Already spent today in USD (default 0)." },
+    token: { type: "string", description: "Optional token symbol or contract being spent." },
+    recipient: { type: "string", description: "Optional recipient/spender address or label." },
+    token_allowlist: { type: "string", maxLength: 1000, description: "Optional comma-separated allowed tokens." },
+    recipient_allowlist: { type: "string", maxLength: 2000, description: "Optional comma-separated allowed recipients." } },
+  ["amount_usd", "single_limit_usd", "daily_limit_usd"]);
+const QUOTE_RESOURCE_DESCRIPTION =
+  "GroundMemo full swap quote sanity check for AI agents on Base: DexScreener USD prices and top-pool liquidity for both tokens, expected output amount, estimated price impact from trade size vs liquidity, minimum-out at a slippage tolerance, current Base gas price, and red flags with per-item reasons and source trace. Sanity-check a swap quote before signing; not a router quote and not a guarantee of execution price. Informational only, not investment advice.";
+const quotePaidInfo = () => shopPaidInfo("quote",
+  "GET /api/quote/check/full?token_in=<contract>&token_out=<contract>&amount_in=100[&slippage_bps=50]", "GET /api/quote/check?token_in=<contract>&token_out=<contract>&amount_in=100",
+  "both tokens' prices and top-pool liquidity, expected output, price-impact estimate, minimum-out, gas price, all red flags with reasons, source trace");
+const quoteBazaarExtension = () => shopBazaar(
+  { input: { token_in: X402_ASSET, token_out: "0x4200000000000000000000000000000000000006", amount_in: "100" },
+    output: { service: "groundmemo", check: "quote_slippage", tier: "full", expected_amount_out: 0.03, risk_score: 10, red_flags: [], disclaimer: TX_DISCLAIMER } },
+  { token_in: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$", description: "Input token contract on Base." },
+    token_out: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$", description: "Output token contract on Base." },
+    amount_in: { type: "string", pattern: "^[0-9]+(\\.[0-9]+)?$", description: "Input amount in whole token units." },
+    slippage_bps: { type: "string", pattern: "^[0-9]+$", description: "Slippage tolerance in basis points for minimum-out (default 50 = 0.5%)." } },
+  ["token_in", "token_out", "amount_in"]);
+
+const round2 = (x) => x === null || x === undefined || !Number.isFinite(x) ? null : Math.round(x * 100) / 100;
+const round6 = (x) => x === null || x === undefined || !Number.isFinite(x) ? null : Math.round(x * 1e6) / 1e6;
+function parseUsdParam(v, name, required = true) {
+  if (v === null || v === undefined || v === "") return required ? { error: `invalid_${name}`, message: `Expected ?${name}=<non-negative USD number>.` } : { value: null };
+  if (!/^[0-9]+(\.[0-9]+)?$/.test(String(v)) || String(v).length > 20) return { error: `invalid_${name}`, message: `${name} must be a non-negative decimal number.` };
+  const n = Number(v);
+  if (!Number.isFinite(n) || n > 1e12) return { error: `invalid_${name}`, message: `${name} is out of range.` };
+  return { value: n };
+}
+async function dexTopPool(addr) {
+  const r = await fetchJson(`https://api.dexscreener.com/tokens/v1/base/${addr.toLowerCase()}`, 8000, 1);
+  if (!r.ok) return { ok: false, status: r.status ? `http_${r.status}` : "unavailable" };
+  const pairs = Array.isArray(r.data) ? r.data.filter((p) => p && p.chainId === "base") : [];
+  if (!pairs.length) return { ok: false, status: "no_pairs" };
+  pairs.sort((a, b) => (b.liquidity?.usd || 0) - (a.liquidity?.usd || 0));
+  const top = pairs[0];
+  return { ok: true, price_usd: top.priceUsd ? Number(top.priceUsd) : null,
+    liquidity_usd: top.liquidity?.usd ?? null, volume_24h_usd: top.volume?.h24 ?? null,
+    dex_id: top.dexId || null, pair_address: top.pairAddress || null,
+    base_symbol: top.baseToken?.symbol || null, quote_symbol: top.quoteToken?.symbol || null,
+    price_change_24h_pct: top.priceChange?.h24 ?? null, pair_count: pairs.length };
+}
+
+// ----- 1) 持倉 X 光 -----
+function validatePortfolioInput(q) {
+  const address = q.get("address") || "";
+  if (!EVM_RE.test(address)) return { error: "invalid_address", message: "Expected ?address=<Base wallet 0x+40hex>." };
+  let extra = [];
+  const tokensRaw = q.get("tokens");
+  if (tokensRaw) {
+    extra = tokensRaw.split(",").map((t) => t.trim()).filter(Boolean);
+    if (extra.length > 10 || extra.some((t) => !EVM_RE.test(t)))
+      return { error: "invalid_tokens", message: "tokens must be comma-separated Base token contracts (max 10)." };
+  }
+  return { address, extra };
+}
+async function portfolioCheckData(input) {
+  const flags = [], reasons = [], trace = [], sources = {};
+  const addFlag = (flag, level, detail, source, score) => { flags.push({ flag, level, detail, source, score_contribution: score }); reasons.push({ item: flag, reason: detail, source }); };
+  const knownAddrs = Object.keys(KNOWN_BASE_TOKENS);
+  const tokenAddrs = [...new Set([...knownAddrs, ...input.extra.map((t) => t.toLowerCase())])];
+  const ethBalR = await rpcCall("eth_getBalance", [input.address, "latest"]);
+  const holdings = [];
+  let rpcOk = ethBalR.ok, dexOk = false, dexAny = false;
+  const wethPool = await dexTopPool("0x4200000000000000000000000000000000000006");
+  if (wethPool.ok) { dexOk = true; }
+  dexAny = true;
+  const ethPrice = wethPool.ok ? wethPool.price_usd : null;
+  if (ethBalR.ok) {
+    const wei = BigInt(ethBalR.result);
+    const ethAmt = Number(wei) / 1e18;
+    holdings.push({ symbol: "ETH", name: "Ether (native)", contract: null, decimals: 18,
+      balance_atomic: wei.toString(), balance_human: round6(ethAmt),
+      price_usd: ethPrice, value_usd: ethPrice !== null ? round2(ethAmt * ethPrice) : null, price_source: ethPrice !== null ? "dexscreener_weth" : null });
+  }
+  for (const addr of tokenAddrs) {
+    const balR = await ethCall(addr, "0x70a08231" + padAddr(input.address));
+    if (!balR.ok) { continue; }
+    rpcOk = true;
+    const bal = wordUint(balR.result, 0) ?? 0n;
+    if (bal === 0n) continue;
+    const meta = await tokenMeta(addr);
+    const dec = meta.decimals ?? 18;
+    const amt = Number(bal) / 10 ** dec;
+    let price = null, liq = null;
+    if (addr === X402_ASSET.toLowerCase()) { price = 1; }
+    else {
+      const pool = await dexTopPool(addr);
+      if (pool.ok) { dexOk = true; price = pool.price_usd; liq = pool.liquidity_usd; }
+    }
+    holdings.push({ symbol: meta.symbol, name: meta.name, contract: addr, decimals: dec,
+      balance_atomic: bal.toString(), balance_human: round6(amt),
+      price_usd: price, value_usd: price !== null ? round2(amt * price) : null,
+      top_pool_liquidity_usd: liq, price_source: price !== null ? (addr === X402_ASSET.toLowerCase() ? "stablecoin_par_assumption" : "dexscreener") : null });
+  }
+  sources.base_rpc = rpcOk ? "ok" : "unavailable";
+  sources.dexscreener = dexOk ? "ok" : "unavailable";
+  trace.push({ source: "base_rpc", endpoint: "eth_getBalance + eth_call balanceOf (Base)", status: sources.base_rpc, contributed: ["balances"] });
+  trace.push({ source: "dexscreener", endpoint: "GET https://api.dexscreener.com/tokens/v1/base/{address}", status: sources.dexscreener, contributed: ["prices_usd", "liquidity"] });
+  if (!rpcOk) return { error: true, sources };
+  const valued = holdings.filter((h) => h.value_usd !== null);
+  const total = round2(valued.reduce((s, h) => s + h.value_usd, 0));
+  for (const h of holdings) h.share_pct = total > 0 && h.value_usd !== null ? round2(h.value_usd / total * 100) : null;
+  holdings.sort((a, b) => (b.value_usd || 0) - (a.value_usd || 0));
+  const top = holdings[0] || null;
+  const idleUsdc = holdings.find((h) => h.symbol === "USDC")?.value_usd ?? 0;
+  const unpriced = holdings.filter((h) => h.value_usd === null && Number(h.balance_human) > 0);
+  if (!holdings.length || total === 0)
+    addFlag("empty_or_unvalued", "info", "No valued ETH/major-token balance found for this wallet on Base (checked ETH, USDC, WETH, cbETH, cbBTC plus any tokens you passed). Other tokens may exist; pass &tokens= to include them.", "base_rpc", 0);
+  if (top && top.share_pct !== null && top.share_pct >= 80 && total >= 100)
+    addFlag("high_concentration", "warn", `Top holding ${top.symbol || top.contract} is ${top.share_pct}% of valued portfolio ($${total}). Single-asset concentration means one price move dominates the whole position.`, "portfolio", 20);
+  else if (top && top.share_pct !== null && top.share_pct >= 60 && total >= 100)
+    addFlag("moderate_concentration", "info", `Top holding ${top.symbol || top.contract} is ${top.share_pct}% of valued portfolio ($${total}).`, "portfolio", 8);
+  if (idleUsdc >= 100)
+    addFlag("idle_usdc", "info", `$${round2(idleUsdc)} USDC is sitting idle in the wallet. If it is not reserved for spending, compare Earn vaults with GET /api/earn/check before depositing (APY variable, not advice).`, "portfolio", 0);
+  if (unpriced.length)
+    addFlag("unpriced_holdings", "warn", `${unpriced.length} holding(s) could not be priced via DexScreener (${unpriced.map((h) => h.symbol || h.contract).join(", ")}); total value understates the wallet. Illiquid tokens may be hard to exit.`, "dexscreener", 15);
+  for (const h of holdings) {
+    if (h.top_pool_liquidity_usd !== null && h.top_pool_liquidity_usd !== undefined && h.top_pool_liquidity_usd < 10000 && (h.value_usd || 0) >= 50)
+      addFlag("thin_liquidity_holding", "warn", `${h.symbol || h.contract} top-pool liquidity is about $${Math.round(h.top_pool_liquidity_usd)}; exiting a $${h.value_usd} position may move price a lot.`, "dexscreener", 15);
+  }
+  const score = Math.min(100, flags.reduce((s, f) => s + (f.score_contribution || 0), 0));
+  const fields = { chain: "base", chain_id: 8453, address: input.address,
+    total_value_usd: total, holding_count: holdings.length,
+    top_holding: top ? { symbol: top.symbol, contract: top.contract, value_usd: top.value_usd, share_pct: top.share_pct } : null,
+    idle_usdc_usd: round2(idleUsdc), holdings };
+  const free = { service: "groundmemo", check: "portfolio_xray", tier: "free", ...fields,
+    risk_score: score, top_red_flags: flags.slice(0, 3), red_flag_count: flags.length,
+    sources, paid_full_check: portfolioPaidInfo(), disclaimer: TX_DISCLAIMER };
+  const full = { service: "groundmemo", check: "portfolio_xray", tier: "full", ...fields,
+    risk_score: score, red_flags: flags, scoring_reasons: reasons,
+    coverage: "Checked native ETH + USDC/WETH/cbETH/cbBTC + caller-supplied tokens only; this is not a full token discovery scan. USDC valued at $1 par assumption; other prices from DexScreener top pool at query time and can move.",
+    next_steps: ["Check allocation drift with GET /api/rebalance/check.", "Check leftover approvals with GET /api/allowance/check before trading."],
+    sources, source_trace: trace,
+    degraded_sources: Object.entries(sources).filter(([, v]) => v !== "ok").map(([k, v]) => ({ source: k, status: v })),
+    disclaimer: TX_DISCLAIMER };
+  return { free, full, sources };
+}
+
+// ----- 2) 再平衡偏離 -----
+function parsePairs(raw, name, maxVal) {
+  if (!raw || raw.length > 1000) return { error: `invalid_${name}`, message: `Expected ?${name}=SYMBOL:VALUE,SYMBOL:VALUE (max 20 pairs).` };
+  const out = {};
+  const parts = raw.split(",").map((x) => x.trim()).filter(Boolean);
+  if (!parts.length || parts.length > 20) return { error: `invalid_${name}`, message: `${name} must have 1-20 SYMBOL:VALUE pairs.` };
+  for (const part of parts) {
+    const m = part.match(/^([A-Za-z0-9._-]{1,20}):([0-9]+(?:\.[0-9]+)?)$/);
+    if (!m) return { error: `invalid_${name}`, message: `${name} pair "${part}" is not SYMBOL:NUMBER.` };
+    const v = Number(m[2]);
+    if (!Number.isFinite(v) || v > maxVal) return { error: `invalid_${name}`, message: `${name} value for ${m[1]} is out of range.` };
+    const sym = m[1].toUpperCase();
+    if (sym in out) return { error: `invalid_${name}`, message: `${name} has duplicate symbol ${sym}.` };
+    out[sym] = v;
+  }
+  return { value: out };
+}
+function validateRebalanceInput(q) {
+  const h = parsePairs(q.get("holdings"), "holdings", 1e12);
+  if (h.error) return h;
+  const t = parsePairs(q.get("targets"), "targets", 100);
+  if (t.error) return t;
+  const thRaw = q.get("threshold_pct");
+  let threshold = 5;
+  if (thRaw !== null && thRaw !== "") {
+    const th = parseUsdParam(thRaw, "threshold_pct");
+    if (th.error || th.value > 100) return { error: "invalid_threshold_pct", message: "threshold_pct must be 0-100." };
+    threshold = th.value;
+  }
+  return { holdings: h.value, targets: t.value, threshold_pct: threshold };
+}
+async function rebalanceCheckData(input) {
+  const flags = [], reasons = [], trace = [], sources = { calculation: "ok" };
+  const addFlag = (flag, level, detail, source, score) => { flags.push({ flag, level, detail, source, score_contribution: score }); reasons.push({ item: flag, reason: detail, source }); };
+  const total = Object.values(input.holdings).reduce((s, v) => s + v, 0);
+  const targetSum = Object.values(input.targets).reduce((s, v) => s + v, 0);
+  if (total <= 0) return { error: true, invalid: "holdings_total_zero", sources };
+  if (Math.abs(targetSum - 100) > 0.01)
+    addFlag("targets_do_not_sum_100", "warn", `Target percentages sum to ${round2(targetSum)}%, not 100%. Drift math below normalizes targets to 100%; fix the targets if that was not intended.`, "input", 15);
+  const symbols = [...new Set([...Object.keys(input.holdings), ...Object.keys(input.targets)])];
+  const rows = symbols.map((sym) => {
+    const curUsd = input.holdings[sym] || 0;
+    const curPct = curUsd / total * 100;
+    const tgtPct = (input.targets[sym] || 0) / targetSum * 100;
+    const drift = curPct - tgtPct;
+    const tradeUsd = tgtPct / 100 * total - curUsd;
+    return { symbol: sym, current_usd: round2(curUsd), current_pct: round2(curPct),
+      target_pct: round2(tgtPct), drift_pct_points: round2(drift),
+      trade_usd_to_target: round2(tradeUsd),
+      action: Math.abs(tradeUsd) < 0.01 ? "hold" : tradeUsd > 0 ? "buy" : "sell" };
+  }).sort((a, b) => Math.abs(b.drift_pct_points) - Math.abs(a.drift_pct_points));
+  const maxDrift = rows.length ? Math.abs(rows[0].drift_pct_points) : 0;
+  const breaches = rows.filter((r) => Math.abs(r.drift_pct_points) > input.threshold_pct);
+  for (const r of breaches)
+    addFlag("drift_breach", Math.abs(r.drift_pct_points) > input.threshold_pct * 2 ? "warn" : "info",
+      `${r.symbol} is at ${r.current_pct}% vs target ${r.target_pct}% (drift ${r.drift_pct_points} pts, threshold ${input.threshold_pct}). Returning to target means ${r.action} about $${Math.abs(r.trade_usd_to_target)}.`,
+      "calculation", Math.abs(r.drift_pct_points) > input.threshold_pct * 2 ? 20 : 8);
+  for (const sym of Object.keys(input.holdings)) {
+    if (!(sym in input.targets) && input.holdings[sym] > 0)
+      addFlag("holding_without_target", "info", `${sym} is held ($${round2(input.holdings[sym])}) but has no target allocation; treated as target 0% (full exit to rebalance).`, "input", 5);
+  }
+  for (const sym of Object.keys(input.targets)) {
+    if (!(sym in input.holdings) && input.targets[sym] > 0)
+      addFlag("target_not_held", "info", `${sym} has target ${round2(input.targets[sym] / targetSum * 100)}% but is not currently held.`, "input", 0);
+  }
+  if (!breaches.length)
+    reasons.push({ item: "within_threshold", reason: `All allocations are within ${input.threshold_pct} percentage points of target; no rebalance trade is suggested by this rule.`, source: "calculation" });
+  trace.push({ source: "calculation", endpoint: "local arithmetic on caller-supplied holdings/targets", status: "ok", contributed: ["drift", "trade_amounts"] });
+  const score = Math.min(100, flags.reduce((s, f) => s + (f.score_contribution || 0), 0));
+  const fields = { total_value_usd: round2(total), target_sum_pct: round2(targetSum),
+    threshold_pct: input.threshold_pct, max_drift_pct_points: round2(maxDrift),
+    breach_count: breaches.length, allocations: rows };
+  const free = { service: "groundmemo", check: "rebalance_drift", tier: "free", ...fields,
+    risk_score: score, top_red_flags: flags.slice(0, 3), red_flag_count: flags.length,
+    sources, paid_full_check: rebalancePaidInfo(), disclaimer: TX_DISCLAIMER };
+  const full = { service: "groundmemo", check: "rebalance_drift", tier: "full", ...fields,
+    risk_score: score, red_flags: flags, scoring_reasons: reasons,
+    trade_plan: rows.filter((r) => r.action !== "hold").map((r) => ({ symbol: r.symbol, action: r.action, amount_usd: Math.abs(r.trade_usd_to_target) })),
+    limits: "Pure arithmetic on caller-supplied USD values; no live prices were fetched and no orders are placed. Before trading, sanity-check each leg with GET /api/quote/check and simulate the transaction.",
+    sources, source_trace: trace, degraded_sources: [], disclaimer: TX_DISCLAIMER };
+  return { free, full, sources };
+}
+
+// ----- 3) 限額守門 -----
+function validateGuardrailInput(q) {
+  const amount = parseUsdParam(q.get("amount_usd"), "amount_usd");
+  if (amount.error) return amount;
+  const single = parseUsdParam(q.get("single_limit_usd"), "single_limit_usd");
+  if (single.error) return single;
+  const daily = parseUsdParam(q.get("daily_limit_usd"), "daily_limit_usd");
+  if (daily.error) return daily;
+  const spent = parseUsdParam(q.get("daily_spent_usd"), "daily_spent_usd", false);
+  if (spent.error) return spent;
+  const list = (raw, name) => {
+    if (!raw) return { value: null };
+    if (raw.length > 2000) return { error: `invalid_${name}`, message: `${name} is too long.` };
+    const items = raw.split(",").map((x) => x.trim()).filter(Boolean);
+    if (items.length > 50 || items.some((x) => x.length > 64)) return { error: `invalid_${name}`, message: `${name} must be comma-separated entries (max 50).` };
+    return { value: items };
+  };
+  const tokenAllow = list(q.get("token_allowlist"), "token_allowlist");
+  if (tokenAllow.error) return tokenAllow;
+  const recipAllow = list(q.get("recipient_allowlist"), "recipient_allowlist");
+  if (recipAllow.error) return recipAllow;
+  const token = q.get("token"), recipient = q.get("recipient");
+  if (token && token.length > 64) return { error: "invalid_token", message: "token is too long." };
+  if (recipient && recipient.length > 64) return { error: "invalid_recipient", message: "recipient is too long." };
+  return { amount_usd: amount.value, single_limit_usd: single.value, daily_limit_usd: daily.value,
+    daily_spent_usd: spent.value ?? 0, token: token || null, recipient: recipient || null,
+    token_allowlist: tokenAllow.value, recipient_allowlist: recipAllow.value };
+}
+async function guardrailCheckData(input) {
+  const flags = [], reasons = [], trace = [], sources = { calculation: "ok" };
+  const addFlag = (flag, level, detail, source, score) => { flags.push({ flag, level, detail, source, score_contribution: score }); reasons.push({ item: flag, reason: detail, source }); };
+  const checks = [];
+  const rule = (name, pass, detail) => { checks.push({ rule: name, pass, detail }); reasons.push({ item: name, reason: detail, source: "calculation" }); };
+  const singlePass = input.amount_usd <= input.single_limit_usd;
+  rule("single_limit", singlePass, singlePass
+    ? `$${round2(input.amount_usd)} is within the single-transaction limit $${round2(input.single_limit_usd)} (headroom $${round2(input.single_limit_usd - input.amount_usd)}).`
+    : `$${round2(input.amount_usd)} exceeds the single-transaction limit $${round2(input.single_limit_usd)} by $${round2(input.amount_usd - input.single_limit_usd)}.`);
+  if (!singlePass) addFlag("single_limit_exceeded", "danger", checks[checks.length - 1].detail, "calculation", 50);
+  const dailyAfter = input.daily_spent_usd + input.amount_usd;
+  const dailyPass = dailyAfter <= input.daily_limit_usd;
+  rule("daily_limit", dailyPass, dailyPass
+    ? `Daily total after this spend would be $${round2(dailyAfter)} of $${round2(input.daily_limit_usd)} (headroom $${round2(input.daily_limit_usd - dailyAfter)}).`
+    : `Daily total after this spend would be $${round2(dailyAfter)}, exceeding the daily limit $${round2(input.daily_limit_usd)} by $${round2(dailyAfter - input.daily_limit_usd)} (already spent $${round2(input.daily_spent_usd)}).`);
+  if (!dailyPass) addFlag("daily_limit_exceeded", "danger", checks[checks.length - 1].detail, "calculation", 50);
+  const norm = (x) => String(x).trim().toLowerCase();
+  if (input.token_allowlist) {
+    const pass = !!input.token && input.token_allowlist.map(norm).includes(norm(input.token));
+    rule("token_allowlist", pass, pass ? `Token ${input.token} is on the allowlist.` :
+      input.token ? `Token ${input.token} is NOT on the allowlist (${input.token_allowlist.join(", ")}).` : "A token allowlist was given but no token was specified for this spend.");
+    if (!pass) addFlag("token_not_allowlisted", "danger", checks[checks.length - 1].detail, "calculation", 40);
+  }
+  if (input.recipient_allowlist) {
+    const pass = !!input.recipient && input.recipient_allowlist.map(norm).includes(norm(input.recipient));
+    rule("recipient_allowlist", pass, pass ? `Recipient ${input.recipient} is on the allowlist.` :
+      input.recipient ? `Recipient ${input.recipient} is NOT on the allowlist.` : "A recipient allowlist was given but no recipient was specified for this spend.");
+    if (!pass) addFlag("recipient_not_allowlisted", "danger", checks[checks.length - 1].detail, "calculation", 40);
+  }
+  if (input.single_limit_usd > 0 && input.amount_usd > input.single_limit_usd * 0.8 && singlePass)
+    addFlag("near_single_limit", "info", `This spend uses ${round2(input.amount_usd / input.single_limit_usd * 100)}% of the single-transaction limit.`, "calculation", 5);
+  if (input.daily_limit_usd > 0 && dailyAfter > input.daily_limit_usd * 0.8 && dailyPass)
+    addFlag("near_daily_limit", "info", `After this spend, ${round2(dailyAfter / input.daily_limit_usd * 100)}% of the daily limit will be used.`, "calculation", 5);
+  if (input.amount_usd === 0)
+    addFlag("zero_amount", "info", "Planned amount is $0; nothing to guard.", "input", 0);
+  const decision = checks.every((c) => c.pass) ? "pass" : "block";
+  trace.push({ source: "calculation", endpoint: "local arithmetic on caller-supplied limits", status: "ok", contributed: ["decision", "headroom"] });
+  const score = Math.min(100, flags.reduce((s, f) => s + (f.score_contribution || 0), 0));
+  const fields = { decision, amount_usd: round2(input.amount_usd),
+    single_limit_usd: round2(input.single_limit_usd), daily_limit_usd: round2(input.daily_limit_usd),
+    daily_spent_usd: round2(input.daily_spent_usd), daily_after_usd: round2(dailyAfter),
+    single_headroom_usd: round2(input.single_limit_usd - input.amount_usd),
+    daily_headroom_after_usd: round2(input.daily_limit_usd - dailyAfter),
+    token: input.token, recipient: input.recipient, checks };
+  const free = { service: "groundmemo", check: "spend_guardrail", tier: "free", ...fields,
+    risk_score: score, top_red_flags: flags.slice(0, 3), red_flag_count: flags.length,
+    sources, paid_full_check: guardrailPaidInfo(), disclaimer: TX_DISCLAIMER };
+  const full = { service: "groundmemo", check: "spend_guardrail", tier: "full", ...fields,
+    risk_score: score, red_flags: flags, scoring_reasons: reasons,
+    limits: "Decision is arithmetic on caller-supplied limits and spent-so-far; GroundMemo does not track your daily spend or enforce anything on-chain. The agent/owner must supply accurate daily_spent_usd and honor a block decision.",
+    sources, source_trace: trace, degraded_sources: [], disclaimer: TX_DISCLAIMER };
+  return { free, full, sources };
+}
+
+// ----- 4) 報價滑點 -----
+function validateQuoteInput(q) {
+  const tokenIn = q.get("token_in") || "", tokenOut = q.get("token_out") || "";
+  if (!EVM_RE.test(tokenIn)) return { error: "invalid_token_in", message: "Expected ?token_in=<Base token contract 0x+40hex>." };
+  if (!EVM_RE.test(tokenOut)) return { error: "invalid_token_out", message: "Expected ?token_out=<Base token contract 0x+40hex>." };
+  if (tokenIn.toLowerCase() === tokenOut.toLowerCase()) return { error: "same_token", message: "token_in and token_out must differ." };
+  const amt = parseUsdParam(q.get("amount_in"), "amount_in");
+  if (amt.error) return amt;
+  if (amt.value <= 0) return { error: "invalid_amount_in", message: "amount_in must be > 0 (whole token units)." };
+  let slippageBps = 50;
+  const slipRaw = q.get("slippage_bps");
+  if (slipRaw !== null && slipRaw !== "") {
+    if (!/^[0-9]{1,5}$/.test(slipRaw) || Number(slipRaw) > 5000)
+      return { error: "invalid_slippage_bps", message: "slippage_bps must be an integer 0-5000." };
+    slippageBps = Number(slipRaw);
+  }
+  return { token_in: tokenIn, token_out: tokenOut, amount_in: amt.value, slippage_bps: slippageBps };
+}
+async function quoteCheckData(input) {
+  const flags = [], reasons = [], trace = [], sources = {};
+  const addFlag = (flag, level, detail, source, score) => { flags.push({ flag, level, detail, source, score_contribution: score }); reasons.push({ item: flag, reason: detail, source }); };
+  const metaIn = await tokenMeta(input.token_in);
+  const metaOut = await tokenMeta(input.token_out);
+  const poolIn = input.token_in.toLowerCase() === X402_ASSET.toLowerCase()
+    ? { ok: true, price_usd: 1, liquidity_usd: null, dex_id: null, pair_count: null }
+    : await dexTopPool(input.token_in);
+  const poolOut = input.token_out.toLowerCase() === X402_ASSET.toLowerCase()
+    ? { ok: true, price_usd: 1, liquidity_usd: null, dex_id: null, pair_count: null }
+    : await dexTopPool(input.token_out);
+  const gasR = await rpcCall("eth_gasPrice", []);
+  sources.dexscreener = poolIn.ok && poolOut.ok ? "ok" : "partial";
+  sources.base_rpc = gasR.ok ? "ok" : "unavailable";
+  trace.push({ source: "dexscreener", endpoint: "GET https://api.dexscreener.com/tokens/v1/base/{address}", status: sources.dexscreener, contributed: ["prices_usd", "liquidity"] });
+  trace.push({ source: "base_rpc", endpoint: "eth_gasPrice + eth_call symbol/decimals (Base)", status: sources.base_rpc, contributed: ["gas_price", "token_metadata"] });
+  const priceIn = poolIn.ok ? poolIn.price_usd : null;
+  const priceOut = poolOut.ok ? poolOut.price_usd : null;
+  if (priceIn === null || priceOut === null || priceOut <= 0) {
+    if (!poolIn.ok && !poolOut.ok) return { error: true, sources };
+    addFlag("price_unavailable", "warn", `Could not price ${priceIn === null ? "token_in" : "token_out"} via DexScreener (${priceIn === null ? poolIn.status || "no price" : poolOut.status || "no price"}); expected output cannot be estimated. A token with no DEX pool may be illiquid or pre-launch.`, "dexscreener", 25);
+  }
+  const amountInUsd = priceIn !== null ? input.amount_in * priceIn : null;
+  const expectedOut = amountInUsd !== null && priceOut ? amountInUsd / priceOut : null;
+  const liqOut = poolOut.ok ? poolOut.liquidity_usd : null;
+  const liqIn = poolIn.ok ? poolIn.liquidity_usd : null;
+  const minLiq = [liqIn, liqOut].filter((x) => x !== null && x !== undefined);
+  const impactLiq = minLiq.length ? Math.min(...minLiq) : null;
+  // Rough constant-product style impact estimate: trade USD vs pool liquidity.
+  const impactPct = amountInUsd !== null && impactLiq ? amountInUsd / (impactLiq / 2 + amountInUsd) * 100 : null;
+  if (impactPct !== null && impactPct >= 5)
+    addFlag("high_price_impact", "danger", `Estimated price impact is about ${round2(impactPct)}%: trade size $${round2(amountInUsd)} is large vs top-pool liquidity $${Math.round(impactLiq)}. Expect materially worse execution than the spot price; split the trade or use a deeper pool.`, "dexscreener", 35);
+  else if (impactPct !== null && impactPct >= 1)
+    addFlag("moderate_price_impact", "warn", `Estimated price impact is about ${round2(impactPct)}% (trade $${round2(amountInUsd)} vs top-pool liquidity $${Math.round(impactLiq)}). Set slippage tolerance deliberately.`, "dexscreener", 15);
+  else if (impactPct !== null)
+    reasons.push({ item: "low_price_impact", reason: `Estimated price impact about ${round2(impactPct)}% vs top-pool liquidity $${Math.round(impactLiq)}.`, source: "dexscreener" });
+  for (const [label, pool, meta] of [["token_in", poolIn, metaIn], ["token_out", poolOut, metaOut]]) {
+    if (pool.ok && pool.liquidity_usd !== null && pool.liquidity_usd !== undefined && pool.liquidity_usd < 10000)
+      addFlag("thin_liquidity", "warn", `${label} (${meta.symbol || "unknown"}) top-pool liquidity is about $${Math.round(pool.liquidity_usd)} (< $10k); quotes can move fast and exits may be hard.`, "dexscreener", 20);
+    if (pool.ok && pool.price_change_24h_pct !== null && pool.price_change_24h_pct !== undefined && Math.abs(pool.price_change_24h_pct) >= 50)
+      addFlag("volatile_24h", "warn", `${label} (${meta.symbol || "unknown"}) moved ${round2(pool.price_change_24h_pct)}% in 24h on its top pool; spot-price estimates go stale quickly.`, "dexscreener", 10);
+  }
+  const gasPriceWei = gasR.ok ? BigInt(gasR.result) : null;
+  const score = Math.min(100, flags.reduce((s, f) => s + (f.score_contribution || 0), 0));
+  const fields = { chain: "base", chain_id: 8453,
+    token_in: input.token_in, token_in_symbol: metaIn.symbol, token_out: input.token_out, token_out_symbol: metaOut.symbol,
+    amount_in: input.amount_in, amount_in_usd: round2(amountInUsd),
+    price_in_usd: priceIn, price_out_usd: priceOut,
+    expected_amount_out: expectedOut !== null ? round6(expectedOut) : null,
+    slippage_tolerance_bps: input.slippage_bps,
+    minimum_amount_out: expectedOut !== null ? round6(expectedOut * (1 - input.slippage_bps / 10000)) : null,
+    estimated_price_impact_pct: round2(impactPct),
+    liquidity_in_usd: liqIn !== null && liqIn !== undefined ? round2(liqIn) : null,
+    liquidity_out_usd: liqOut !== null && liqOut !== undefined ? round2(liqOut) : null,
+    gas_price_gwei: gasPriceWei !== null ? round6(Number(gasPriceWei) / 1e9) : null };
+  const free = { service: "groundmemo", check: "quote_slippage", tier: "free", ...fields,
+    risk_score: score, top_red_flags: flags.slice(0, 3), red_flag_count: flags.length,
+    sources, paid_full_check: quotePaidInfo(), disclaimer: TX_DISCLAIMER };
+  const full = { service: "groundmemo", check: "quote_slippage", tier: "full", ...fields,
+    risk_score: score, red_flags: flags, scoring_reasons: reasons,
+    pools: { token_in: poolIn.ok ? poolIn : { status: poolIn.status }, token_out: poolOut.ok ? poolOut : { status: poolOut.status } },
+    limits: "Estimate from DexScreener spot prices and top-pool liquidity, not a router quote: actual execution depends on the DEX, route, fees and state at inclusion. USDC priced at $1 par. Simulate the actual swap transaction before signing.",
+    sources, source_trace: trace,
+    degraded_sources: Object.entries(sources).filter(([, v]) => v !== "ok").map(([k, v]) => ({ source: k, status: v })),
+    disclaimer: TX_DISCLAIMER };
+  return { free, full, sources };
+}
+
+
 // ---------- discovery (openapi.json / .well-known/x402) ----------
 const ORIGIN = "https://groundmemo-muse.lovekry19950411.workers.dev";
 const BufferishB64 = (o) => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -2677,10 +3128,10 @@ function openApiDoc() {
     openapi: "3.1.0",
     info: {
       title: "GroundMemo",
-      version: "0.7.0",
-      description: "Pre-transaction due-diligence API for AI agents: Solana and Base token memos, x402 seller checks (check a service before paying it), npm package supply-chain checks (check a package before installing it), Base Earn vault checks (check a yield vault before depositing, with Merkl trailing-24h average reward APR; full check can build an unsigned deposit plan you sign yourself, no custody, no referral fee currently), and Base transaction-safety checks: EIP-712/permit signature explainer, pre-signing transaction simulation, and ERC-20 + Permit2 allowance checks with unsigned revoke plans. Free tier: risk score and top 3 red flags. Paid full token memo: US$0.05 via x402 (Base USDC); paid full seller/package/earn/sign/simulate/allowance check: US$0.01. MCP endpoint: POST /mcp. Builder Code: " + BUILDER_CODE + ". Informational only, not investment advice or a safety guarantee.",
+      version: "0.8.0",
+      description: "Pre-transaction due-diligence API for AI agents: Solana and Base token memos, x402 seller checks (check a service before paying it), npm package supply-chain checks (check a package before installing it), Base Earn vault checks (check a yield vault before depositing, with Merkl trailing-24h average reward APR; full check can build an unsigned deposit plan you sign yourself, no custody, no referral fee currently), and Base transaction-safety checks: EIP-712/permit signature explainer, pre-signing transaction simulation, ERC-20 + Permit2 allowance checks with unsigned revoke plans, and portfolio/trade-lifecycle checks: wallet portfolio X-ray (holdings, concentration, idle USDC), rebalance drift check, spend-limit guardrail check, and swap quote/slippage check. Free tier: risk score and top 3 red flags. Paid full token memo: US$0.05 via x402 (Base USDC); paid full seller/package/earn/sign/simulate/allowance/portfolio/rebalance/guardrail/quote check: US$0.01. MCP endpoint: POST /mcp. Builder Code: " + BUILDER_CODE + ". Informational only, not investment advice or a safety guarantee.",
       contact: { name: "GroundMemo", url: "https://github.com/lovekry19950411-wu/groundmemo" },
-      "x-guidance": "Before signing any EIP-712 typed data on Base (Permit, TransferWithAuthorization, Permit2), decode it first: GET /api/sign/check?payload=<base64url_json> (free) or /api/sign/check/full (US$0.01). Before sending a Base transaction, simulate it: GET /api/simulate/check?to=<contract>&data=<0x_calldata>&from=<wallet> (free) or /full (US$0.01). After trading or depositing, check leftover approvals: GET /api/allowance/check?owner=<wallet>&spender=<contract> (free) or /full (US$0.01, includes unsigned revoke plan). Before depositing into a Base Earn yield vault, check it first: GET /api/earn/check?asset=USDC (free) or the full check GET /api/earn/check/full?asset=USDC&address=<wallet>&amount=<whole_units> (US$0.01 via x402; vault APY/TVL/withdrawal/fees, Merkl campaign detail and claimable rewards, risk flags with reasons, and an unsigned deposit plan you sign yourself - no custody, no referral fee currently, APY/reward APR variable). Before paying any x402 service, check the seller first: GET /api/seller/check?url=<service_url> (free) or the full cross-check GET /api/seller/check/full?url=<service_url> (US$0.01 via x402). Before installing an npm package, check it: GET /api/package/check?ecosystem=npm&name=<package> (free) or the full check GET /api/package/check/full?ecosystem=npm&name=<package> (US$0.01 via x402, known vulnerabilities + supply-chain flags with reasons). For tokens, start with the free memo for a quick risk score and top red flags: GET /api/memo/{mint} for Solana, GET /api/base/memo/{address} for Base. Before buying, listing, or accepting a token, buy the full memo (US$0.05 via x402 v2, exact scheme, Base USDC on eip155:8453): GET /api/memo/full/{mint} or GET /api/base/memo/full/{address}. Call unpaid first to receive HTTP 402 with a PAYMENT-REQUIRED header, sign, then retry with PAYMENT-SIGNATURE. MCP clients can POST /mcp (initialize, tools/list, tools/call). See /llms.txt for a plain-text summary. Informational only, not investment advice; a low score does not mean a token or package is safe.",
+      "x-guidance": "Before trading, X-ray the wallet: GET /api/portfolio/check?address=<wallet> (free) or /full (US$0.01). Check allocation drift: GET /api/rebalance/check?holdings=USDC:600,WETH:400&targets=USDC:50,WETH:50 (free) or /full (US$0.01). Before an agent spends, run the guardrail: GET /api/guardrail/check?amount_usd=50&single_limit_usd=100&daily_limit_usd=200&daily_spent_usd=0 (free) or /full (US$0.01). Before swapping, sanity-check the quote: GET /api/quote/check?token_in=<contract>&token_out=<contract>&amount_in=100 (free) or /full (US$0.01). Before signing any EIP-712 typed data on Base (Permit, TransferWithAuthorization, Permit2), decode it first: GET /api/sign/check?payload=<base64url_json> (free) or /api/sign/check/full (US$0.01). Before sending a Base transaction, simulate it: GET /api/simulate/check?to=<contract>&data=<0x_calldata>&from=<wallet> (free) or /full (US$0.01). After trading or depositing, check leftover approvals: GET /api/allowance/check?owner=<wallet>&spender=<contract> (free) or /full (US$0.01, includes unsigned revoke plan). Before depositing into a Base Earn yield vault, check it first: GET /api/earn/check?asset=USDC (free) or the full check GET /api/earn/check/full?asset=USDC&address=<wallet>&amount=<whole_units> (US$0.01 via x402; vault APY/TVL/withdrawal/fees, Merkl campaign detail and claimable rewards, risk flags with reasons, and an unsigned deposit plan you sign yourself - no custody, no referral fee currently, APY/reward APR variable). Before paying any x402 service, check the seller first: GET /api/seller/check?url=<service_url> (free) or the full cross-check GET /api/seller/check/full?url=<service_url> (US$0.01 via x402). Before installing an npm package, check it: GET /api/package/check?ecosystem=npm&name=<package> (free) or the full check GET /api/package/check/full?ecosystem=npm&name=<package> (US$0.01 via x402, known vulnerabilities + supply-chain flags with reasons). For tokens, start with the free memo for a quick risk score and top red flags: GET /api/memo/{mint} for Solana, GET /api/base/memo/{address} for Base. Before buying, listing, or accepting a token, buy the full memo (US$0.05 via x402 v2, exact scheme, Base USDC on eip155:8453): GET /api/memo/full/{mint} or GET /api/base/memo/full/{address}. Call unpaid first to receive HTTP 402 with a PAYMENT-REQUIRED header, sign, then retry with PAYMENT-SIGNATURE. MCP clients can POST /mcp (initialize, tools/list, tools/call). See /llms.txt for a plain-text summary. Informational only, not investment advice; a low score does not mean a token or package is safe.",
     },
     servers: [{ url: ORIGIN }],
     // ownershipProofs must be an EIP-191 personal_sign of ORIGIN by the payTo wallet;
@@ -2696,6 +3147,10 @@ function openApiDoc() {
       { name: "Sign", description: "EIP-712/permit signature explainer: decode typed data before signing" },
       { name: "Simulate", description: "Pre-signing Base transaction simulation: would it revert, what does calldata do" },
       { name: "Allowance", description: "ERC-20 + Permit2 allowance check with unsigned revoke plan" },
+      { name: "Portfolio", description: "Base wallet portfolio X-ray: holdings, concentration, idle USDC" },
+      { name: "Rebalance", description: "Allocation drift check vs target percentages" },
+      { name: "Guardrail", description: "Agent spend-limit guardrail: single/daily limits and allowlists" },
+      { name: "Quote", description: "Swap quote sanity check: expected output, price impact, liquidity, gas" },
     ],
     paths: {
       "/api/memo/{mint}": { get: {
@@ -2865,6 +3320,74 @@ function openApiDoc() {
           "402": { description: "Payment required: PAYMENT-REQUIRED header carries x402 v2 terms (exact, eip155:8453, Base USDC, amount 10000 atomic, payTo " + PAY_TO + ")." },
         },
       } },
+      "/api/portfolio/check": { get: {
+        operationId: "freePortfolioCheck", summary: "Free Base wallet portfolio X-ray", tags: ["Portfolio"],
+        description: "Free tier: risk score + top 3 red flags. No payment or API key.",
+        parameters: [{ name: "address", in: "query", required: true, description: "Base wallet address.", schema: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$" } }, { name: "tokens", in: "query", required: false, description: "Optional comma-separated extra token contracts (max 10).", schema: { type: "string" } }],
+        responses: { "200": { description: "Free portfolio check JSON", content: { "application/json": { schema: memoSchema } } } },
+      } },
+      "/api/portfolio/check/full": { get: {
+        operationId: "fullPortfolioCheck", summary: "Paid full portfolio X-ray (x402, US$0.01)", tags: ["Portfolio"],
+        description: PORTFOLIO_RESOURCE_DESCRIPTION,
+        parameters: [{ name: "address", in: "query", required: true, description: "Base wallet address.", schema: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$" } }, { name: "tokens", in: "query", required: false, description: "Optional comma-separated extra token contracts (max 10).", schema: { type: "string" } }],
+        security: [{ x402: [] }],
+        "x-payment-info": { price: { mode: "fixed", currency: "USD", amount: "0.01" }, protocols: [{ x402: {} }] },
+        responses: {
+          "200": { description: "Full portfolio check JSON after x402 settlement", content: { "application/json": { schema: memoSchema } } },
+          "402": { description: "Payment required: PAYMENT-REQUIRED header carries x402 v2 terms (exact, eip155:8453, Base USDC, amount 10000 atomic, payTo " + PAY_TO + ")." },
+        },
+      } },
+      "/api/rebalance/check": { get: {
+        operationId: "freeRebalanceCheck", summary: "Free allocation drift check", tags: ["Rebalance"],
+        description: "Free tier: risk score + top 3 red flags. No payment or API key.",
+        parameters: [{ name: "holdings", in: "query", required: true, description: "SYMBOL:USD_VALUE pairs comma-separated.", schema: { type: "string" } }, { name: "targets", in: "query", required: true, description: "SYMBOL:PCT pairs comma-separated.", schema: { type: "string" } }, { name: "threshold_pct", in: "query", required: false, description: "Drift threshold percentage points (default 5).", schema: { type: "string" } }],
+        responses: { "200": { description: "Free rebalance check JSON", content: { "application/json": { schema: memoSchema } } } },
+      } },
+      "/api/rebalance/check/full": { get: {
+        operationId: "fullRebalanceCheck", summary: "Paid full rebalance drift check (x402, US$0.01)", tags: ["Rebalance"],
+        description: REBALANCE_RESOURCE_DESCRIPTION,
+        parameters: [{ name: "holdings", in: "query", required: true, description: "SYMBOL:USD_VALUE pairs comma-separated.", schema: { type: "string" } }, { name: "targets", in: "query", required: true, description: "SYMBOL:PCT pairs comma-separated.", schema: { type: "string" } }, { name: "threshold_pct", in: "query", required: false, description: "Drift threshold percentage points (default 5).", schema: { type: "string" } }],
+        security: [{ x402: [] }],
+        "x-payment-info": { price: { mode: "fixed", currency: "USD", amount: "0.01" }, protocols: [{ x402: {} }] },
+        responses: {
+          "200": { description: "Full rebalance check JSON after x402 settlement", content: { "application/json": { schema: memoSchema } } },
+          "402": { description: "Payment required: PAYMENT-REQUIRED header carries x402 v2 terms (exact, eip155:8453, Base USDC, amount 10000 atomic, payTo " + PAY_TO + ")." },
+        },
+      } },
+      "/api/guardrail/check": { get: {
+        operationId: "freeGuardrailCheck", summary: "Free agent spend-limit guardrail check", tags: ["Guardrail"],
+        description: "Free tier: risk score + top 3 red flags. No payment or API key.",
+        parameters: [{ name: "amount_usd", in: "query", required: true, description: "Planned spend USD.", schema: { type: "string" } }, { name: "single_limit_usd", in: "query", required: true, description: "Single limit USD.", schema: { type: "string" } }, { name: "daily_limit_usd", in: "query", required: true, description: "Daily limit USD.", schema: { type: "string" } }, { name: "daily_spent_usd", in: "query", required: false, description: "Already spent today USD.", schema: { type: "string" } }, { name: "token", in: "query", required: false, description: "Token symbol/contract.", schema: { type: "string" } }, { name: "recipient", in: "query", required: false, description: "Recipient address/label.", schema: { type: "string" } }, { name: "token_allowlist", in: "query", required: false, description: "Comma-separated allowed tokens.", schema: { type: "string" } }, { name: "recipient_allowlist", in: "query", required: false, description: "Comma-separated allowed recipients.", schema: { type: "string" } }],
+        responses: { "200": { description: "Free guardrail check JSON", content: { "application/json": { schema: memoSchema } } } },
+      } },
+      "/api/guardrail/check/full": { get: {
+        operationId: "fullGuardrailCheck", summary: "Paid full guardrail check (x402, US$0.01)", tags: ["Guardrail"],
+        description: GUARDRAIL_RESOURCE_DESCRIPTION,
+        parameters: [{ name: "amount_usd", in: "query", required: true, description: "Planned spend USD.", schema: { type: "string" } }, { name: "single_limit_usd", in: "query", required: true, description: "Single limit USD.", schema: { type: "string" } }, { name: "daily_limit_usd", in: "query", required: true, description: "Daily limit USD.", schema: { type: "string" } }, { name: "daily_spent_usd", in: "query", required: false, description: "Already spent today USD.", schema: { type: "string" } }, { name: "token", in: "query", required: false, description: "Token symbol/contract.", schema: { type: "string" } }, { name: "recipient", in: "query", required: false, description: "Recipient address/label.", schema: { type: "string" } }, { name: "token_allowlist", in: "query", required: false, description: "Comma-separated allowed tokens.", schema: { type: "string" } }, { name: "recipient_allowlist", in: "query", required: false, description: "Comma-separated allowed recipients.", schema: { type: "string" } }],
+        security: [{ x402: [] }],
+        "x-payment-info": { price: { mode: "fixed", currency: "USD", amount: "0.01" }, protocols: [{ x402: {} }] },
+        responses: {
+          "200": { description: "Full guardrail check JSON after x402 settlement", content: { "application/json": { schema: memoSchema } } },
+          "402": { description: "Payment required: PAYMENT-REQUIRED header carries x402 v2 terms (exact, eip155:8453, Base USDC, amount 10000 atomic, payTo " + PAY_TO + ")." },
+        },
+      } },
+      "/api/quote/check": { get: {
+        operationId: "freeQuoteCheck", summary: "Free swap quote sanity check", tags: ["Quote"],
+        description: "Free tier: risk score + top 3 red flags. No payment or API key.",
+        parameters: [{ name: "token_in", in: "query", required: true, description: "Input token contract on Base.", schema: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$" } }, { name: "token_out", in: "query", required: true, description: "Output token contract on Base.", schema: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$" } }, { name: "amount_in", in: "query", required: true, description: "Input amount whole units.", schema: { type: "string" } }, { name: "slippage_bps", in: "query", required: false, description: "Slippage tolerance bps default 50.", schema: { type: "string" } }],
+        responses: { "200": { description: "Free quote check JSON", content: { "application/json": { schema: memoSchema } } } },
+      } },
+      "/api/quote/check/full": { get: {
+        operationId: "fullQuoteCheck", summary: "Paid full quote/slippage check (x402, US$0.01)", tags: ["Quote"],
+        description: QUOTE_RESOURCE_DESCRIPTION,
+        parameters: [{ name: "token_in", in: "query", required: true, description: "Input token contract on Base.", schema: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$" } }, { name: "token_out", in: "query", required: true, description: "Output token contract on Base.", schema: { type: "string", pattern: "^0x[0-9a-fA-F]{40}$" } }, { name: "amount_in", in: "query", required: true, description: "Input amount whole units.", schema: { type: "string" } }, { name: "slippage_bps", in: "query", required: false, description: "Slippage tolerance bps default 50.", schema: { type: "string" } }],
+        security: [{ x402: [] }],
+        "x-payment-info": { price: { mode: "fixed", currency: "USD", amount: "0.01" }, protocols: [{ x402: {} }] },
+        responses: {
+          "200": { description: "Full quote check JSON after x402 settlement", content: { "application/json": { schema: memoSchema } } },
+          "402": { description: "Payment required: PAYMENT-REQUIRED header carries x402 v2 terms (exact, eip155:8453, Base USDC, amount 10000 atomic, payTo " + PAY_TO + ")." },
+        },
+      } },
       "/api/memo/full/{mint}": { get: {
         operationId: "fullMemo", summary: "Paid full Solana token due-diligence memo (x402, US$0.05)", tags: ["Solana"],
         description: RESOURCE_DESCRIPTION,
@@ -2894,7 +3417,7 @@ function wellKnownX402() {
     mcp: ORIGIN + "/mcp",
     agentRegistration: ORIGIN + "/.well-known/agent-registration.json",
     ownershipProofs: [],
-    resources: [ORIGIN + "/api/memo/full/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", ORIGIN + "/api/base/memo/full/" + X402_ASSET, ORIGIN + "/api/seller/check/full?url=" + encodeURIComponent(ORIGIN + "/api/memo/full/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"), ORIGIN + "/api/package/check/full?ecosystem=npm&name=lodash", ORIGIN + "/api/earn/check/full?asset=USDC", ORIGIN + "/api/sign/check/full?payload=" + encodeURIComponent(BufferishB64({domain:{name:"USD Coin",version:"2",chainId:8453,verifyingContract:X402_ASSET},primaryType:"Permit",types:{},message:{owner:PAY_TO,spender:PERMIT2,value:"1000000",nonce:0,deadline:4102444800}})), ORIGIN + "/api/simulate/check/full?to=" + X402_ASSET + "&data=0x095ea7b3" + "0".repeat(128), ORIGIN + "/api/allowance/check/full?owner=" + PAY_TO + "&spender=" + PERMIT2],
+    resources: [ORIGIN + "/api/memo/full/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", ORIGIN + "/api/base/memo/full/" + X402_ASSET, ORIGIN + "/api/seller/check/full?url=" + encodeURIComponent(ORIGIN + "/api/memo/full/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"), ORIGIN + "/api/package/check/full?ecosystem=npm&name=lodash", ORIGIN + "/api/earn/check/full?asset=USDC", ORIGIN + "/api/sign/check/full?payload=" + encodeURIComponent(BufferishB64({domain:{name:"USD Coin",version:"2",chainId:8453,verifyingContract:X402_ASSET},primaryType:"Permit",types:{},message:{owner:PAY_TO,spender:PERMIT2,value:"1000000",nonce:0,deadline:4102444800}})), ORIGIN + "/api/simulate/check/full?to=" + X402_ASSET + "&data=0x095ea7b3" + "0".repeat(128), ORIGIN + "/api/allowance/check/full?owner=" + PAY_TO + "&spender=" + PERMIT2, ORIGIN + "/api/portfolio/check/full?address=" + PAY_TO, ORIGIN + "/api/rebalance/check/full?holdings=USDC:600,WETH:400&targets=USDC:50,WETH:50", ORIGIN + "/api/guardrail/check/full?amount_usd=50&single_limit_usd=100&daily_limit_usd=200&daily_spent_usd=0", ORIGIN + "/api/quote/check/full?token_in=" + X402_ASSET + "&token_out=0x4200000000000000000000000000000000000006&amount_in=100"],
     endpoints: [
       { method: "GET", path: "/api/memo/{mint}", price: "free", description: "Risk score + top 3 red flags" },
       { method: "GET", path: "/api/memo/full/{mint}", price: "0.05", currency: "USD", protocol: "x402", network: X402_NETWORK, asset: X402_ASSET, payTo: PAY_TO, description: "Full Solana due-diligence memo" },
@@ -2912,6 +3435,14 @@ function wellKnownX402() {
       { method: "GET", path: "/api/simulate/check/full?to=<contract>&data=<0x_calldata>", price: "0.01", currency: "USD", protocol: "x402", network: X402_NETWORK, asset: X402_ASSET, payTo: PAY_TO, description: "Full transaction simulation: decoded revert reason, argument decoding, gas estimate, red flags with reasons" },
       { method: "GET", path: "/api/allowance/check?owner=<wallet>&spender=<contract>", price: "free", description: "ERC-20 + Permit2 allowance check: amounts, balance comparison, unlimited-approval flags (token defaults to Base USDC)" },
       { method: "GET", path: "/api/allowance/check/full?owner=<wallet>&spender=<contract>", price: "0.01", currency: "USD", protocol: "x402", network: X402_NETWORK, asset: X402_ASSET, payTo: PAY_TO, description: "Full allowance check: exact ERC-20 + Permit2 amounts/expirations, red flags with reasons, unsigned revoke transaction plan" },
+      { method: "GET", path: "/api/portfolio/check?address=<wallet>", price: "free", description: "Base wallet portfolio X-ray: ETH + major token holdings, USD value, concentration, idle USDC" },
+      { method: "GET", path: "/api/portfolio/check/full?address=<wallet>", price: "0.01", currency: "USD", protocol: "x402", network: X402_NETWORK, asset: X402_ASSET, payTo: PAY_TO, description: "Full portfolio X-ray: per-token balances/prices/values, concentration, idle USDC, red flags with reasons, source trace" },
+      { method: "GET", path: "/api/rebalance/check?holdings=USDC:600,WETH:400&targets=USDC:50,WETH:50", price: "free", description: "Allocation drift check: current vs target percentages, drift flags" },
+      { method: "GET", path: "/api/rebalance/check/full?holdings=USDC:600,WETH:400&targets=USDC:50,WETH:50", price: "0.01", currency: "USD", protocol: "x402", network: X402_NETWORK, asset: X402_ASSET, payTo: PAY_TO, description: "Full rebalance drift check: per-asset drift, USD buy/sell amounts to return to target, red flags with reasons" },
+      { method: "GET", path: "/api/guardrail/check?amount_usd=50&single_limit_usd=100&daily_limit_usd=200&daily_spent_usd=0", price: "free", description: "Agent spend-limit guardrail: pass/block vs single and daily limits" },
+      { method: "GET", path: "/api/guardrail/check/full?amount_usd=50&single_limit_usd=100&daily_limit_usd=200&daily_spent_usd=0", price: "0.01", currency: "USD", protocol: "x402", network: X402_NETWORK, asset: X402_ASSET, payTo: PAY_TO, description: "Full guardrail check: single/daily limit headroom, token/recipient allowlists, block reasons with detail" },
+      { method: "GET", path: "/api/quote/check?token_in=<contract>&token_out=<contract>&amount_in=100", price: "free", description: "Swap quote sanity check: expected output, estimated price impact, liquidity, gas price" },
+      { method: "GET", path: "/api/quote/check/full?token_in=<contract>&token_out=<contract>&amount_in=100", price: "0.01", currency: "USD", protocol: "x402", network: X402_NETWORK, asset: X402_ASSET, payTo: PAY_TO, description: "Full quote check: pool detail for both tokens, price-impact estimate, minimum-out at tolerance, red flags with reasons" },
     ],
     contact: { github: "https://github.com/lovekry19950411-wu/groundmemo", x: "https://x.com/OpenBotHQ" },
   };
@@ -2924,7 +3455,7 @@ function llmsTxt() {
   return [
     "# GroundMemo",
     "",
-    "> Pre-transaction due-diligence API for AI agents: Solana/Base token risk memos (full memo US$0.05), x402 seller checks - check a service before paying it (full check US$0.01), npm package supply-chain checks - check a package before installing it (full check US$0.01), Base Earn vault checks - check a yield vault before depositing (full check US$0.01, unsigned deposit plan you sign yourself), and Base transaction-safety checks: EIP-712/permit signature explainer, pre-signing transaction simulation, ERC-20 + Permit2 allowance checks (full checks US$0.01), all via x402 in Base USDC. Informational only, not investment advice or a safety guarantee.",
+    "> Pre-transaction due-diligence API for AI agents: Solana/Base token risk memos (full memo US$0.05), x402 seller checks - check a service before paying it (full check US$0.01), npm package supply-chain checks - check a package before installing it (full check US$0.01), Base Earn vault checks - check a yield vault before depositing (full check US$0.01, unsigned deposit plan you sign yourself), and Base transaction-safety checks: EIP-712/permit signature explainer, pre-signing transaction simulation, ERC-20 + Permit2 allowance checks, portfolio X-ray, rebalance drift, spend-limit guardrail and quote/slippage checks (full checks US$0.01), all via x402 in Base USDC. Informational only, not investment advice or a safety guarantee.",
     "",
     "## Free endpoints (no API key)",
     `- GET ${ORIGIN}/api/memo/<solana_mint> - Solana risk score (0-100, higher=riskier) + top 3 red flags`,
@@ -2934,6 +3465,10 @@ function llmsTxt() {
     `- GET ${ORIGIN}/api/earn/check?asset=USDC - Base Earn vault check: simplified vault list (30d APY, Merkl trailing-24h average reward APR for direct campaigns, TVL, withdrawal mode), risk score + top 3 red flags (asset defaults to USDC; optional &address=<wallet>&amount=<whole_units>)`,
     `- GET ${ORIGIN}/api/sign/check?payload=<base64url_json_typed_data> - EIP-712 signature explainer before signing Permit/TransferWithAuthorization/Permit2 on Base: who can spend what, deadline, chain/contract checks, risk score + top 3 red flags`,
     `- GET ${ORIGIN}/api/simulate/check?to=<contract>&data=<0x_calldata>&from=<wallet> - simulate a Base transaction before signing: would it revert, selector decode, gas estimate, risk score + top 3 red flags`,
+    `- GET ${ORIGIN}/api/portfolio/check?address=<wallet> - Base wallet portfolio X-ray: ETH + major tokens, USD value, concentration, idle USDC (optional &tokens=<comma contracts>)`,
+    `- GET ${ORIGIN}/api/rebalance/check?holdings=USDC:600,WETH:400&targets=USDC:50,WETH:50 - allocation drift vs target percentages (optional &threshold_pct=5)`,
+    `- GET ${ORIGIN}/api/guardrail/check?amount_usd=50&single_limit_usd=100&daily_limit_usd=200&daily_spent_usd=0 - agent spend-limit guardrail pass/block (optional token/recipient + allowlists)`,
+    `- GET ${ORIGIN}/api/quote/check?token_in=<contract>&token_out=<contract>&amount_in=100 - swap quote sanity: expected output, price impact estimate, liquidity, gas`,
     `- GET ${ORIGIN}/api/allowance/check?owner=<wallet>&spender=<contract>&token=<token> - ERC-20 + Permit2 allowance check on Base (token defaults to USDC): amounts vs balance, unlimited-approval flags`,
     "",
     "## Paid endpoints (x402 v2, exact scheme, eip155:8453, Base USDC)",
@@ -2944,6 +3479,10 @@ function llmsTxt() {
     `- GET ${ORIGIN}/api/earn/check/full?asset=USDC&address=<wallet>&amount=<whole_units> - full Base Earn vault check US$0.01: APY windows, TVL, withdrawal mode/lag, pause flags, fees, liquidity-data limits, Merkl campaign detail (trailing-24h average reward APR, not spot), red flags with reasons, source trace; with address+amount also an unsigned deposit plan and Merkl claimable rewards (pending separate). You sign it yourself; GroundMemo never holds funds/keys and currently charges no referral fee on such deposits. APY/reward APR variable and not guaranteed; not investment advice.`,
     `- GET ${ORIGIN}/api/sign/check/full?payload=<base64url_json_typed_data> - full signature explainer US$0.01: plain-English grant explanation, field decode, spender/verifyingContract contract checks, all red flags with reasons`,
     `- GET ${ORIGIN}/api/simulate/check/full?to=<contract>&data=<0x_calldata>&from=<wallet> - full simulation US$0.01: decoded revert reason, argument decoding, gas estimate, all red flags with reasons`,
+    `- GET ${ORIGIN}/api/portfolio/check/full?address=<wallet> - full portfolio X-ray US$0.01: per-token balances/prices/values, concentration, idle USDC, red flags with reasons`,
+    `- GET ${ORIGIN}/api/rebalance/check/full?holdings=USDC:600,WETH:400&targets=USDC:50,WETH:50 - full drift check US$0.01: USD buy/sell amounts to return to target`,
+    `- GET ${ORIGIN}/api/guardrail/check/full?amount_usd=50&single_limit_usd=100&daily_limit_usd=200 - full guardrail US$0.01: headroom, allowlists, block reasons`,
+    `- GET ${ORIGIN}/api/quote/check/full?token_in=<contract>&token_out=<contract>&amount_in=100 - full quote check US$0.01: pool detail, impact estimate, minimum-out`,
     `- GET ${ORIGIN}/api/allowance/check/full?owner=<wallet>&spender=<contract> - full allowance check US$0.01: exact ERC-20 + Permit2 amounts/expirations, all red flags with reasons, unsigned revoke transaction you sign yourself`,
     "How to pay: call unpaid to get HTTP 402 with a PAYMENT-REQUIRED header, sign the exact-scheme payment, retry with the PAYMENT-SIGNATURE header. Failed verification/settlement is not charged and returns no full memo.",
     `payTo: ${PAY_TO}`,
@@ -2968,7 +3507,7 @@ function agentRegistration() {
     type: "https://eips.ethereum.org/EIPS/eip-8004#registration-v1",
     name: "GroundMemo",
     description:
-      "Pre-transaction due-diligence API for AI agents: Solana and Base token risk memos (full memo US$0.05), x402 seller checks, npm package supply-chain checks, Base Earn vault checks, EIP-712 signature explainer, pre-signing transaction simulation and allowance checks (full check US$0.01), via x402 in Base USDC. Informational only, not investment advice or a safety guarantee.",
+      "Pre-transaction due-diligence API for AI agents: Solana and Base token risk memos (full memo US$0.05), x402 seller checks, npm package supply-chain checks, Base Earn vault checks, EIP-712 signature explainer, pre-signing transaction simulation, allowance, portfolio X-ray, rebalance drift, guardrail and quote checks (full check US$0.01), via x402 in Base USDC. Informational only, not investment advice or a safety guarantee.",
     image: ORIGIN + "/favicon.svg",
     services: [
       { name: "web", endpoint: ORIGIN + "/" },
@@ -3043,9 +3582,50 @@ const MCP_TOOLS = [
     }, required: ["owner", "spender"] },
   },
   {
+    name: "groundmemo_portfolio_check",
+    description: "Free Base wallet portfolio X-ray: native ETH + major tokens (USDC/WETH/cbETH/cbBTC, plus optional extra token contracts), USD values, concentration, idle USDC, risk score + top 3 red flags. Use before rebalancing/depositing/trading to know the position. Full X-ray (per-token detail, all flags with reasons) costs US$0.01 via x402 at GET /api/portfolio/check/full?address=<wallet>. Informational only, not investment advice.",
+    inputSchema: { type: "object", properties: {
+      address: { type: "string", description: "Base wallet address (0x + 40 hex)" },
+      tokens: { type: "string", description: "Optional comma-separated extra ERC-20 contracts on Base (max 10)" },
+    }, required: ["address"] },
+  },
+  {
+    name: "groundmemo_rebalance_check",
+    description: "Free allocation drift check: given holdings in USD (SYMBOL:VALUE pairs) and target percentages (SYMBOL:PCT pairs), returns current vs target weights, drift in percentage points and threshold breaches. Full check (USD buy/sell amounts to return to target, all flags with reasons) costs US$0.01 via x402 at GET /api/rebalance/check/full. Pure calculation, no orders placed. Informational only, not investment advice.",
+    inputSchema: { type: "object", properties: {
+      holdings: { type: "string", description: "Current holdings SYMBOL:USD_VALUE comma-separated, e.g. USDC:600,WETH:400" },
+      targets: { type: "string", description: "Target allocation SYMBOL:PCT comma-separated, e.g. USDC:50,WETH:50" },
+      threshold_pct: { type: "string", description: "Optional drift threshold in percentage points (default 5)" },
+    }, required: ["holdings", "targets"] },
+  },
+  {
+    name: "groundmemo_guardrail_check",
+    description: "Free agent spend-limit guardrail: given a planned spend and owner limits (single/daily, already spent today, optional token/recipient allowlists), returns pass/block with reasons and headroom. Run before an agent spends. Full check (per-rule detail, allowlist results) costs US$0.01 via x402 at GET /api/guardrail/check/full. Pure calculation; GroundMemo does not track spend or enforce on-chain.",
+    inputSchema: { type: "object", properties: {
+      amount_usd: { type: "string", description: "Planned spend in USD" },
+      single_limit_usd: { type: "string", description: "Per-transaction limit in USD" },
+      daily_limit_usd: { type: "string", description: "Daily limit in USD" },
+      daily_spent_usd: { type: "string", description: "Optional already spent today in USD (default 0)" },
+      token: { type: "string", description: "Optional token symbol or contract" },
+      recipient: { type: "string", description: "Optional recipient/spender address or label" },
+      token_allowlist: { type: "string", description: "Optional comma-separated allowed tokens" },
+      recipient_allowlist: { type: "string", description: "Optional comma-separated allowed recipients" },
+    }, required: ["amount_usd", "single_limit_usd", "daily_limit_usd"] },
+  },
+  {
+    name: "groundmemo_quote_check",
+    description: "Free swap quote sanity check on Base: DexScreener prices/liquidity for both tokens, expected output, estimated price impact, minimum-out at slippage tolerance, gas price, risk score + top 3 red flags. Full check (pool detail, all flags with reasons) costs US$0.01 via x402 at GET /api/quote/check/full. Estimate only, not a router quote or execution guarantee. Informational only, not investment advice.",
+    inputSchema: { type: "object", properties: {
+      token_in: { type: "string", description: "Input token contract on Base" },
+      token_out: { type: "string", description: "Output token contract on Base" },
+      amount_in: { type: "string", description: "Input amount in whole token units" },
+      slippage_bps: { type: "string", description: "Optional slippage tolerance in bps (default 50)" },
+    }, required: ["token_in", "token_out", "amount_in"] },
+  },
+  {
     name: "groundmemo_paid_memo_info",
-    description: "How to buy a GroundMemo full check via x402 (token memos US$0.05, seller/package/earn/sign/simulate/allowance checks US$0.01, Base USDC): endpoints, payment terms, what the full check includes. Call this when the free check is not enough and you have an x402-capable wallet.",
-    inputSchema: { type: "object", properties: { chain: { type: "string", enum: ["solana", "base", "seller", "package", "earn", "sign", "simulate", "allowance"], description: "Which full check: solana/base token memo, seller, package, Base Earn vault, signature explainer, transaction simulation, or allowance check" } }, required: ["chain"] },
+    description: "How to buy a GroundMemo full check via x402 (token memos US$0.05, seller/package/earn/sign/simulate/allowance/portfolio/rebalance/guardrail/quote checks US$0.01, Base USDC): endpoints, payment terms, what the full check includes. Call this when the free check is not enough and you have an x402-capable wallet.",
+    inputSchema: { type: "object", properties: { chain: { type: "string", enum: ["solana", "base", "seller", "package", "earn", "sign", "simulate", "allowance", "portfolio", "rebalance", "guardrail", "quote"], description: "Which full check: solana/base token memo, seller, package, Base Earn vault, signature explainer, transaction simulation, allowance, portfolio X-ray, rebalance drift, guardrail, or quote check" } }, required: ["chain"] },
   },
 ];
 async function mcpCallTool(name, args) {
@@ -3107,6 +3687,41 @@ async function mcpCallTool(name, args) {
     if (d.error) throw new Error("all_sources_unavailable");
     return d.free;
   }
+  if (name === "groundmemo_portfolio_check") {
+    const q = new URLSearchParams({ address: args?.address || "", ...(args?.tokens ? { tokens: args.tokens } : {}) });
+    const v = validatePortfolioInput(q);
+    if (v.error) throw new Error("invalid portfolio input: " + v.error);
+    const d = await portfolioCheckData(v);
+    if (d.error) throw new Error("all_sources_unavailable");
+    return d.free;
+  }
+  if (name === "groundmemo_rebalance_check") {
+    const q = new URLSearchParams({ holdings: args?.holdings || "", targets: args?.targets || "", ...(args?.threshold_pct ? { threshold_pct: String(args.threshold_pct) } : {}) });
+    const v = validateRebalanceInput(q);
+    if (v.error) throw new Error("invalid rebalance input: " + v.error);
+    const d = await rebalanceCheckData(v);
+    if (d.invalid) throw new Error("invalid rebalance input: " + d.invalid);
+    if (d.error) throw new Error("all_sources_unavailable");
+    return d.free;
+  }
+  if (name === "groundmemo_guardrail_check") {
+    const q = new URLSearchParams();
+    for (const k of ["amount_usd","single_limit_usd","daily_limit_usd","daily_spent_usd","token","recipient","token_allowlist","recipient_allowlist"])
+      if (args?.[k] !== undefined && args?.[k] !== null && args?.[k] !== "") q.set(k, String(args[k]));
+    const v = validateGuardrailInput(q);
+    if (v.error) throw new Error("invalid guardrail input: " + v.error);
+    const d = await guardrailCheckData(v);
+    if (d.error) throw new Error("all_sources_unavailable");
+    return d.free;
+  }
+  if (name === "groundmemo_quote_check") {
+    const q = new URLSearchParams({ token_in: args?.token_in || "", token_out: args?.token_out || "", amount_in: String(args?.amount_in ?? ""), ...(args?.slippage_bps ? { slippage_bps: String(args.slippage_bps) } : {}) });
+    const v = validateQuoteInput(q);
+    if (v.error) throw new Error("invalid quote input: " + v.error);
+    const d = await quoteCheckData(v);
+    if (d.error) throw new Error("all_sources_unavailable");
+    return d.free;
+  }
   if (name === "groundmemo_paid_memo_info") {
     return args?.chain === "base" ? basePaidInfo()
       : args?.chain === "seller" ? sellerPaidInfo()
@@ -3115,6 +3730,10 @@ async function mcpCallTool(name, args) {
       : args?.chain === "sign" ? signPaidInfo()
       : args?.chain === "simulate" ? simPaidInfo()
       : args?.chain === "allowance" ? allowancePaidInfo()
+      : args?.chain === "portfolio" ? portfolioPaidInfo()
+      : args?.chain === "rebalance" ? rebalancePaidInfo()
+      : args?.chain === "guardrail" ? guardrailPaidInfo()
+      : args?.chain === "quote" ? quotePaidInfo()
       : paidInfo();
   }
   throw new Error("unknown tool: " + name);
@@ -3128,8 +3747,8 @@ async function handleMcp(request) {
     return reply({
       protocolVersion: rpc.params?.protocolVersion || "2025-03-26",
       capabilities: { tools: {} },
-      serverInfo: { name: "groundmemo", version: "0.7.0" },
-      instructions: "GroundMemo pre-transaction due-diligence for AI agents on Base. Free Solana/Base token memos, x402 seller checks, npm package checks, Base Earn vault checks, EIP-712 signature explainer, transaction simulation and allowance checks via tools; full memos US$0.05 and full seller/package/earn/sign/simulate/allowance checks US$0.01 via x402. Informational only, not investment advice or a safety guarantee.",
+      serverInfo: { name: "groundmemo", version: "0.8.0" },
+      instructions: "GroundMemo pre-transaction due-diligence for AI agents on Base. Free Solana/Base token memos, x402 seller checks, npm package checks, Base Earn vault checks, EIP-712 signature explainer, transaction simulation, allowance, portfolio X-ray, rebalance drift, guardrail and quote checks via tools; full memos US$0.05 and full seller/package/earn/sign/simulate/allowance/portfolio/rebalance/guardrail/quote checks US$0.01 via x402. Informational only, not investment advice or a safety guarantee.",
     });
   }
   if (rpc.method === "notifications/initialized" || rpc.method === "notifications/cancelled") {
@@ -3283,32 +3902,83 @@ const EARN_PAGE_HTML = `<!doctype html>
 <title>GroundMemo Earn Bridge — Base Earn 檢查與存款</title>
 <meta name="description" content="Check a Base Earn vault before depositing: APY, TVL, withdrawal mode, Merkl reward APR, risk flags, unsigned deposit plan you sign yourself. No custody.">
 <style>
-*{box-sizing:border-box}body{margin:0;background:#05070d;color:#e8ecf6;font-family:-apple-system,system-ui,"Segoe UI",sans-serif}
-.wrap{max-width:480px;margin:0 auto;padding:20px 16px 48px}
-.brand{display:flex;align-items:center;gap:10px;margin:8px 0 4px}
-.logo{width:36px;height:36px;border-radius:10px;background:#0052ff;display:grid;place-items:center;font-weight:800;color:#fff}
-h1{font-size:22px;margin:0}.sub{color:#93a0bd;font-size:13px;margin:6px 0 18px;line-height:1.6}
-.card{background:#0b101d;border:1px solid #1c2742;border-radius:20px;padding:18px;margin-bottom:14px}
-.card h2{font-size:15px;margin:0 0 6px}.hint{color:#93a0bd;font-size:12px;line-height:1.6;margin:0 0 12px}
-label{font-size:12px;color:#93a0bd;display:block;margin:10px 0 4px}
-input{width:100%;padding:12px;border-radius:12px;border:1px solid #26345c;background:#070b16;color:#e8ecf6;font-size:15px}
-button{width:100%;padding:14px;border:0;border-radius:14px;background:#0052ff;color:#fff;font-size:16px;font-weight:700;margin-top:14px;cursor:pointer}
-button.ghost{background:#131c33;color:#cfe0ff}button:disabled{opacity:.5}
-.row{display:flex;gap:10px}.row>div{flex:1}
-.big{font-size:30px;font-weight:800}.apy{color:#3ddc97;font-weight:800}
-.mut{color:#93a0bd;font-size:12px}.flag{border-left:3px solid #f5b544;background:#11182c;border-radius:8px;padding:10px 12px;margin:8px 0;font-size:13px;line-height:1.6}
-.flag.danger{border-color:#ff5c5c}.flag.info{border-color:#3d7bff}
-pre{white-space:pre-wrap;word-break:break-all;background:#070b16;border:1px solid #1c2742;border-radius:12px;padding:12px;font-size:11px;max-height:260px;overflow:auto}
-.pill{display:inline-block;padding:3px 10px;border-radius:999px;background:#131c33;color:#9db8ff;font-size:11px;margin-right:6px}
-footer{color:#5f6d8f;font-size:11px;line-height:1.7;margin-top:20px}
-a{color:#6ea8ff}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;color:#eef1ff;font-family:-apple-system,system-ui,"Segoe UI","PingFang TC","Microsoft JhengHei",sans-serif;-webkit-font-smoothing:antialiased;background:radial-gradient(1000px 640px at 82% -12%,rgba(37,72,190,.55) 0,transparent 60%),radial-gradient(760px 540px at -12% 28%,rgba(20,44,120,.5) 0,transparent 56%),radial-gradient(600px 420px at 50% 108%,rgba(24,52,140,.35) 0,transparent 60%),linear-gradient(180deg,#08102a 0,#050816 55%,#03050e 100%);min-height:100vh;overflow-x:hidden}
+body:before,body:after{content:"";position:fixed;inset:-4%;pointer-events:none;z-index:0}
+body:before{background-image:radial-gradient(1px 1px at 12% 22%,rgba(255,255,255,.75) 50%,transparent 51%),radial-gradient(1.6px 1.6px at 78% 12%,#d7e6ff 50%,transparent 51%),radial-gradient(1px 1px at 34% 64%,rgba(255,255,255,.5) 50%,transparent 51%),radial-gradient(1.2px 1.2px at 88% 48%,rgba(255,255,255,.6) 50%,transparent 51%),radial-gradient(1.6px 1.6px at 56% 34%,#bcd2ff 50%,transparent 51%),radial-gradient(1px 1px at 6% 82%,rgba(255,255,255,.45) 50%,transparent 51%),radial-gradient(1.2px 1.2px at 66% 86%,rgba(255,255,255,.5) 50%,transparent 51%),radial-gradient(1px 1px at 24% 8%,rgba(255,255,255,.55) 50%,transparent 51%),radial-gradient(1px 1px at 44% 92%,rgba(255,255,255,.4) 50%,transparent 51%),radial-gradient(1.4px 1.4px at 93% 74%,#cfe0ff 50%,transparent 51%);animation:twinkle 7s ease-in-out infinite alternate}
+body:after{background-image:radial-gradient(1px 1px at 18% 44%,rgba(255,255,255,.5) 50%,transparent 51%),radial-gradient(1.3px 1.3px at 62% 18%,rgba(214,230,255,.7) 50%,transparent 51%),radial-gradient(1px 1px at 84% 32%,rgba(255,255,255,.45) 50%,transparent 51%),radial-gradient(1px 1px at 40% 78%,rgba(255,255,255,.4) 50%,transparent 51%),radial-gradient(1.2px 1.2px at 72% 62%,rgba(188,210,255,.55) 50%,transparent 51%),radial-gradient(1px 1px at 8% 58%,rgba(255,255,255,.4) 50%,transparent 51%);animation:twinkle 9s ease-in-out infinite alternate-reverse}
+@keyframes twinkle{from{opacity:.45;transform:translateY(0)}to{opacity:1;transform:translateY(-8px)}}
+@keyframes floaty{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+@keyframes drawline{from{stroke-dashoffset:340}to{stroke-dashoffset:0}}
+@keyframes pulse{0%,100%{opacity:.55}50%{opacity:1}}
+.wrap{max-width:580px;margin:0 auto;padding:26px 18px 64px;position:relative;z-index:1}
+nav{display:flex;justify-content:space-between;align-items:center;font-size:11px;letter-spacing:.22em;color:#aebadd;animation:rise .8s ease both}
+.brand{display:flex;align-items:center;gap:11px;font-weight:600}
+.logo{width:36px;height:36px;border-radius:50%;background:radial-gradient(circle at 32% 28%,#cfe9ff,#3f74e8 46%,#12307c 78%,#081a4d);display:grid;place-items:center;font-family:Georgia,serif;font-size:17px;color:#fff;box-shadow:0 0 0 1px rgba(170,200,255,.35),0 0 28px rgba(63,116,232,.55),inset -6px -6px 14px rgba(2,6,26,.65)}
+.hero{text-align:center;padding:44px 10px 14px;animation:rise .9s .08s ease both}
+.eyebrow{letter-spacing:.42em;font-size:10.5px;color:#9db4e8;text-indent:.42em}
+.eyebrow:before,.eyebrow:after{content:"";display:inline-block;vertical-align:middle;width:26px;height:1px;margin:0 12px;background:linear-gradient(90deg,transparent,rgba(157,180,232,.7))}
+.eyebrow:after{background:linear-gradient(90deg,rgba(157,180,232,.7),transparent)}
+h1{font-family:Georgia,"Times New Roman","Songti TC",serif;font-weight:500;font-size:38px;line-height:1.25;letter-spacing:.1em;text-indent:.1em;margin:16px 0 10px;text-shadow:0 4px 30px rgba(80,130,255,.35)}
+.sub{color:#b9c4e4;font-size:13.5px;line-height:1.95;letter-spacing:.04em;margin:0}
+.planet{width:188px;height:188px;margin:36px auto 18px;border-radius:50%;position:relative;animation:floaty 7s ease-in-out infinite;background:radial-gradient(circle at 33% 26%,#e3f2ff 0,#a9d2ff 14%,#5f9bf5 34%,#2456c9 60%,#0d2470 84%,#071544 100%);box-shadow:0 0 0 1px rgba(170,205,255,.28),0 0 90px rgba(59,110,246,.45),0 34px 70px rgba(0,0,10,.55),inset -30px -24px 58px rgba(2,6,26,.82),inset 14px 12px 34px rgba(210,235,255,.35)}
+.planet:before{content:"";position:absolute;inset:-34px;border-radius:50%;border:1px solid rgba(150,185,255,.16);transform:rotate(-14deg) scaleY(.42);box-shadow:0 0 34px rgba(80,130,255,.12)}
+.planet:after{content:"";position:absolute;inset:9%;border-radius:50%;background:radial-gradient(ellipse 62% 20% at 38% 30%,rgba(255,255,255,.28),transparent 70%),radial-gradient(ellipse 80% 26% at 60% 66%,rgba(10,30,100,.35),transparent 72%);filter:blur(2px)}
+.planet svg{position:absolute;inset:-30px;width:248px;height:248px;overflow:visible;z-index:2}
+.planet .cline{stroke-dasharray:340;animation:drawline 2.6s ease both}
+.planet .star{animation:pulse 3.4s ease-in-out infinite}
+.planet .star:nth-of-type(2n){animation-delay:1.1s}
+.card{background:linear-gradient(180deg,#fdfdff,#f3f5fb);color:#141a2e;border-radius:28px;padding:26px 24px;margin:18px 0;box-shadow:0 1px 0 rgba(255,255,255,.75) inset,0 24px 54px rgba(0,0,12,.58),0 4px 18px rgba(20,50,140,.18);animation:rise .85s ease both}
+.card:nth-of-type(2){animation-delay:.14s}.card:nth-of-type(3){animation-delay:.22s}.card:nth-of-type(4){animation-delay:.3s}.card:nth-of-type(5){animation-delay:.38s}.card:nth-of-type(6){animation-delay:.46s}.card:nth-of-type(7){animation-delay:.54s}
+.card h2{font-family:Georgia,"Songti TC",serif;font-weight:500;letter-spacing:.1em;font-size:18px;margin:0 0 8px;color:#101a3d}
+.hint{color:#5a6480;font-size:12.5px;line-height:1.85;letter-spacing:.02em;margin:0 0 14px}
+label{font-size:12px;letter-spacing:.06em;color:#5a6480;display:block;margin:14px 0 6px}
+input{width:100%;padding:13px 15px;border-radius:15px;border:1px solid #d7ddef;background:#fff;color:#141a2e;font-size:15px;outline:none;transition:border-color .2s,box-shadow .2s}
+input:focus{border-color:#3f74e8;box-shadow:0 0 0 4px rgba(63,116,232,.16)}
+button{width:100%;padding:15px;border:0;border-radius:999px;background:linear-gradient(180deg,#1d2c63,#111c47);color:#fff;font-size:15px;font-weight:700;letter-spacing:.1em;text-indent:.1em;margin-top:16px;cursor:pointer;box-shadow:0 12px 26px rgba(17,28,71,.32),inset 0 1px 0 rgba(255,255,255,.18);transition:transform .18s,box-shadow .18s,opacity .18s}
+button:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 16px 32px rgba(17,28,71,.38),inset 0 1px 0 rgba(255,255,255,.2)}
+button:active:not(:disabled){transform:translateY(1px) scale(.995)}
+button.ghost{background:linear-gradient(180deg,#eef1fb,#e2e8f7);color:#16224d;box-shadow:0 8px 20px rgba(90,115,180,.18),inset 0 1px 0 #fff}
+button:disabled{opacity:.55;cursor:wait}
+.row{display:flex;gap:12px}.row>div{flex:1;min-width:0}
+table{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px}th{color:#7a84a3;text-align:left;font-weight:600;letter-spacing:.08em;padding:9px 5px}td{padding:12px 5px;border-top:1px solid #e3e8f4;line-height:1.6}
+.big{font-size:32px;font-weight:800;letter-spacing:.01em;margin-top:6px}.apy{color:#0a8a5f;font-weight:800}
+.mut{color:#6b7594;font-size:12.5px;line-height:1.85}.flag{border-left:3px solid #e8a13a;background:#fdf6e9;border-radius:12px;padding:12px 14px;margin:10px 0;font-size:13px;line-height:1.7;color:#333}
+.flag.danger{border-color:#e05252;background:#fdf0f0}.flag.info{border-color:#3d7bff;background:#eef4ff}
+pre{white-space:pre-wrap;word-break:break-all;background:linear-gradient(180deg,#0c1430,#081026);color:#cfe0ff;border-radius:16px;padding:14px;font-size:11px;line-height:1.65;max-height:260px;overflow:auto;box-shadow:inset 0 0 0 1px rgba(140,175,255,.14)}
+.pill{display:inline-block;padding:4px 11px;border-radius:999px;background:#e8ecf8;color:#2b3a6e;font-size:11px;letter-spacing:.06em;margin-right:7px}
+details{border-top:1px solid #e3e8f4;padding:14px 2px;font-size:13.5px}summary{cursor:pointer;font-weight:600;letter-spacing:.04em}
+footer{color:#8b97bd;font-size:11.5px;line-height:1.95;letter-spacing:.03em;margin-top:30px;text-align:center}
+a{color:#9fc2ff}.card a{color:#2456c9}
+#walletMsg{margin:12px 2px 0;padding:11px 14px;border-radius:14px;background:#eef3ff;color:#2b3a6e}
+@media (max-width:420px){h1{font-size:31px}.planet{width:158px;height:158px}.planet svg{inset:-24px;width:206px;height:206px}.card{padding:22px 18px;border-radius:24px}.row{flex-direction:column;gap:0}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 </style></head><body><div class="wrap">
-<div class="brand"><div class="logo">G</div><h1>GroundMemo Earn Bridge</h1></div>
+<nav><div class="brand"><div class="logo">G</div><span>GROUNDMEMO</span></div><span>EARN · API · FAQ</span></nav>
+<div class="hero"><div class="eyebrow">BASE EARN BRIDGE</div>
+<h1>存款前，先查清楚</h1>
 <p class="sub">入金 → Earn 檢查 → 未簽名存款包，你自己簽。<br>不保管資金、不代簽、抽成全揭露。APY 浮動不保證，非投資建議。</p>
+<div class="planet"><svg viewBox="0 0 248 248" fill="none" aria-hidden="true"><defs><filter id="glow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="3.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+<polyline class="cline" points="34,186 76,126 118,148 148,84 190,108 218,62" stroke="#dbe9ff" stroke-width="1" opacity=".9"/>
+<polyline class="cline" points="76,126 104,66 148,84" stroke="#a9c6ff" stroke-width=".8" opacity=".65"/>
+<polyline class="cline" points="118,148 154,188 204,176" stroke="#a9c6ff" stroke-width=".8" opacity=".55"/>
+<g filter="url(#glow)" fill="#fff">
+<circle class="star" cx="34" cy="186" r="3.2"/><circle class="star" cx="76" cy="126" r="3.8"/><circle class="star" cx="118" cy="148" r="3.2"/><circle class="star" cx="148" cy="84" r="4.2"/><circle class="star" cx="190" cy="108" r="3.2"/><circle class="star" cx="218" cy="62" r="3.6"/><circle class="star" cx="104" cy="66" r="2.6"/><circle class="star" cx="154" cy="188" r="2.8"/><circle class="star" cx="204" cy="176" r="2.6"/>
+</g>
+<g fill="#cfe0ff" opacity=".8"><circle cx="52" cy="58" r="1.4"/><circle cx="226" cy="140" r="1.4"/><circle cx="88" cy="214" r="1.3"/><circle cx="196" cy="30" r="1.3"/><circle cx="24" cy="104" r="1.2"/></g>
+</svg></div>
+</div>
+<div class="card"><h2>Vault 數據</h2>
+<p class="hint">先看數據再決定。免費檢查會即時更新 APY、TVL、提領方式與 Merkl 獎勵（24h 平均）。</p>
+<table><tr><th>項目</th><th>來源</th><th>說明</th></tr>
+<tr><td>APY / TVL</td><td>Base Earn</td><td>30 天 APY、vault 規模</td></tr>
+<tr><td>獎勵 APR</td><td>Merkl</td><td>24h 平均，不用 spot 灌水</td></tr>
+<tr><td>風險紅旗</td><td>GroundMemo</td><td>逐項理由，缺源誠實標明</td></tr></table></div>
 
 <div class="card"><h2>1. 你的 Base 錢包</h2>
 <p class="hint">連接錢包或直接貼地址。地址只用來產生存款包，不儲存。</p>
 <button class="ghost" id="connect">連接錢包</button>
+<p class="mut" id="walletMsg" role="status">尚未連接。點「連接錢包」後，地址會自動填入下方。</p>
 <label>錢包地址</label><input id="addr" placeholder="0x..." autocomplete="off">
 <div class="row"><div><label>存款金額 (USDC)</label><input id="amt" inputmode="decimal" value="10"></div>
 <div><label>入金金額 (USD，選填)</label><input id="fiat" inputmode="decimal" placeholder="50"></div></div>
@@ -3329,6 +3999,12 @@ a{color:#6ea8ff}
 <button id="plan">產生未簽名存款包</button>
 <div id="planOut"></div></div>
 
+<div class="card"><h2>常見問題</h2>
+<details><summary>你們會保管我的錢嗎？</summary><p class="mut">不會。存款包未簽名，你在自己錢包逐筆確認簽名，資金不經我們。</p></details>
+<details><summary>抽成怎麼算？</summary><p class="mut">目前不收 referral fee。若未來收費，會在簽名前揭露比例與金額。</p></details>
+<details><summary>APY 是保證的嗎？</summary><p class="mut">不是。APY 與 Merkl 獎勵 APR 皆浮動、可隨時結束，本頁非投資建議。</p></details>
+<details><summary>AI agent 能用嗎？</summary><p class="mut">可以。免費檢查 API 與付費完整版 US$0.01（x402），見頁尾連結。</p></details>
+</div>
 <footer>GroundMemo x402 API for AI agents：<a href="/api/earn/check?asset=USDC">免費檢查 API</a> · 付費完整版 US$0.01（x402）<br>
 追蹤說明：本頁只計數匿名事件（瀏覽/點擊/檢查次數），不收個資、不放 cookie。<br>
 APY 與 Merkl 獎勵 APR 皆浮動、可隨時結束；提領依 vault 模式與可用流動性。本頁為資訊工具，非投資建議。</footer>
@@ -3338,20 +4014,82 @@ const $=id=>document.getElementById(id);
 const track=e=>{try{navigator.sendBeacon("/api/track",JSON.stringify({event:e}))}catch(_){}};
 track("page_view");
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-$("connect").onclick=async()=>{track("connect_wallet");
-  if(!window.ethereum){$("connect").textContent="找不到錢包，請貼上地址";return}
-  try{const a=await window.ethereum.request({method:"eth_requestAccounts"});$("addr").value=a[0]||"";
-    try{await window.ethereum.request({method:"wallet_switchEthereumChain",params:[{chainId:"0x2105"}]})}catch(_){}
-    $("connect").textContent="已連接 "+(a[0]||"").slice(0,6)+"…"+(a[0]||"").slice(-4);
-  }catch(e){$("connect").textContent="連接取消"}};
-$("onramp").onclick=async()=>{track("onramp_click");$("onrampMsg").textContent="建立入金連結中…";
+// Wallet provider: prefer EIP-6963 announced wallets (MetaMask/Coinbase first),
+// fall back to window.ethereum / .providers. Multiple extensions can make
+// window.ethereum point at a wallet that never answers, which looked like
+// "connected but nothing reacts".
+let provider=null;const announced=[];
+window.addEventListener("eip6963:announceProvider",e=>{if(e.detail?.provider)announced.push(e.detail)});
+window.dispatchEvent(new Event("eip6963:requestProvider"));
+function pickProvider(){
+  const score=d=>/metamask|coinbase/i.test((d.info?.name||"")+" "+(d.info?.rdns||""))?0:1;
+  const best=[...announced].sort((a,b)=>score(a)-score(b))[0];
+  if(best)return best.provider;
+  const eth=window.ethereum;
+  if(eth?.providers?.length)return eth.providers.find(p=>p.isMetaMask)||eth.providers.find(p=>p.isCoinbaseWallet)||eth.providers[0];
+  return eth||null;
+}
+const withTimeout=(p,ms,msg)=>Promise.race([p,new Promise((_,rej)=>setTimeout(()=>rej(new Error(msg)),ms))]);
+let connectedAddr="";
+function showConnected(addr,note){
+  connectedAddr=addr||"";$("addr").value=connectedAddr;
+  $("connect").disabled=false;
+  $("connect").textContent=connectedAddr?"已連接 "+connectedAddr.slice(0,6)+"…"+connectedAddr.slice(-4):"連接錢包";
+  $("walletMsg").textContent=note||(connectedAddr?"已連接，地址已自動填入。可以按下方「檢查 Earn vault」或「產生未簽名存款包」。":"尚未連接。");
+}
+async function ensureBaseChain(quiet){
+  if(!provider)return;
+  try{const cid=await provider.request({method:"eth_chainId"});
+    if(cid==="0x2105"){if(!quiet)$("walletMsg").textContent="已連接 Base 鏈，地址已自動填入。可以按下方檢查或產生存款包。";return}
+    $("walletMsg").textContent="錢包目前不在 Base 鏈，正在請求切換到 Base…（請在錢包視窗確認）";
+    await withTimeout(provider.request({method:"wallet_switchEthereumChain",params:[{chainId:"0x2105"}]}),30000,"切換 Base 鏈逾時");
+    $("walletMsg").textContent="已切換到 Base 鏈，地址已自動填入。可以按下方檢查或產生存款包。";
+  }catch(e){$("walletMsg").textContent="地址已填入，但錢包還沒切到 Base 鏈。簽名前請在錢包切到 Base（chainId 8453）。檢查功能不受影響。"}
+}
+async function connectWallet(){
+  track("connect_wallet");
+  provider=pickProvider();
+  if(!provider){$("walletMsg").textContent="找不到錢包擴充功能。請安裝/啟用 MetaMask 或 Coinbase Wallet，或直接貼上地址。";return}
+  $("connect").disabled=true;$("connect").textContent="連接中…";
+  $("walletMsg").textContent="已送出連接請求，請在錢包視窗按確認。若沒跳出視窗，點瀏覽器工具列的錢包圖示。";
+  try{
+    const a=await withTimeout(provider.request({method:"eth_requestAccounts"}),45000,"錢包 45 秒沒回應。請點工具列錢包圖示，看有沒有待確認的視窗，再按一次連接。");
+    if(!a||!a[0])throw new Error("錢包沒有回傳地址（可能已鎖定）。請解鎖錢包後再按一次。");
+    showConnected(a[0]);
+    ensureBaseChain(false);
+    runCheck();
+  }catch(e){
+    $("connect").disabled=false;$("connect").textContent="連接錢包";
+    $("walletMsg").textContent=(e&&e.code===-32002)
+      ?"錢包已有一個待確認的連接請求。請點工具列錢包圖示完成確認，地址會自動填入。"
+      :"連接未完成："+(e?.message||e)+"（也可以直接貼上地址，下方功能照樣能用）";
+  }
+}
+$("connect").onclick=connectWallet;
+// Already-authorized wallet: auto-fill on load and follow account changes,
+// so returning users don't have to click connect again to see a reaction.
+window.addEventListener("load",async()=>{
+  await new Promise(r=>setTimeout(r,300));
+  provider=pickProvider();if(!provider)return;
+  try{const a=await provider.request({method:"eth_accounts"});
+    if(a&&a[0]){showConnected(a[0],"偵測到已授權錢包，地址已自動填入。可以按下方檢查或產生存款包。");ensureBaseChain(true)}
+  }catch(_){}
+  try{provider.on?.("accountsChanged",a=>{if(a&&a[0])showConnected(a[0]);else showConnected("","錢包已斷開，請重新連接或貼上地址。")})}catch(_){}
+  try{provider.on?.("chainChanged",()=>ensureBaseChain(true))}catch(_){}
+});
+$("onramp").onclick=async()=>{track("onramp_click");
+  const addr=$("addr").value.trim();
+  if(!/^0x[0-9a-fA-F]{40}$/.test(addr)){$("onrampMsg").textContent="請先連接錢包或貼上正確的 Base 錢包地址（0x 開頭 42 字元），再按入金。";$("addr").focus();return}
+  $("onramp").disabled=true;$("onrampMsg").textContent="建立入金連結中…";
   try{const r=await fetch("/api/onramp/session",{method:"POST",headers:{"content-type":"application/json"},
-    body:JSON.stringify({address:$("addr").value.trim(),amount:$("fiat").value.trim()||undefined})});
+    body:JSON.stringify({address:addr,amount:$("fiat").value.trim()||undefined})});
     const d=await r.json();
     if(d.onramp_url){location.href=d.onramp_url;return}
     $("onrampMsg").textContent=d.message||"入金尚未開通";
-  }catch(e){$("onrampMsg").textContent="入金服務暫時無法使用"}};
-$("check").onclick=async()=>{track("earn_check");$("checkOut").innerHTML='<p class="mut">檢查中…</p>';
+  }catch(e){$("onrampMsg").textContent="入金服務暫時無法使用："+(e?.message||e)}
+  finally{$("onramp").disabled=false;$("onrampMsg").scrollIntoView({behavior:"smooth",block:"nearest"})}};
+async function runCheck(){track("earn_check");$("check").disabled=true;$("check").textContent="檢查中…";
+  $("checkOut").innerHTML='<p class="mut">檢查中…正在查 Base Earn vault 與 Merkl 獎勵。</p>';
   try{const r=await fetch("/api/earn/check?asset=USDC");const d=await r.json();
     if(!r.ok)throw new Error(d.message||r.status);
     $("checkOut").innerHTML=(d.vaults||[]).map(v=>
@@ -3361,11 +4099,19 @@ $("check").onclick=async()=>{track("earn_check");$("checkOut").innerHTML='<p cla
       ' · Merkl 獎勵 '+(v.reward_apr?.avg_pct!=null?esc(v.reward_apr.avg_pct)+"% (24h平均)":esc(v.reward_apr?.status||"—"))+
       ' · 風險分 '+esc(v.risk_score??d.risk_score)+'/100</p></div>').join("")+
       (d.top_red_flags||[]).map(f=>'<div class="flag '+esc(f.level)+'"><b>'+esc(f.flag)+'</b><br>'+esc(f.detail)+'</div>').join("");
-  }catch(e){$("checkOut").innerHTML='<p class="mut">檢查失敗：'+esc(e.message)+'</p>'}};
+  }catch(e){$("checkOut").innerHTML='<p class="mut">檢查失敗：'+esc(e.message)+'。請稍後再按一次。</p>'}
+  finally{$("check").disabled=false;$("check").textContent="檢查 Earn vault";
+    $("checkOut").scrollIntoView({behavior:"smooth",block:"nearest"})}}
+$("check").onclick=runCheck;
 let lastPlan=null;
-$("plan").onclick=async()=>{track("deposit_plan");$("planOut").innerHTML='<p class="mut">產生中…</p>';
+$("plan").onclick=async()=>{track("deposit_plan");
+  const addr=$("addr").value.trim(),amt=$("amt").value.trim();
+  if(!/^0x[0-9a-fA-F]{40}$/.test(addr)){$("planOut").innerHTML='<p class="mut">請先連接錢包或貼上正確的 Base 錢包地址（0x 開頭 42 字元），再產生存款包。</p>';$("addr").focus();$("addr").scrollIntoView({behavior:"smooth",block:"center"});return}
+  if(!(Number(amt)>0)){$("planOut").innerHTML='<p class="mut">請填入大於 0 的存款金額（USDC）。</p>';$("amt").focus();return}
+  $("plan").disabled=true;$("plan").textContent="產生中…";
+  $("planOut").innerHTML='<p class="mut">產生中…正在建立未簽名存款包。</p>';
   try{const r=await fetch("/api/earn/deposit-plan",{method:"POST",headers:{"content-type":"application/json"},
-    body:JSON.stringify({address:$("addr").value.trim(),amount:$("amt").value.trim()})});
+    body:JSON.stringify({address:addr,amount:amt})});
     const d=await r.json();if(!r.ok)throw new Error(d.message||r.status);
     lastPlan=d.deposit_plan;
     $("planOut").innerHTML='<p class="mut">狀態 '+esc(lastPlan?.status)+' · vault '+esc(lastPlan?.vault_name||"")+
@@ -3374,19 +4120,34 @@ $("plan").onclick=async()=>{track("deposit_plan");$("planOut").innerHTML='<p cla
       (lastPlan?.status==="ok"?'<button id="sign">在錢包簽名送出（逐筆）</button>':"")+
       '<pre>'+esc(JSON.stringify(lastPlan,null,2))+'</pre>';
     const sb=$("sign");if(sb)sb.onclick=signPlan;
-  }catch(e){$("planOut").innerHTML='<p class="mut">產生失敗：'+esc(e.message)+'</p>'}};
+  }catch(e){$("planOut").innerHTML='<p class="mut">產生失敗：'+esc(e.message)+'。請確認地址與金額後再按一次。</p>'}
+  finally{$("plan").disabled=false;$("plan").textContent="產生未簽名存款包";
+    $("planOut").scrollIntoView({behavior:"smooth",block:"nearest"})}};
 async function signPlan(){track("deposit_sign_click");
-  if(!window.ethereum){alert("找不到錢包");return}
+  provider=provider||pickProvider();
+  if(!provider){$("planOut").insertAdjacentHTML("beforeend",'<p class="mut">找不到錢包。請先連接錢包再簽名。</p>');return}
   const calls=lastPlan?.plan?.calls||[];
-  for(const c of calls){
-    const tx=await window.ethereum.request({method:"eth_sendTransaction",
-      params:[{from:$("addr").value.trim(),to:c.to,value:"0x"+BigInt(c.value||"0").toString(16),data:c.data}]});
-    $("planOut").insertAdjacentHTML("beforeend",'<p class="mut">已送出 '+esc(tx)+'</p>');
-  }}
+  if(!calls.length){$("planOut").insertAdjacentHTML("beforeend",'<p class="mut">存款包沒有可簽名的交易，請重新產生。</p>');return}
+  const sb=$("sign");if(sb){sb.disabled=true;sb.textContent="等待錢包確認…"}
+  try{
+    await ensureBaseChain(false);
+    let i=0;
+    for(const c of calls){i++;
+      $("planOut").insertAdjacentHTML("beforeend",'<p class="mut">第 '+i+'/'+calls.length+' 筆：請在錢包視窗確認簽名…</p>');
+      const tx=await provider.request({method:"eth_sendTransaction",
+        params:[{from:$("addr").value.trim(),to:c.to,value:"0x"+BigInt(c.value||"0").toString(16),data:c.data}]});
+      $("planOut").insertAdjacentHTML("beforeend",'<p class="mut">第 '+i+' 筆已送出 '+esc(tx)+'</p>');
+    }
+    $("planOut").insertAdjacentHTML("beforeend",'<p class="mut">全部送出。請在錢包或 BaseScan 確認交易狀態。</p>');
+  }catch(e){
+    $("planOut").insertAdjacentHTML("beforeend",'<p class="mut">簽名未完成：'+esc(e?.message||e)+'。已送出的交易不受影響，可重新按簽名繼續。</p>');
+  }finally{if(sb){sb.disabled=false;sb.textContent="在錢包簽名送出（逐筆）"}
+    $("planOut").scrollIntoView({behavior:"smooth",block:"nearest"})}}
 </script></body></html>`;
 
 export default {
   async fetch(request, env, ctx) {
+    ALCHEMY_KEY = (env && env.ALCHEMY_API_KEY) || null;
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, "") || "/";
 
@@ -3452,7 +4213,7 @@ export default {
       return json({
         service: "groundmemo",
         description:
-          "Pre-transaction due-diligence API for AI agents on Base: Solana/Base token memos, x402 seller checks, npm package supply-chain checks, Base Earn vault checks, EIP-712 signature explainer, pre-signing transaction simulation, allowance checks. Free tier: risk score, top red flags, basic fields, source trace. Paid full token memo US$0.05, paid full seller/package/earn/sign/simulate/allowance check US$0.01, via x402 (Base USDC).",
+          "Pre-transaction due-diligence API for AI agents on Base: Solana/Base token memos, x402 seller checks, npm package supply-chain checks, Base Earn vault checks, EIP-712 signature explainer, pre-signing transaction simulation, allowance, portfolio X-ray, rebalance drift, spend-limit guardrail and quote/slippage checks. Free tier: risk score, top red flags, basic fields, source trace. Paid full token memo US$0.05, paid full seller/package/earn/sign/simulate/allowance/portfolio/rebalance/guardrail/quote check US$0.01, via x402 (Base USDC).",
         usage: {
           free_memo: "GET /api/memo/<solana_mint>",
           also: "GET /memo?mint=<solana_mint>",
@@ -3475,16 +4236,28 @@ export default {
           simulate_check_full: "GET /api/simulate/check/full?to=<contract>&data=<0x_calldata> (x402 v2 US$0.01; unpaid returns 402)",
           allowance_check_free: "GET /api/allowance/check?owner=<wallet>&spender=<contract> (ERC-20 + Permit2 allowance; token defaults to Base USDC)",
           allowance_check_full: "GET /api/allowance/check/full?owner=<wallet>&spender=<contract> (x402 v2 US$0.01; unpaid returns 402; unsigned revoke plan)",
+          portfolio_check_free: "GET /api/portfolio/check?address=<wallet> (Base wallet X-ray: holdings, concentration, idle USDC)",
+          portfolio_check_full: "GET /api/portfolio/check/full?address=<wallet> (x402 v2 US$0.01; unpaid returns 402)",
+          rebalance_check_free: "GET /api/rebalance/check?holdings=USDC:600,WETH:400&targets=USDC:50,WETH:50 (allocation drift)",
+          rebalance_check_full: "GET /api/rebalance/check/full?holdings=USDC:600,WETH:400&targets=USDC:50,WETH:50 (x402 v2 US$0.01; unpaid returns 402)",
+          guardrail_check_free: "GET /api/guardrail/check?amount_usd=50&single_limit_usd=100&daily_limit_usd=200&daily_spent_usd=0 (spend-limit pass/block)",
+          guardrail_check_full: "GET /api/guardrail/check/full?amount_usd=50&single_limit_usd=100&daily_limit_usd=200 (x402 v2 US$0.01; unpaid returns 402)",
+          quote_check_free: "GET /api/quote/check?token_in=<contract>&token_out=<contract>&amount_in=100 (quote/slippage sanity)",
+          quote_check_full: "GET /api/quote/check/full?token_in=<contract>&token_out=<contract>&amount_in=100 (x402 v2 US$0.01; unpaid returns 402)",
           example_base_usdc: X402_ASSET,
         },
         paid_full_memo: paidInfo(),
-        data_sources: ["rugcheck (solana)", "dexscreener", "goplus", "base_rpc (base)", "cdp_discovery + live 402 probe (seller check)", "npm_registry + deps.dev + osv.dev (package check)", "base_earn_api api.base.org + merkl api.merkl.xyz (earn check)", "base_rpc eth_call/eth_estimateGas/eth_getCode (sign/simulate/allowance checks)"],
+        data_sources: ["rugcheck (solana)", "dexscreener", "goplus", "base_rpc (base)", "cdp_discovery + live 402 probe (seller check)", "npm_registry + deps.dev + osv.dev (package check)", "base_earn_api api.base.org + merkl api.merkl.xyz (earn check)", "base_rpc eth_call/eth_estimateGas/eth_getCode (sign/simulate/allowance checks)", "base_rpc balanceOf + dexscreener prices (portfolio/quote checks)", "local calculation (rebalance/guardrail checks)"],
         seller_check: sellerPaidInfo(),
         package_check: packagePaidInfo(),
         earn_check: earnPaidInfo(),
         sign_check: signPaidInfo(),
         simulate_check: simPaidInfo(),
         allowance_check: allowancePaidInfo(),
+        portfolio_check: portfolioPaidInfo(),
+        rebalance_check: rebalancePaidInfo(),
+        guardrail_check: guardrailPaidInfo(),
+        quote_check: quotePaidInfo(),
         base_paid_full_memo: basePaidInfo(),
         disclaimer: DISCLAIMER,
       });
@@ -3518,6 +4291,43 @@ export default {
       if (path.endsWith("/full")) return paidMemo(request, env || {}, v, "allowance");
       const data = await allowanceCheckData(v);
       if (data.error) return json({ error: "all_sources_unavailable", sources: data.sources, message: "Base RPC unavailable. Try again later; no fee was charged.", disclaimer: TX_DISCLAIMER }, 502);
+      return json(data.free);
+    }
+
+    // P0 交易生命週期四店 (2026-12-23): 持倉 X 光 / 再平衡 / 守門 / 報價
+    if (path === "/api/portfolio/check/full" || path === "/api/portfolio/check") {
+      const v = validatePortfolioInput(url.searchParams);
+      if (v.error)
+        return json({ error: v.error, message: v.message, usage: "GET /api/portfolio/check?address=<wallet>[&tokens=<comma_contracts>] (free); /api/portfolio/check/full?... (x402 US$0.01)" }, 400, NO_STORE);
+      if (path.endsWith("/full")) return paidMemo(request, env || {}, v, "portfolio");
+      const data = await portfolioCheckData(v);
+      if (data.error) return json({ error: "all_sources_unavailable", sources: data.sources, message: "Base RPC unavailable. Try again later; no fee was charged.", disclaimer: TX_DISCLAIMER }, 502);
+      return json(data.free);
+    }
+    if (path === "/api/rebalance/check/full" || path === "/api/rebalance/check") {
+      const v = validateRebalanceInput(url.searchParams);
+      if (v.error)
+        return json({ error: v.error, message: v.message, usage: "GET /api/rebalance/check?holdings=USDC:600,WETH:400&targets=USDC:50,WETH:50 (free); /api/rebalance/check/full?... (x402 US$0.01)" }, 400, NO_STORE);
+      if (path.endsWith("/full")) return paidMemo(request, env || {}, v, "rebalance");
+      const data = await rebalanceCheckData(v);
+      if (data.invalid) return json({ error: data.invalid, message: "Holdings total must be > 0. No fee was charged.", disclaimer: TX_DISCLAIMER }, 400, NO_STORE);
+      return json(data.free);
+    }
+    if (path === "/api/guardrail/check/full" || path === "/api/guardrail/check") {
+      const v = validateGuardrailInput(url.searchParams);
+      if (v.error)
+        return json({ error: v.error, message: v.message, usage: "GET /api/guardrail/check?amount_usd=50&single_limit_usd=100&daily_limit_usd=200&daily_spent_usd=0 (free); /api/guardrail/check/full?... (x402 US$0.01)" }, 400, NO_STORE);
+      if (path.endsWith("/full")) return paidMemo(request, env || {}, v, "guardrail");
+      const data = await guardrailCheckData(v);
+      return json(data.free);
+    }
+    if (path === "/api/quote/check/full" || path === "/api/quote/check") {
+      const v = validateQuoteInput(url.searchParams);
+      if (v.error)
+        return json({ error: v.error, message: v.message, usage: "GET /api/quote/check?token_in=<contract>&token_out=<contract>&amount_in=100 (free); /api/quote/check/full?... (x402 US$0.01)" }, 400, NO_STORE);
+      if (path.endsWith("/full")) return paidMemo(request, env || {}, v, "quote");
+      const data = await quoteCheckData(v);
+      if (data.error) return json({ error: "all_sources_unavailable", sources: data.sources, message: "Price sources unavailable. Try again later; no fee was charged.", disclaimer: TX_DISCLAIMER }, 502);
       return json(data.free);
     }
 
@@ -3612,6 +4422,6 @@ export default {
       return json(data.free);
     }
 
-    return json({ error: "not_found", usage: "GET /api/memo/<solana_mint>, /api/base/memo/<contract>, /api/seller/check?url=<service>, /api/package/check?ecosystem=npm&name=<package>, /api/earn/check?asset=USDC, /api/sign/check?payload=<b64url>, /api/simulate/check?to=&data=, /api/allowance/check?owner=&spender= (free); same paths with /full (x402 paid US$0.01, token memos US$0.05)" }, 404);
+    return json({ error: "not_found", usage: "GET /api/memo/<solana_mint>, /api/base/memo/<contract>, /api/seller/check?url=<service>, /api/package/check?ecosystem=npm&name=<package>, /api/earn/check?asset=USDC, /api/sign/check?payload=<b64url>, /api/simulate/check?to=&data=, /api/allowance/check?owner=&spender=, /api/portfolio/check?address=, /api/rebalance/check?holdings=&targets=, /api/guardrail/check?amount_usd=&single_limit_usd=&daily_limit_usd=, /api/quote/check?token_in=&token_out=&amount_in= (free); same paths with /full (x402 paid US$0.01, token memos US$0.05)" }, 404);
   },
 };
