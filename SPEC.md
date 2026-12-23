@@ -9,6 +9,7 @@
 - 階段 2：x402 付費完整版，測試網跑通後上 Base 主網，失敗不收費，登記 agent 目錄。
 - 階段 3：推廣驗證，拿到第一筆外部收入或明確失敗訊號。
 - 階段 4：複製分店（換題材共用管線）。分店 1（2026-12-22）：Base 代幣盡調，免費 `GET /api/base/memo/<合約>` + 付費 `GET /api/base/memo/full/<合約>`，同 x402 管線、同收款地址；風險分數透明加總制。MCP 入口：遠端 `POST /mcp` + repo `mcp/` 本機 stdio 版，免費工具引流、付費走 x402。
+- 交易前雙店（2026-12-22 使用者核准，各 US$0.01）：A 店 x402 賣家盡調，免費 `GET /api/seller/check?url=<服務>` + 付費 `GET /api/seller/check/full?url=<服務>`（live 402 與 CDP 目錄交叉比對）；B 店套件供應鏈盡調，免費 `GET /api/package/check?ecosystem=npm&name=<套件>`（可選 `version`）+ 付費 `GET /api/package/check/full?...`，資料源 OSV.dev + npm registry + deps.dev（免費免 key、固定官方 host），先只做 npm。兩店共用 x402 管線與收款地址，免費版分數+前三紅旗、付費版全部紅旗+逐項理由+來源追溯，單源失敗降級標明。
 
 ## 資料來源（免費三源）
 - RugCheck API：風險分數、risks、LP 鎖定比例。注意其分數高=危險。
