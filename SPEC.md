@@ -29,3 +29,9 @@
 ## 部署
 - Cloudflare Worker，名稱固定 `groundmemo-muse`（與帳號內原有其他 AI 的資源區隔，原有資源只看不動）。
 - 程式碼在 repo 的 `worker/` 目錄，部署版與 repo 版一致。
+
+## 交易安全三件套（2026-12-23，Base only，各 US$0.01）
+- 簽名解讀：免費 `GET /api/sign/check?payload=<base64url JSON typed data>` + 付費 `/full`；解 Permit/TransferWithAuthorization/Permit2，查 chainId、verifyingContract、spender 合約/EOA、無限授權與到期紅旗。
+- 簽名前模擬：免費 `GET /api/simulate/check?to=&data=[&from=&value=]` + 付費 `/full`；eth_call + eth_estimateGas、revert 解碼、selector/參數解讀；公開 RPC 無 trace，限制須揭露。
+- Allowance 檢查：免費 `GET /api/allowance/check?owner=&spender=[&token=預設 Base USDC]` + 付費 `/full`；ERC-20 + Permit2 allowance、餘額對照、未簽名撤銷包（用戶自簽）。
+- Base RPC 備援：mainnet.base.org 限流時依序試 publicnode/llamarpc/1rpc，循序呼叫避免並行限流；JSON-RPC revert 視為真實答案不換節點。
