@@ -116,3 +116,10 @@
 - 部署 groundmemo-muse（KV 分段 staging 組裝，因單參數 128k 上限；staging 已刪），ALCHEMY/CDP secrets 全保留，核准通過。線上驗證：tx/bundle 免費 200、付費未付款 402 金額正確、假簽名 402 invalid_exact_evm_payload_signature 不結算、MCP 16 工具與未付款挑戰形狀正確、/earn 200（前端未動）。
 - 收款累計 0.24 USDC（實查收款地址餘額），全自付、尚無外部付費。現在共十四間店（十二間＋tx＋bundle）。
 - 目錄同步實查（2026-12-23）：Bazaar search 目前只索引 Solana/Base/Earn 三資源；seller/package/sign/simulate/allowance/P0 四店/tx/bundle 尚未出現在 search（結算時 bazaar 回 processing，索引非同步，待再查）。Agentic.Market 公開搜尋查不到 GroundMemo 專頁、x402scan 公開搜尋查不到、Glama 公開搜尋仍查不到 groundmemo（claim 待同步出現後使用者本人登入）。保活：最近結算 2026-12-23，30 天移除風險暫無。
+
+## P1 四店＋推廣包（2026-12-23 上線，feature/p1-shops-promotion）
+- 新四店：動能過熱 `/api/momentum/check?token=`、DCA 計畫包 `/api/dca/check?amount_usd=&periods=&interval_days=`（amount_usd 為總預算）、簡報打包 `/api/briefing/check?address=`、觀察清單快照 `/api/watchlist/check?tokens=`；免費簡版＋付費完整版各 US$0.01。現在共十八間店。既有十四間＋新四間目錄描述全改「Use this when…」開頭＋agent/pre-trade/check before 關鍵字（353–423 字元）。
+- discovery 更新 openapi 0.10.0（36 路徑）/well-known（18 資源）/llms/root；MCP 20 工具（新增四免費工具，full_check kind 擴至 18）。
+- 部署 groundmemo-muse（KV 分段 staging 組裝，staging 已刪；核准卡已核准通過），ALCHEMY/CDP secrets 全保留。線上驗證：四店免費 200、付費未付款 402 金額 10000/payTo/Builder Code/payment-identifier/bazaar 齊全、假簽名 402 不結算、Earn 免費 200、/earn 200（前端未動）。
+- 代理錢包自付首筆結算各 US$0.01：momentum tx 0x1a340e09c082c4183e0fa88d544a85b4fa46be55e859327605dbc9357e314a28、dca tx 0xfd23f8d874d603f4bd5dc510de62a4f752b69c5ce2fd17b9d5a51fb3c08618f6、briefing tx 0x01cec19a6f6f4206148ddd93c5a10008e0fc66e3feff1266f6827fb1f7dd2a80、watchlist tx 0x59fc7dc39d8e54c1fc3d1d5563e85acaac00f8414a416fd8161948544d8f96b1。收款累計 0.28 USDC（實查收款地址餘額），全自付、尚無外部付費。
+- 推廣包 promotion-pack-2026-12-23.md：GitHub README 草稿（已更新十八間 live 並推上 repo，舊 hackathon 段保留）、X 三版草稿（不發等使用者確認）、awesome-x402 更新草稿（fork 403/issue 核准逾時，推薦手動 fork+PR）、目錄狀態清單與保活（30 天無結算移除，最近結算 2026-12-23）、MCP 描述優化候選。目錄索引待結算後同步再查，不宣稱已索引。
