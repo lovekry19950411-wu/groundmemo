@@ -48,3 +48,9 @@
 
 ## 待辦想法（先不要開坑）
 - 錢包持倉風險掃描、B20 穩定幣（有收入後再評估）。
+
+## Earn 檢查分店（2026-12-23 上線）
+- 免費 `GET /api/earn/check`、付費 `GET /api/earn/check/full` US$0.01，Base Earn API + Merkl 獎勵（24h 平均慣例，不用 spot APR），付費帶 address+amount 回未簽名 deposit plan（Builder Code 歸因，用戶自簽，不保管，目前不收 referral fee 並揭露）。
+- 部署 groundmemo-muse，secrets 保留；線上免費 200（steakUSDC APY 3.37%、TVL US$22、風險分 45、Merkl no_direct_campaign 誠實標明）、付費未付款 402。
+- 代理錢包自付首筆結算 US$0.01 成功 tx 0x46f3b6376556c686708e624958747bc4ca4393d74a3fa15a056dd92710b3aa8d，收款累計 0.13 USDC，尚無外部付費。
+- Morpho Actions key 已申請等回覆；CDP Onramp 入金→Earn 一條龍記為後續（台灣可用性/規則未查，先不做）。
