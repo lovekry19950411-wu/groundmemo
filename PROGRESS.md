@@ -1,6 +1,8 @@
 # 進度（PROGRESS）
 
 ## 現在在哪
+- 後端 x402 一條龍整合（2026-12-23）：使用者指示前端停、交其他 AI 堪用即可，後端專攻 AI 市場。整合付款/錢包/CDP/Alchemy/Morpho/Onramp/限額/簽名/結算全部資料存 `backend-onestop.md`：十二間店＋x402 收款＋Alchemy RPC＋CDP facilitator 中段已通，缺口在 CDP 非託管錢包（卡 wallet secret）、Onramp 開通、Morpho key 核准、交易後驗證店、第一筆外部付費。下一步優先序：MCP `_meta` 協議對齊→目錄同步保活→交易後驗證店→打包檢查。未花錢、未動前端。
+- Alchemy x402 相容驗證 + MCP 唯讀 wrapper（2026-12-23，未花錢未 auth）：`@alchemy/cli` 0.31.0 `--estimate` 實測十二間店付費 URL 全 eligible=true（v2/exact/eip155:8453/USDC，direct exact 非 Gateway），買家用 Alchemy CLI 可直接買、不用改店。Alchemy MCP wrapper 裝在 `~/workspace/custom-connectors/custom.alchemy/`（唯讀白名單、封鎖管理/贊助/airdrop/get_app），OAuth 尚未連接、未登入探測 403，等使用者本人授權。Skills `--list` 實測共 6 個，全裝含 agentic-gateway 付費自動續購與 opensea 交易，建議只挑 alchemy-api（+alchemy-mcp）選擇性安裝。細節 `alchemy-x402.md`。
 - Alchemy RPC 接上（2026-12-23）：使用者把 `ALCHEMY_API_KEY` 放進 groundmemo-muse Secret；worker 改 Alchemy Base RPC 第一順位、公開 RPC 備援，部署只動 groundmemo-muse、secrets 全保留（ALCHEMY/CDP 兩把）。線上驗證八間店免費全 200、付費未付款全 402，無 502，Base memo 連打三次 200。key 值未讀未記錄。
 - A+B 雙店已上線並首筆結算（2026-12-23）：A 店賣家盡調（免費 `/api/seller/check?url=`、付費 `/api/seller/check/full?url=` US$0.01）與 B 店套件供應鏈盡調（免費 `/api/package/check?ecosystem=npm&name=`、付費 `/api/package/check/full?...` US$0.01）部署到 groundmemo-muse，secrets 保留。線上驗證：兩店免費 200（seller 查外部 x402 服務 is_x402=true；package 查 lodash 分數 0、舊版 4.17.20 分數 55、OSV 線上 ok 抓到 4 個漏洞）、付費未付款 402 金額 10000/payTo 正確、假簽名 402 `invalid_exact_evm_payload_signature` 不結算、Solana 免費 200、Base 免費重試 200 分數 0。代理錢包各付 US$0.01 首筆結算成功：A 店 tx 0xa51d90a2ada6c0ed7636f48c91f1dd2139a4a6a7af25376881986251d32cfdba、B 店 tx 0x561e8094eb958237ff2e9b27c816f8d6b491f0d0625be2265fee157252925c5b，代理錢包剩 0.88 USDC、收款累計 0.12 USDC。CDP discovery 當下尚未索引兩個新資源（索引約需時間，待再查）。
 - B 店套件供應鏈盡調本機完成（2026-12-22，未部署、未 commit、未花錢）：`worker/worker.js` 新增免費 `GET /api/package/check?ecosystem=npm&name=<套件>`（可選 `version`，分數+前三紅旗）與付費 `GET /api/package/check/full?...`（x402 US$0.01，沿用 A 店付款骨架 `kind="package"`、同收款地址、Builder Code 不變）。資料源只打固定官方 host：OSV.dev 漏洞查詢、npm registry（版本/license/maintainers 數/deprecated/dist.tarball host/install scripts）、deps.dev（發布時間/版本歷史/傳遞依賴數），全免費免 key；單源失敗降級標明（`sources` + `degraded_sources` + 免費版可見的降級紅旗），不整支掛。輸入嚴格驗證：ecosystem 白名單先只 npm（其餘 400）、套件名格式/長度 214、version 需 semver；不接受任意 URL，無 SSRF 面。付費版含全部紅旗、逐項評分理由、漏洞明細摘要（OSV id/嚴重度/修復版本）、套件與版本歷史明細、來源追溯；附非投資/非安全保證聲明。同步更新 root 說明、`/openapi.json`（版本 0.5.0）、`/.well-known/x402`、`/llms.txt`、MCP（新增免費工具 `groundmemo_package_check`，paid info 工具加 seller/package 選項）。SPEC 補交易前雙店規格、DECISIONS 加雙店各 US$0.01 一行。
@@ -90,3 +92,27 @@
 - 部署 groundmemo-muse（只動它，ALCHEMY/CDP secrets 全保留，核准通過）；線上驗證四店免費 200、付費未付款 402 金額 10000/payTo/Builder Code 正確、假簽名 402 不結算、既有 Earn/allowance 免費 200 未受影響。
 - 代理錢包自付首筆結算各 US$0.01：portfolio tx 0x0865561b7e5c7338bace568dfdec7bd796c8eb5c80839b4aea1d56b13e772cf0、rebalance tx 0xcf9fd8d7d057e875ec40845d933672d8c5a71bb757035dadf1f36a7c4c77a563、guardrail tx 0x648c1587b20572c2fb900371ab6da66fccacb0470456e1eead2da64d5f6ecdf9、quote tx 0x74e5c57a2bc2d1ed33839414812b9307232d49d326e9be72cbc66cfee4e5b99d。收款累計 0.20 USDC，尚無外部付費（皆自付，講實話）。
 - 現在共十二間店；目錄索引待結算後同步再查。
+
+## /earn UI 對齊星空海報＋中英雙版（2026-12-23 上線）
+- 使用者嫌頁面質感跟影片有落差：照星空海報重做 hero——金色軌道 G 標誌、GroundMemo serif 大字、EARN·FINANCE·CLARITY 字距標籤、大星球（372px、邊緣光暈、城市燈火點、黃道環＋星座符號＋星座線）、白卡壓住星球（Check before you deposit、TODAY 膠囊、APY/RISK 大號 serif 數字、sparkline、風險滑桿）、發光膠囊 CTA「Explore your chart →」。檢查後 hero APY/RISK 即時更新真實數據。
+- 英文版為預設，右上「中文/EN」切換全頁文案（含動態狀態訊息），localStorage 記住選擇。
+- 部署 groundmemo-muse（只動它，ALCHEMY/CDP secrets 全保留，核准通過）；線上驗證 /earn 200 新版（34086 bytes，傳播延遲約數秒）、免費檢查 200（risk 45）、付費未付款 402。截圖需瀏覽器端確認（本機無 chromium）。
+
+## CDP MCP（2026-12-23）
+- CDP Docs MCP 已裝唯讀 custom.cdp-docs（https://docs.cdp.coinbase.com/mcp，免 key，白名單 search/filesystem，封鎖 submit_feedback），實測 search 正常。
+- CDP CLI MCP 評估存 cdp-mcp.md：錢包/簽名/Policy/Onramp/x402 全套，值得裝但需使用者本人產生 wallet secret（不貼聊天）並先設限額 Policy；未裝、未花錢，待決策。
+
+## /earn 特效 UI 對齊影片（2026-12-23 上線）
+- 找到落差真因：上一版 hero 標記（gmark/wordmark/herocard/cta 等）已加進 HTML，但對應 CSS 整段缺失，畫面等於沒排版。
+- 補全並升級特效：canvas 星空流動（星點上漂+閃爍+十字星芒+滑鼠視差）＋流星、星雲光暈漂移、大星球（372px、城市燈火點、邊緣光暈呼吸、黃道環 140 秒緩轉、星座線描繪）、白卡壓星球下緣浮現＋桌面 3D tilt、APY/RISK 數字滾動（count-up）、sparkline 描繪、風險滑桿動畫、CTA 發光脈動＋流光掃過、卡片捲動浮現（IntersectionObserver）、按鈕流光 hover；prefers-reduced-motion 關閉動畫。載入自動跑免費檢查，hero 數字即時滾動到真實值。中英雙版切換保留。
+- 部署 groundmemo-muse（只動它，ALCHEMY_API_KEY＋CDP 兩把 secrets 部署前後都在，核准通過）。
+
+## 協議對齊＋交易後驗證＋打包檢查（2026-12-23 上線，feature/protocol-tx-bundle）
+- MCP x402 對齊：付費工具 `groundmemo_full_check`（kind+params，16 工具）；未付款回 isError＋structuredContent/content 同一份 PaymentRequired（bazaar input type=mcp、toolName），付款放 `params._meta["x402/payment"]`，收據回 `result._meta["x402/payment-response"]`。免費 tx/bundle 工具同步新增。MCP bundle 自付結算實測全 loop 通。
+- payment-identifier optional：402 全店宣告；同 id＋同指紋（條款/資源/付款人）15 分鐘 KV 快取回播不重複結算（X-Idempotent-Replay），同 id 不同請求 409，格式錯誤 400，無 id 照常。實測：tx 自付→重播同 tx 不再扣→換 hash 同 id 回 409。
+- 交易後驗證店：免費 `/api/tx/check?hash=`、付費 `/full` US$0.01；狀態/確認數/gas 費/Transfer+Approval 解碼/預期比對/verdict。首筆自付結算 tx 0x5591950786227c9336f25d0248c3edc42895542083190e968b7c0b69764b5eca。
+- 打包檢查 bundle：免費 `/api/bundle/check?address=`、付費 `/full` US$0.03；portfolio+earn 必跑，allowance/guardrail/quote 選配，單段失敗降級標明、全段失敗才不結算，combined verdict。經 MCP 付費工具首筆自付結算 tx 0xe0a32c727f5f7afae2811df09045c807f934b913b1c52a3286771582a86010e3。
+- discovery 更新 openapi 0.9.0（28 路徑）/well-known（14 資源）/llms/root；402 resource 補 tags/iconUrl；結算回應帶回 facilitator EXTENSION-RESPONSES（本次兩筆 bazaar status=processing）。
+- 部署 groundmemo-muse（KV 分段 staging 組裝，因單參數 128k 上限；staging 已刪），ALCHEMY/CDP secrets 全保留，核准通過。線上驗證：tx/bundle 免費 200、付費未付款 402 金額正確、假簽名 402 invalid_exact_evm_payload_signature 不結算、MCP 16 工具與未付款挑戰形狀正確、/earn 200（前端未動）。
+- 收款累計 0.24 USDC（實查收款地址餘額），全自付、尚無外部付費。現在共十四間店（十二間＋tx＋bundle）。
+- 目錄同步實查（2026-12-23）：Bazaar search 目前只索引 Solana/Base/Earn 三資源；seller/package/sign/simulate/allowance/P0 四店/tx/bundle 尚未出現在 search（結算時 bazaar 回 processing，索引非同步，待再查）。Agentic.Market 公開搜尋查不到 GroundMemo 專頁、x402scan 公開搜尋查不到、Glama 公開搜尋仍查不到 groundmemo（claim 待同步出現後使用者本人登入）。保活：最近結算 2026-12-23，30 天移除風險暫無。
