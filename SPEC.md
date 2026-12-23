@@ -64,3 +64,10 @@
 - 獎勵領取檢查：免費 `GET /api/rewards/check?address=`＋付費 `/full`；重用 Merkl user rewards（claimable=活根累計−已領、pending 分開不算 claimable、proof 不轉交），加領取 gas 估計（假設 150k gas、L1 fee 不含）對 claimable 價值比較。Merkl 失敗免費版降級 200、付費版不結算；無獎勵回 200 零值（掃描結果本身交付）。
 - 四店沿用既有付款骨架：KIND_001（10000 atomic）、Builder Code、payment-identifier、bazaar discovery（Use this when…開頭、388–418 字元）、MCP `groundmemo_full_check` kind 擴充（gas/contract/counterparty/rewards）＋四個 MCP 免費工具（共 24 工具）、discovery（OpenAPI 0.11.0、44 路徑、/.well-known/x402 22 資源、llms.txt、root、agent-registration）。現在共二十二間店。
 - 本次不花錢：不做代理錢包自付結算；首筆結算待使用者授權，目錄索引需結算觸發、未結算前不宣稱已索引。
+
+## 高頻資料三店＋gas 降價（2026-12-23，各 US$0.002）
+- 需求實查（demand.md）：Bazaar 真需求是便宜高頻基礎資料（gas 25 人、代幣價 12 人、天氣 23 人，價格中位 US$0.002）；檢查型低頻。補三間高頻店並把 gas 由 US$0.01 降 US$0.002（2000 atomic，KIND_0002）。
+- 代幣即時價 price：免費 `GET /api/price/check?token=<Base合約或ETH/USDC/WETH/cbETH/cbBTC>`＋付費 `/full`；DexScreener 最高流動性池價格、5m/1h/6h/24h 變化、流動性、量、買賣筆數、FDV/市值、低流動性/大漲跌紅旗；付費版逐池明細。無池免費版降級 200（價格 null 標明）、付費版不結算。
+- 天氣 weather：免費 `GET /api/weather/check?city=<城市>` 或 `?lat=&lon=`＋付費 `/full`；Open-Meteo 免 key（geocoding＋forecast），目前溫度/體感/濕度/風/降雨/天氣狀況；付費版未來 24 小時逐時＋7 天逐日與降雨機率。城市查無 404 不結算；來源失敗降級標明、付費不結算。非安全決策依據，文案明說。
+- 預測市場 prediction：免費 `GET /api/prediction/check[?q=<關鍵字>&limit=1-10]`＋付費 `/full`；Polymarket Gamma 免 key，關鍵字搜尋或 24h 量排行，結果價格/隱含機率、流動性、量、到期日、結算來源。賠率是市場價格會變會錯，非投資建議、不推薦下注。來源失敗降級標明、付費不結算。
+- 三店沿用付款骨架：Builder Code、payment-identifier、bazaar discovery（Use this when…）、MCP 免費工具三個（共 27 工具）＋`groundmemo_full_check` kind 擴充、discovery（OpenAPI 0.12.0、50 路徑、/.well-known/x402 25 資源、llms.txt、root）。現在共二十五間店。前端 /earn 不動。
