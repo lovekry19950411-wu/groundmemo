@@ -1,6 +1,7 @@
 # 進度（PROGRESS）
 
 ## 現在在哪
+- Alchemy RPC 接上（2026-12-23）：使用者把 `ALCHEMY_API_KEY` 放進 groundmemo-muse Secret；worker 改 Alchemy Base RPC 第一順位、公開 RPC 備援，部署只動 groundmemo-muse、secrets 全保留（ALCHEMY/CDP 兩把）。線上驗證八間店免費全 200、付費未付款全 402，無 502，Base memo 連打三次 200。key 值未讀未記錄。
 - A+B 雙店已上線並首筆結算（2026-12-23）：A 店賣家盡調（免費 `/api/seller/check?url=`、付費 `/api/seller/check/full?url=` US$0.01）與 B 店套件供應鏈盡調（免費 `/api/package/check?ecosystem=npm&name=`、付費 `/api/package/check/full?...` US$0.01）部署到 groundmemo-muse，secrets 保留。線上驗證：兩店免費 200（seller 查外部 x402 服務 is_x402=true；package 查 lodash 分數 0、舊版 4.17.20 分數 55、OSV 線上 ok 抓到 4 個漏洞）、付費未付款 402 金額 10000/payTo 正確、假簽名 402 `invalid_exact_evm_payload_signature` 不結算、Solana 免費 200、Base 免費重試 200 分數 0。代理錢包各付 US$0.01 首筆結算成功：A 店 tx 0xa51d90a2ada6c0ed7636f48c91f1dd2139a4a6a7af25376881986251d32cfdba、B 店 tx 0x561e8094eb958237ff2e9b27c816f8d6b491f0d0625be2265fee157252925c5b，代理錢包剩 0.88 USDC、收款累計 0.12 USDC。CDP discovery 當下尚未索引兩個新資源（索引約需時間，待再查）。
 - B 店套件供應鏈盡調本機完成（2026-12-22，未部署、未 commit、未花錢）：`worker/worker.js` 新增免費 `GET /api/package/check?ecosystem=npm&name=<套件>`（可選 `version`，分數+前三紅旗）與付費 `GET /api/package/check/full?...`（x402 US$0.01，沿用 A 店付款骨架 `kind="package"`、同收款地址、Builder Code 不變）。資料源只打固定官方 host：OSV.dev 漏洞查詢、npm registry（版本/license/maintainers 數/deprecated/dist.tarball host/install scripts）、deps.dev（發布時間/版本歷史/傳遞依賴數），全免費免 key；單源失敗降級標明（`sources` + `degraded_sources` + 免費版可見的降級紅旗），不整支掛。輸入嚴格驗證：ecosystem 白名單先只 npm（其餘 400）、套件名格式/長度 214、version 需 semver；不接受任意 URL，無 SSRF 面。付費版含全部紅旗、逐項評分理由、漏洞明細摘要（OSV id/嚴重度/修復版本）、套件與版本歷史明細、來源追溯；附非投資/非安全保證聲明。同步更新 root 說明、`/openapi.json`（版本 0.5.0）、`/.well-known/x402`、`/llms.txt`、MCP（新增免費工具 `groundmemo_package_check`，paid info 工具加 seller/package 選項）。SPEC 補交易前雙店規格、DECISIONS 加雙店各 US$0.01 一行。
   - 本機驗證（node 直接呼叫 handler，測試腳本在 /tmp，未進 repo）：共 40 項全過。免費版 lodash 200（resolved 4.18.1、分數 0、MIT、maintainers 3、117 個版本、傳遞依賴 0；OSV 本機 POST 被沙盒出口政策擋回 403，已降級標明 `known_vulnerability_count: null` + 降級紅旗，不假裝乾淨——OSV GET 查得到真實紀錄，403 是本機沙盒不是 OSV 本身，Worker 線上出口不受此限）；`@types/node` 200 分數 10；不存在套件 404 `package_not_found`、不存在版本 404 `version_not_found`；pypi/路徑穿越/URL 當套件名/壞 version/缺 name 全回 400。付費未付款 402：金額 10000、payTo 正確、Builder Code `bc_avoov9dz`、Bazaar extension 帶 package 輸入。假簽名（payTo 不符）在打 facilitator 前回 402 不結算；假簽名（條款相符）本機無 CDP secret 回 502 `facilitator_unavailable`、無 PAYMENT-RESPONSE、未交付未結算（真實 `invalid_exact_evm_payload_signature` 需部署後有 secret 才能驗，同 A 店）。Mock OSV + mock facilitator（本機假 key、無真錢）驗付費完整版：lodash@4.17.20 免費版分數 40、`known_vulnerabilities` 紅旗；付費版 200，漏洞明細 GHSA-35jh-r3h4-6jhm / CVE-2021-23337 / HIGH / 修復版本 4.17.21，全部紅旗+理由+4 源追溯+收據金額 10000 齊全。既有路由未壞：Solana 免費 200 分數 1、Base 免費 200 分數 0、seller 免費 200、Solana/Base 付費未付款 402 金額 50000、seller 付費未付款 402 金額 10000。
@@ -69,3 +70,23 @@
 - 修 Base RPC 限流：備援節點 + 循序呼叫 + 重試（先前付費模擬/allowance 回 502 未結算不收費，修後成功）。
 - 代理錢包自付首筆結算各 US$0.01：sign tx 0x2a7ab02759c618e5cd6690a5c528b07f36fc67f8e9c60802cacf1da2580c1fa0、simulate tx 0xffd06f535efbf2d917166337815d5fa5358489dafa50c5edf81ae5c594c020d4、allowance tx 0x28850730b74be60e56b2f5e2ad0e5ae108ff4beb74191afde1b0b7f1ed187ca1。收款累計 0.16 USDC，尚無外部付費。
 - 目錄：Bazaar 索引待結算後同步再查；Agentic.Market/x402scan 待同步。
+
+## /earn 前端改版深藍星空（2026-12-23 上線）
+- 使用者確認喜歡深藍宇宙風格：/earn 改深藍星空背景、星球+星座線、白圓角卡、優雅 serif 標題；保留信任元素（Vault 數據表、抽成/不保管揭露、FAQ、追蹤說明）。原 JS 功能（連錢包/入金/檢查/存款包/追蹤）不變。
+- 部署 groundmemo-muse（只動它，CDP secrets 保留，核准通過）；線上驗證 /earn 200 新版（12038 bytes）、Earn 免費 API 200、付費未付款 402。
+
+## /earn 連錢包沒反應修復＋質感加強（2026-12-23 上線）
+- Bug：連接過程無狀態提示、切鏈 await 卡住按鈕更新、已授權錢包不自動填地址、多錢包擴充時 window.ethereum 可能指到不回應的錢包、簽名錯誤無提示，看起來像「連了底下沒反應」。
+- 修復：EIP-6963 選錢包（MetaMask/Coinbase 優先）、連接狀態列即時提示＋45 秒逾時指引、地址自動填入、已授權錢包載入自動填、accountsChanged/chainChanged 跟隨、連接成功自動跑免費檢查；入金/檢查/存款包按鈕載入狀態＋輸入驗證＋結果捲動到可見處；簽名逐筆提示與錯誤訊息。
+- 質感：對齊宣傳影片深藍星空——雙層星點閃爍、星球光暈/軌道環/浮動動畫、星座線描繪動畫＋星點脈動、白卡漸層與分層陰影、卡片依序浮現、serif 標題字距、按鈕 hover/按壓與輸入 focus 光圈、手機版與 reduced-motion 支援。
+- 驗證：mock 錢包測試（連接填地址、自動檢查渲染、存款包、入金訊息、載入自動填）全過；部署 groundmemo-muse（只動它，ALCHEMY/CDP secrets 全保留，核准通過）；線上 /earn 200 新版、免費檢查 200、付費未付款 402、deposit-plan steakUSDC 2 calls。
+
+## Coinbase for Agents 技能盤點（2026-12-23）
+- 實查 https://www.coinbase.com/agents：官方範例含再平衡、市場感知 DCA、揭露交易提醒、持倉 X 光、晨間簡報、x402 付費數據深挖（US$1 以內）。方向與我們 x402 按次檢查一致。
+- 盤點存 coinbase-agents-skills.md：安全檢查八店已齊，缺部位/市場/限額/交易後。P0 新店優先序：持倉 X 光、再平衡偏離、限額守門、報價滑點；P1 動能過熱、DCA 計畫包、交易後驗證、簡報打包、觀察清單快照；P2 股票/新聞/代客執行/多鏈先不做。未花錢、未開店，待決策後執行。
+
+## P0 交易生命週期四店（2026-12-23 上線）
+- 持倉 X 光 `/api/portfolio/check?address=`（ETH+USDC/WETH/cbETH/cbBTC+自訂 tokens，集中度/閒置 USDC）、再平衡偏離 `/api/rebalance/check?holdings=&targets=`、限額守門 `/api/guardrail/check?amount_usd=&single_limit_usd=&daily_limit_usd=`、報價滑點 `/api/quote/check?token_in=&token_out=&amount_in=`；免費簡版＋付費完整版各 US$0.01。discovery 更新 openapi 0.8.0（24 路徑）/ well-known（12 資源）/ llms / MCP（13 工具）。
+- 部署 groundmemo-muse（只動它，ALCHEMY/CDP secrets 全保留，核准通過）；線上驗證四店免費 200、付費未付款 402 金額 10000/payTo/Builder Code 正確、假簽名 402 不結算、既有 Earn/allowance 免費 200 未受影響。
+- 代理錢包自付首筆結算各 US$0.01：portfolio tx 0x0865561b7e5c7338bace568dfdec7bd796c8eb5c80839b4aea1d56b13e772cf0、rebalance tx 0xcf9fd8d7d057e875ec40845d933672d8c5a71bb757035dadf1f36a7c4c77a563、guardrail tx 0x648c1587b20572c2fb900371ab6da66fccacb0470456e1eead2da64d5f6ecdf9、quote tx 0x74e5c57a2bc2d1ed33839414812b9307232d49d326e9be72cbc66cfee4e5b99d。收款累計 0.20 USDC，尚無外部付費（皆自付，講實話）。
+- 現在共十二間店；目錄索引待結算後同步再查。
