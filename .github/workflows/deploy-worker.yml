@@ -1,0 +1,83 @@
+name: Deploy Worker (groundmemo-muse)
+
+# Deploys worker/worker.js to the Cloudflare Worker "groundmemo-muse" only.
+# Until the owner adds CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID as GitHub
+# repository secrets, this workflow runs green and skips the deploy with a
+# notice instead of failing. No pull_request trigger: fork PRs never deploy
+# and never see secrets.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "worker/worker.js"
+      - "worker/wrangler.toml"
+      - ".github/workflows/deploy-worker.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-groundmemo-muse
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # Belt and braces: only this repo, only main.
+    if: github.repository == 'lovekry19950411-wu/groundmemo' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check deploy secrets are configured (values are never printed)
+        id: gate
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CF_TOKEN" ] || [ -z "$CF_ACCOUNT" ]; then
+            echo "::notice::Deploy skipped: CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID repository secrets are not set yet. Nothing was deployed."
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Syntax-check worker.js
+        run: node --check worker/worker.js
+
+      - name: Deploy with Wrangler (existing Worker secrets are preserved)
+        if: steps.gate.outputs.configured == 'true'
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy --config worker/wrangler.toml
+
+      - name: Verify live openapi version and free gas check
+        if: steps.gate.outputs.configured == 'true'
+        run: |
+          set -u
+          BASE="https://groundmemo-muse.lovekry19950411.workers.dev"
+          EXPECTED="$(grep -A2 'title: "GroundMemo"' worker/worker.js | grep -oE 'version: "[0-9]+\.[0-9]+\.[0-9]+"' | head -n 1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')"
+          echo "Expected openapi version from worker.js: $EXPECTED"
+          LIVE=""
+          for i in $(seq 1 12); do
+            LIVE="$(curl -fsS --max-time 15 "$BASE/openapi.json" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("info",{}).get("version",""))' 2>/dev/null || true)"
+            echo "attempt $i: live openapi version = ${LIVE:-<none>}"
+            if [ "$LIVE" = "$EXPECTED" ]; then break; fi
+            sleep 5
+          done
+          if [ "$LIVE" != "$EXPECTED" ]; then
+            echo "::error::Live openapi version '$LIVE' does not match worker.js '$EXPECTED' after deploy."
+            exit 1
+          fi
+          GAS_CODE="$(curl -sS -o /tmp/gas.json -w '%{http_code}' --max-time 20 "$BASE/api/gas/check?gas_units=150000" || echo 000)"
+          echo "Free gas check HTTP status: $GAS_CODE"
+          head -c 500 /tmp/gas.json || true
+          echo
+          if [ "$GAS_CODE" != "200" ]; then
+            echo "::error::Free gas check did not return HTTP 200."
+            exit 1
+          fi
+          echo "Verified: openapi $LIVE live, free gas check 200."
