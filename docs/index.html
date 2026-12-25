@@ -4,10 +4,8 @@
 <meta name="description" content="29 pay-per-call pre-transaction check shops for AI agents on Base: token memos, seller/package/vault/signature checks, prediction odds flow. Free preview first, full checks from US$0.002 via x402.">
 <meta name="theme-color" content="#06050a">
 <link rel="alternate" type="application/rss+xml" title="Daily Prediction Odds Movers" href="feed.xml">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#06050a;--panel:#0e0b1a;--line:rgba(168,132,255,.16);--line2:rgba(245,196,81,.24);--tx:#ece9f6;--mut:#9d96b8;--dim:#6f6890;--p:#8b5cf6;--p2:#a855f7;--g:#f5c451;--g2:#ffd86b;--gold:#eab308;--green:#22c55e;--amber:#f59e0b;--red:#ef4444;--mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;--sans:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif}
+:root{--bg:#06050a;--panel:#0e0b1a;--line:rgba(168,132,255,.16);--line2:rgba(245,196,81,.24);--tx:#ece9f6;--mut:#9d96b8;--dim:#6f6890;--p:#8b5cf6;--p2:#a855f7;--g:#f5c451;--g2:#ffd86b;--gold:#eab308;--green:#22c55e;--amber:#f59e0b;--red:#ef4444;--mono:ui-monospace,SFMono-Regular,Menlo,monospace;--sans:system-ui,-apple-system,'Segoe UI',sans-serif}
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--tx);font-family:var(--sans);line-height:1.55;-webkit-font-smoothing:antialiased;overflow-x:hidden}
 body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;background:radial-gradient(900px 500px at 15% -10%,rgba(139,92,246,.24),transparent 60%),radial-gradient(700px 420px at 95% 5%,rgba(234,179,8,.13),transparent 60%),linear-gradient(rgba(168,132,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(168,132,255,.045) 1px,transparent 1px);background-size:auto,auto,44px 44px,44px 44px}
 main,header,footer{position:relative;z-index:1}.wrap{max-width:1240px;margin:0 auto;padding:0 24px}
@@ -444,12 +442,12 @@ h2{background:linear-gradient(100deg,#fff 0%,#e9ddff 40%,#ffe7a3 100%);-webkit-b
       <div class="refout"><code id="refUrl"></code><button class="btn btn-gold btn-sm" id="refCopy">Copy</button></div>
       <div class="hint" id="refHint"></div>
       <div class="calc">
-        <div class="row"><span>Referred full prediction checks / day</span><b id="calcN">500</b></div>
-        <input type="range" id="calcRange" min="0" max="5000" step="50" value="500" aria-label="Referred calls per day">
+        <div class="row"><span>Referred full prediction checks / day</span><b id="calcN">10</b></div>
+        <input type="range" id="calcRange" min="0" max="1000" step="10" value="10" aria-label="Referred calls per day">
         <div class="row" style="margin-top:10px"><span>Price per call</span><b>US$0.002</b></div>
         <div class="row"><span>Your 30% share, per 30 days (estimate)</span></div>
         <div class="big" id="calcOut"></div>
-        <div class="hint">Arithmetic only: calls × 0.002 × 30% × 30. Not a promise of traffic or income. Payouts are batched in USDC or GMEMO.</div>
+        <div class="hint">Hypothetical arithmetic only: calls × 0.002 × 30% × 30. Current external paid volume is still tiny (see Honest numbers) — not a promise of traffic or income. Payouts are batched in USDC or GMEMO.</div>
       </div>
     </div>
   </div>
@@ -469,12 +467,12 @@ h2{background:linear-gradient(100deg,#fff 0%,#e9ddff 40%,#ffe7a3 100%);-webkit-b
   <div class="sec-head"><div><div class="kicker">Transparency</div><h2>Honest numbers &amp; limits</h2></div></div>
   <div class="honest">
     <div class="panel"><h3>Usage so far</h3><p>External paid calls so far: <strong>4 calls, 0.008 USDC total</strong> (3 external payers, one repeat purchase). Our own agent wallet's test settlements are not counted. Early and tiny — stated, not inflated.</p><p>Directory indexing (checked 2026-12-25): PayAI Bazaar 29/29 shops; CDP Bazaar 29/29 resources.</p></div>
-    <div class="panel"><h3>GMEMO token</h3><p>Base: <code>0xb200000000000000000000d4ed7f7c4ee59f9b7d</code> — issued 2026-12-24, cap 1,000,000,000, 100,000,000 minted. <strong>No liquidity pool yet</strong>; holder discounts activate after liquidity. GMEMO may go to zero; no yield is promised. Paying per call in USDC stays open to everyone.</p></div>
+    <div class="panel"><h3>GMEMO token</h3><p>Base: <code>0xb200000000000000000000d4ed7f7c4ee59f9b7d</code> — issued 2026-12-24, cap 1,000,000,000, 100,000,000 minted. <strong>No liquidity pool yet</strong>; holder discounts activate after liquidity. GMEMO may go to zero; no yield is promised. Paying per call in USDC stays open to everyone. Check a wallet free: <a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/gmemo/check">/api/gmemo/check</a> · opt-in airdrop: <a href="https://groundmemo-muse.lovekry19950411.workers.dev/airdrop">/airdrop</a>.</p></div>
     <div class="panel"><h3>Not advice</h3><p>GroundMemo never holds funds or keys and never signs for you; plans it builds are unsigned. Informational only — not investment advice and not a safety guarantee. A low score means "these risks were not detected", never "safe to buy". Prediction odds are market prices that can be wrong.</p></div>
   </div>
 </section>
 </main>
-<footer><div class="wrap"><span>Static mirror of <a href="https://groundmemo-muse.lovekry19950411.workers.dev/">groundmemo-muse.lovekry19950411.workers.dev</a> (0.15.4), 2026-12-25. If this page and the main store disagree, the main store wins.</span><span><a href="daily/">daily/</a> · <a href="daily.json">daily.json</a> · <a href="feed.xml">RSS</a> · <a href="llms.txt">llms.txt</a> · <a href="openapi.json">openapi.json</a> · <a href="agent-card.json">agent-card.json</a></span></div></footer>
+<footer><div class="wrap"><span>Static mirror of <a href="https://groundmemo-muse.lovekry19950411.workers.dev/">groundmemo-muse.lovekry19950411.workers.dev</a> (0.15.4), 2026-12-25. If this page and the main store disagree, the main store wins.</span><span><a href="daily/">daily/</a> · <a href="daily.json">daily.json</a> · <a href="feed.xml">RSS</a> · <a href="llms.txt">llms.txt</a> · <a href="openapi.json">openapi.json</a> · <a href="agent-card.json">agent-card.json</a> · jsDelivr: <a href="https://cdn.jsdelivr.net/gh/lovekry19950411-wu/groundmemo@main/docs/openapi.json">openapi</a> · <a href="https://cdn.jsdelivr.net/gh/lovekry19950411-wu/groundmemo@main/docs/llms.txt">llms</a> · <a href="https://cdn.jsdelivr.net/gh/lovekry19950411-wu/groundmemo@main/docs/agent-card.json">agent-card</a> · <a href="https://cdn.jsdelivr.net/gh/lovekry19950411-wu/groundmemo@main/docs/daily.json">daily</a></span></div></footer>
 <div class="toast" id="toast">Copied</div>
 
 <script>
