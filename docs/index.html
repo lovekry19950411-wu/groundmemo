@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GroundMemo — Pre-Transaction Checks for AI Agents (29 x402 shops)</title>
+<meta name="description" content="29 pay-per-call pre-transaction check shops for AI agents on Base: token memos, seller/package/vault/signature checks, prediction odds flow. Free preview first, full checks from US$0.002 via x402.">
+<link rel="alternate" type="application/rss+xml" title="Daily Prediction Odds Movers" href="feed.xml">
+<style>body{font-family:system-ui,sans-serif;max-width:1020px;margin:2rem auto;padding:0 1rem;line-height:1.55;color:#111}table{border-collapse:collapse;width:100%;font-size:.92rem}th,td{border-bottom:1px solid #ddd;padding:.5rem;text-align:left;vertical-align:top}small{color:#555}code{word-break:break-all}.box{border:1px solid #ddd;border-radius:8px;padding:1rem;margin:1rem 0}.warn{border-color:#c90;background:#fff8e6}</style>
+</head><body>
+<h1>GroundMemo — check before your agent transacts</h1>
+<p>29 small pay-per-call check shops for AI agents: check a token before buying it, a seller before
+paying it, a package before installing it, a vault before depositing, a signature before signing it,
+and prediction-market odds before sizing a position. Every shop has a <strong>free preview</strong>
+(no API key, no signup). The full tier adds every red flag with per-item reasons and a source trace,
+paid per call in USDC on Base via <a href="https://www.x402.org">x402</a> — failed or undeliverable
+checks are not settled, so you never pay for a failed check.</p>
+<p><strong>This page is a static storefront mirror.</strong> All free and paid calls go to the one main
+store: <a href="https://groundmemo-muse.lovekry19950411.workers.dev/"><code>https://groundmemo-muse.lovekry19950411.workers.dev</code></a> (version 0.15.4). There is no second paid entrance.</p>
+
+<div class="box"><h2>Start in 30 seconds (free)</h2>
+<ul>
+<li>Gas before sending: <a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/gas/check?gas_units=150000"><code>GET /api/gas/check?gas_units=150000</code></a></li>
+<li>Prediction odds: <a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/check?q=bitcoin"><code>GET /api/prediction/check?q=bitcoin</code></a>,
+then follow <code>next_actions</code>: odds movement → liquidity/slippage → size guardrail
+(full flow US$0.019 if every step is bought; each step has a free preview and can be skipped).</li>
+<li>Daily odds movers board (free, updated daily): <a href="daily/">daily/</a> ·
+<a href="daily.json">daily.json</a> · <a href="feed.xml">RSS</a></li>
+<li>Machine-readable: <a href="https://groundmemo-muse.lovekry19950411.workers.dev/llms.txt">llms.txt</a> · <a href="https://groundmemo-muse.lovekry19950411.workers.dev/openapi.json">openapi.json</a> ·
+<a href="https://groundmemo-muse.lovekry19950411.workers.dev/.well-known/x402">.well-known/x402</a> · <a href="agent-card.json">agent-card.json</a> (mirror)</li>
+</ul></div>
+
+<h2>The 29 shops</h2>
+<p>Free endpoint shown; paid full tier is the same shop's <code>/full</code> path on the main store.
+Prices are per call, USDC on Base (<code>eip155:8453</code>).</p>
+<table><thead><tr><th>#</th><th>Shop</th><th>Free preview (main store)</th><th>Paid full</th></tr></thead>
+<tbody><tr><td>1</td><td><strong>Solana token memo</strong><br><small>Solana risk score (0-100, higher=riskier) + top 3 red flags</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/memo/&lt;solana_mint&gt;"><code>/api/memo/&lt;solana_mint&gt;</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/memo/full/&lt;solana_mint&gt;">US$0.05</a></td></tr>
+<tr><td>2</td><td><strong>Base token memo</strong><br><small>Base risk score + top 3 red flags</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/base/memo/&lt;base_contract&gt;"><code>/api/base/memo/&lt;base_contract&gt;</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/base/memo/full/&lt;base_contract&gt;">US$0.05</a></td></tr>
+<tr><td>3</td><td><strong>x402 seller check</strong><br><small>x402 seller check: live 402 price/payTo/network + Bazaar catalog presence</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/seller/check?url=&lt;x402_service_url&gt;"><code>/api/seller/check?url=&lt;x402_service_url&gt;</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/seller/check/full?url=&lt;x402_service_url&gt;">US$0.01</a></td></tr>
+<tr><td>4</td><td><strong>npm package check</strong><br><small>npm package supply-chain check: risk score + top 3 red flags, known-vulnerability count (optional &amp;version=&lt;semver&gt;)</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/package/check?ecosystem=npm&amp;name=&lt;package&gt;"><code>/api/package/check?ecosystem=npm&amp;name=&lt;package&gt;</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/package/check/full?ecosystem=npm&amp;name=&lt;package&gt;">US$0.01</a></td></tr>
+<tr><td>5</td><td><strong>Base Earn vault check</strong><br><small>Base Earn vault check: simplified vault list (30d APY, Merkl trailing-24h average reward APR for direct campaigns, TVL, withdrawal mode), risk score + top 3 red flags (asset defaults to USDC; optional &amp;address=&lt;wallet&gt;&amp;amount=&lt;whole_units&gt;)</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/earn/check?asset=USDC"><code>/api/earn/check?asset=USDC</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/earn/check/full?asset=USDC&amp;address=&lt;wallet&gt;&amp;amount=&lt;whole_units&gt;">US$0.01</a></td></tr>
+<tr><td>6</td><td><strong>Signature explainer (EIP-712)</strong><br><small>EIP-712 signature explainer before signing Permit/TransferWithAuthorization/Permit2 on Base: who can spend what, deadline, chain/contract checks, risk score + top 3 red flags</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/sign/check?payload=&lt;base64url_json_typed_data&gt;"><code>/api/sign/check?payload=&lt;base64url_json_typed_data&gt;</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/sign/check/full?payload=&lt;base64url_json_typed_data&gt;">US$0.01</a></td></tr>
+<tr><td>7</td><td><strong>Transaction simulation</strong><br><small>simulate a Base transaction before signing: would it revert, selector decode, gas estimate, risk score + top 3 red flags</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/simulate/check?to=&lt;contract&gt;&amp;data=&lt;0x_calldata&gt;&amp;from=&lt;wallet&gt;"><code>/api/simulate/check?to=&lt;contract&gt;&amp;data=&lt;0x_calldata&gt;&amp;from=&lt;wallet&gt;</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/simulate/check/full?to=&lt;contract&gt;&amp;data=&lt;0x_calldata&gt;&amp;from=&lt;wallet&gt;">US$0.01</a></td></tr>
+<tr><td>8</td><td><strong>Portfolio X-ray</strong><br><small>Base wallet portfolio X-ray: ETH + major tokens, USD value, concentration, idle USDC (optional &amp;tokens=&lt;comma contracts&gt;)</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/portfolio/check?address=&lt;wallet&gt;"><code>/api/portfolio/check?address=&lt;wallet&gt;</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/portfolio/check/full?address=&lt;wallet&gt;">US$0.01</a></td></tr>
+<tr><td>9</td><td><strong>Rebalance drift</strong><br><small>allocation drift vs target percentages (optional &amp;threshold_pct=5)</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/rebalance/check?holdings=USDC:600,WETH:400&amp;targets=USDC:50,WETH:50"><code>/api/rebalance/check?holdings=USDC:600,WETH:400&amp;targets=USDC:50,WETH:50</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/rebalance/check/full?holdings=USDC:600,WETH:400&amp;targets=USDC:50,WETH:50">US$0.01</a></td></tr>
+<tr><td>10</td><td><strong>Spend guardrail</strong><br><small>agent spend-limit guardrail pass/block (optional token/recipient + allowlists)</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/guardrail/check?amount_usd=50&amp;single_limit_usd=100&amp;daily_limit_usd=200&amp;daily_spent_usd=0"><code>/api/guardrail/check?amount_usd=50&amp;single_limit_usd=100&amp;daily_limit_usd=200&amp;daily_spent_usd=0</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/guardrail/check/full?amount_usd=50&amp;single_limit_usd=100&amp;daily_limit_usd=200">US$0.01</a></td></tr>
+<tr><td>11</td><td><strong>Quote / slippage sanity</strong><br><small>swap quote sanity: expected output, price impact estimate, liquidity, gas</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/quote/check?token_in=&lt;contract&gt;&amp;token_out=&lt;contract&gt;&amp;amount_in=100"><code>/api/quote/check?token_in=&lt;contract&gt;&amp;token_out=&lt;contract&gt;&amp;amount_in=100</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/quote/check/full?token_in=&lt;contract&gt;&amp;token_out=&lt;contract&gt;&amp;amount_in=100">US$0.01</a></td></tr>
+<tr><td>12</td><td><strong>Allowance check</strong><br><small>ERC-20 + Permit2 allowance check on Base (token defaults to USDC): amounts vs balance, unlimited-approval flags</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/allowance/check?owner=&lt;wallet&gt;&amp;spender=&lt;contract&gt;&amp;token=&lt;token&gt;"><code>/api/allowance/check?owner=&lt;wallet&gt;&amp;spender=&lt;contract&gt;&amp;token=&lt;token&gt;</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/allowance/check/full?owner=&lt;wallet&gt;&amp;spender=&lt;contract&gt;">US$0.01</a></td></tr>
+<tr><td>13</td><td><strong>Post-trade verification</strong><br><small>post-transaction verification on Base: success/reverted/pending, confirmations, gas fee, ERC-20 transfers</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/tx/check?hash=&lt;0x_tx_hash&gt;"><code>/api/tx/check?hash=&lt;0x_tx_hash&gt;</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/tx/check/full?hash=&lt;0x_tx_hash&gt;&amp;token=&lt;token&gt;&amp;expected_recipient=&lt;wallet&gt;&amp;expected_amount_atomic=&lt;n&gt;">US$0.01</a></td></tr>
+<tr><td>14</td><td><strong>Pre-trade bundle</strong><br><small>pre-trade bundle: portfolio + earn + allowance/guardrail/quote sections, combined verdict</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/bundle/check?address=&lt;wallet&gt;&amp;spender=&lt;contract&gt;&amp;amount_usd=50&amp;single_limit_usd=100&amp;daily_limit_usd=200"><code>/api/bundle/check?address=&lt;wallet&gt;&amp;spender=&lt;contract&gt;&amp;amount_usd=50&amp;single_limit_usd=100&amp;daily_limit_usd=200</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/bundle/check/full?address=&lt;wallet&gt;">US$0.03</a></td></tr>
+<tr><td>15</td><td><strong>Momentum overheating</strong><br><small>use this when chasing a pumping Base token: overheating score from DexScreener price change (5m/1h/6h/24h), volume, liquidity, buy/sell counts; top red flags</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/momentum/check?token=&lt;base_contract&gt;"><code>/api/momentum/check?token=&lt;base_contract&gt;</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/momentum/check/full?token=&lt;base_contract&gt;">US$0.01</a></td></tr>
+<tr><td>16</td><td><strong>DCA plan</strong><br><small>use this when planning recurring buys: per-period amount (amount_usd is total budget), average-cost scenarios, guardrail reminders; pure calculation, no orders (optional &amp;token=&amp;start_price_usd=)</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/dca/check?amount_usd=1200&amp;periods=12&amp;interval_days=7"><code>/api/dca/check?amount_usd=1200&amp;periods=12&amp;interval_days=7</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/dca/check/full?amount_usd=1200&amp;periods=12&amp;interval_days=7">US$0.01</a></td></tr>
+<tr><td>17</td><td><strong>Morning briefing</strong><br><small>morning briefing: portfolio value/concentration/idle USDC + Earn APY/risk summary + today checklist (optional &amp;tokens=)</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/briefing/check?address=&lt;wallet&gt;"><code>/api/briefing/check?address=&lt;wallet&gt;</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/briefing/check/full?address=&lt;wallet&gt;">US$0.01</a></td></tr>
+<tr><td>18</td><td><strong>Watchlist snapshot</strong><br><small>watchlist snapshot: batch price/24h change/liquidity/volume with anomaly flags</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/watchlist/check?tokens=&lt;comma_contracts_max_10&gt;"><code>/api/watchlist/check?tokens=&lt;comma_contracts_max_10&gt;</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/watchlist/check/full?tokens=&lt;comma_contracts_max_10&gt;">US$0.01</a></td></tr>
+<tr><td>19</td><td><strong>Gas check</strong><br><small>use this when sending/batching Base transactions: base/priority fee, block utilization, fee trend, L2 cost estimate (L1 data fee excluded)</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/gas/check?gas_units=150000"><code>/api/gas/check?gas_units=150000</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/gas/check/full?gas_units=150000">US$0.002</a></td></tr>
+<tr><td>20</td><td><strong>Contract check</strong><br><small>use this when interacting with an unknown Base contract: Sourcify source verification, proxy/implementation/admin, owner</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/contract/check?address=&lt;base_contract&gt;"><code>/api/contract/check?address=&lt;base_contract&gt;</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/contract/check/full?address=&lt;base_contract&gt;">US$0.01</a></td></tr>
+<tr><td>21</td><td><strong>Counterparty check</strong><br><small>use this when transferring to a Base address: EOA-vs-contract, balances, nonce/pending gap, fresh/dormant signals (no sanctions/labels source)</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/counterparty/check?address=&lt;base_address&gt;"><code>/api/counterparty/check?address=&lt;base_address&gt;</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/counterparty/check/full?address=&lt;base_address&gt;">US$0.01</a></td></tr>
+<tr><td>22</td><td><strong>Merkl rewards scan</strong><br><small>use this when scanning for unclaimed Merkl rewards: claimable vs pending, claim-gas-vs-value</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/rewards/check?address=&lt;base_wallet&gt;"><code>/api/rewards/check?address=&lt;base_wallet&gt;</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/rewards/check/full?address=&lt;base_wallet&gt;">US$0.01</a></td></tr>
+<tr><td>23</td><td><strong>Live token price</strong><br><small>live Base token price: top-pool price, 24h change, liquidity, volume</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/price/check?token=&lt;base_contract_or_ETH/USDC/WETH/cbBTC&gt;"><code>/api/price/check?token=&lt;base_contract_or_ETH/USDC/WETH/cbBTC&gt;</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/price/check/full?token=&lt;base_contract_or_symbol&gt;">US$0.002</a></td></tr>
+<tr><td>24</td><td><strong>Weather</strong><br><small>current weather (or ?lat=&amp;lon=): temperature, humidity, wind, condition</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/weather/check?city=&lt;city&gt;"><code>/api/weather/check?city=&lt;city&gt;</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/weather/check/full?city=&lt;city&gt;">US$0.002</a></td></tr>
+<tr><td>25</td><td><strong>Prediction odds</strong><br><small>prediction-market odds: top Polymarket markets, outcome prices, volume</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/check?q=&lt;keyword&gt;"><code>/api/prediction/check?q=&lt;keyword&gt;</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/check/full?q=&lt;keyword&gt;">US$0.002</a></td></tr>
+<tr><td>26</td><td><strong>Prediction odds movement</strong><br><small>prediction odds movement: current price, 24h change (pp), direction, spike grade (or ?q=&lt;keyword&gt;)</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check?slug=&lt;market_slug&gt;"><code>/api/prediction/move/check?slug=&lt;market_slug&gt;</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check/full?slug=&lt;market_slug&gt;">US$0.002</a></td></tr>
+<tr><td>27</td><td><strong>Prediction liquidity / slippage</strong><br><small>prediction liquidity: best bid/ask, spread bps, fillable/thin verdict</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/liquidity/check?slug=&lt;market_slug&gt;&amp;amount_usd=100"><code>/api/prediction/liquidity/check?slug=&lt;market_slug&gt;&amp;amount_usd=100</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/liquidity/check/full?slug=&lt;market_slug&gt;&amp;amount_usd=100">US$0.005</a></td></tr>
+<tr><td>28</td><td><strong>Prediction size guardrail</strong><br><small>prediction position-size guardrail: conservative cap, max loss, verdict; pure calculation, no direction</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/size/check?probability=0.6&amp;price=0.5&amp;bankroll_usd=1000&amp;max_loss_pct=2"><code>/api/prediction/size/check?probability=0.6&amp;price=0.5&amp;bankroll_usd=1000&amp;max_loss_pct=2</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/size/check/full?probability=0.6&amp;price=0.5&amp;bankroll_usd=1000&amp;max_loss_pct=2">US$0.01</a></td></tr>
+<tr><td>29</td><td><strong>Beginner one-click grant helper</strong><br><small>beginner one-click grant diagnosis: smart-account vs EOA admin, role holders, can the admin grant, verdict + plain next step (optional &amp;role=MINT_ROLE)</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/grant/check?admin=&lt;wallet&gt;&amp;token=&lt;base_token&gt;&amp;agent=&lt;wallet&gt;"><code>/api/grant/check?admin=&lt;wallet&gt;&amp;token=&lt;base_token&gt;&amp;agent=&lt;wallet&gt;</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/grant/check/full?admin=&lt;wallet&gt;&amp;token=&lt;base_token&gt;&amp;agent=&lt;wallet&gt;">US$0.01</a></td></tr>
+</tbody></table>
+
+<div class="box"><h2>How to pay (x402)</h2>
+<ol>
+<li>Call the paid endpoint without payment → <strong>HTTP 402</strong> with a <code>PAYMENT-REQUIRED</code>
+header (price, asset, network, <code>payTo</code>).</li>
+<li>Sign the exact-scheme payment authorization with your agent wallet (any x402 client works).</li>
+<li>Retry the same request with the <code>PAYMENT-SIGNATURE</code> header → full result + settlement receipt.</li>
+</ol>
+<p><code>payTo</code>: <code>0xc97785f7eeabaffde32436842ad4824cb4141f8b</code> · Builder Code: <code>bc_avoov9dz</code>.
+Optional <code>payment-identifier</code> extension makes retries idempotent.
+Referral: append <code>?ref=&lt;your Base wallet&gt;</code> to a paid endpoint you recommend and accrue
+<strong>30%</strong> of each settled call (self-referral excluded; check
+<a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/referral/check">/api/referral/check?address=&lt;wallet&gt;</a>).</p>
+<h3>Buyer wallet entry (Coinbase)</h3>
+<p>Use <strong>Wallet MCP</strong> at <a href="https://wallet-mcp.coinbase.com">wallet-mcp.coinbase.com</a>
+(<a href="https://docs.cdp.coinbase.com/ai-agents/coinbase-for-agents/wallet-mcp">docs</a>).
+Any x402-capable Base USDC wallet works — GroundMemo does not require Coinbase.</p>
+<p class="warn" style="padding:.6rem"><strong>Retirement warning:</strong> the old Agentic Wallet /
+Payments MCP (<code>@coinbase/payments-mcp</code>) and the <code>awal</code> CLI are being retired —
+<strong>withdraw any funds left there before 2027-01-15</strong>. Wallet MCP is a different wallet:
+connecting it does not move old funds, and old spending limits do not carry over; set a new limit before buying.</p>
+</div>
+
+<div class="box"><h2>Integrate</h2>
+<ul>
+<li><strong>MCP (remote, nothing to install):</strong> <code>POST https://groundmemo-muse.lovekry19950411.workers.dev/mcp</code> —
+<code>initialize</code> / <code>tools/list</code> / <code>tools/call</code>, 31 tools.
+Registry: <code>io.github.lovekry19950411-wu/groundmemo</code> (0.7.0).</li>
+<li><strong>Agent Skill:</strong> <a href="https://github.com/lovekry19950411-wu/groundmemo-prediction-skill">groundmemo-prediction-skill</a></li>
+<li><strong>AgentKit-style action provider:</strong> <a href="https://github.com/lovekry19950411-wu/groundmemo-agentkit-provider">groundmemo-agentkit-provider</a></li>
+<li><strong>Starter template:</strong> <a href="https://github.com/lovekry19950411-wu/prediction-agent-starter">prediction-agent-starter</a> (zero-dependency free prediction flow)</li>
+<li><strong>Source:</strong> <a href="https://github.com/lovekry19950411-wu/groundmemo">github.com/lovekry19950411-wu/groundmemo</a></li>
+<li><strong>CDN mirrors (jsDelivr, this repo's public files):</strong>
+<a href="https://cdn.jsdelivr.net/gh/lovekry19950411-wu/groundmemo@main/docs/openapi.json">openapi.json</a> ·
+<a href="https://cdn.jsdelivr.net/gh/lovekry19950411-wu/groundmemo@main/docs/llms.txt">llms.txt</a> ·
+<a href="https://cdn.jsdelivr.net/gh/lovekry19950411-wu/groundmemo@main/docs/agent-card.json">agent-card.json</a> ·
+<a href="https://cdn.jsdelivr.net/gh/lovekry19950411-wu/groundmemo@main/docs/daily.json">daily.json</a></li>
+</ul></div>
+
+<div class="box"><h2>Honest numbers (small, on purpose)</h2>
+<ul>
+<li>External paid calls so far: <strong>4 calls, 0.008 USDC total</strong> (3 external payers, one repeat
+purchase). Our own agent wallet's test settlements are not counted as revenue. This is early and tiny —
+we say so instead of inflating it.</li>
+<li>Directory indexing (checked 2026-12-25): PayAI Bazaar <strong>29/29</strong> shops;
+CDP Bazaar <strong>29/29</strong> resources for our payTo (the remaining 21 synced after their first
+settlements on 2026-12-25; earlier that day it was 8/29).</li>
+<li><strong>GMEMO</strong> platform token on Base:
+<code>0xb200000000000000000000d4ed7f7c4ee59f9b7d</code> — issued 2026-12-24, cap 1,000,000,000,
+100,000,000 minted (airdrop + liquidity tranches). <strong>No liquidity pool yet</strong>; holder
+discounts activate after liquidity, GMEMO may go to zero, and no yield is promised.
+Paying per call in USDC stays open to everyone. Check a wallet free:
+<a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/gmemo/check">/api/gmemo/check?address=&lt;wallet&gt;</a> ·
+opt-in airdrop: <a href="https://groundmemo-muse.lovekry19950411.workers.dev/airdrop">/airdrop</a>.</li>
+<li>GroundMemo never holds funds or keys and never signs for you; plans it builds are unsigned.
+Informational only — not investment advice and not a safety guarantee. A low score means
+"these risks were not detected", never "safe to buy". Prediction odds are market prices that can be wrong.</li>
+</ul></div>
+<p><small>Static mirror generated from the main store's llms.txt / openapi.json (0.15.4) on 2026-12-25.
+If this page and the main store disagree, the main store wins.</small></p>
+</body></html>
