@@ -1,0 +1,43 @@
+name: Daily odds board + health check
+
+# Once a day: build the prediction odds-movers board from free checks,
+# record the CDP Bazaar indexed total, health-check all 29 free endpoints,
+# and commit the results to docs/ (served by GitHub Pages).
+# Free endpoints only; this workflow never pays and never signs.
+
+on:
+  schedule:
+    - cron: "17 1 * * *" # 01:17 UTC = 09:17 Asia/Taipei
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: daily-board
+  cancel-in-progress: false
+
+jobs:
+  daily-board:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Build daily board (free endpoints only)
+        run: node scripts/daily-board.mjs
+
+      - name: Commit results if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/daily.json docs/daily/index.html docs/feed.xml
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+          else
+            git commit -m "Daily odds board + Bazaar/health check $(date -u +%F)"
+            git push
+          fi
