@@ -2,123 +2,868 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>GroundMemo — Pre-Transaction Checks for AI Agents (29 x402 shops)</title>
 <meta name="description" content="29 pay-per-call pre-transaction check shops for AI agents on Base: token memos, seller/package/vault/signature checks, prediction odds flow. Free preview first, full checks from US$0.002 via x402.">
+<meta name="theme-color" content="#06050a">
 <link rel="alternate" type="application/rss+xml" title="Daily Prediction Odds Movers" href="feed.xml">
-<style>body{font-family:system-ui,sans-serif;max-width:1020px;margin:2rem auto;padding:0 1rem;line-height:1.55;color:#111}table{border-collapse:collapse;width:100%;font-size:.92rem}th,td{border-bottom:1px solid #ddd;padding:.5rem;text-align:left;vertical-align:top}small{color:#555}code{word-break:break-all}.box{border:1px solid #ddd;border-radius:8px;padding:1rem;margin:1rem 0}.warn{border-color:#c90;background:#fff8e6}</style>
-</head><body>
-<h1>GroundMemo — check before your agent transacts</h1>
-<p>29 small pay-per-call check shops for AI agents: check a token before buying it, a seller before
-paying it, a package before installing it, a vault before depositing, a signature before signing it,
-and prediction-market odds before sizing a position. Every shop has a <strong>free preview</strong>
-(no API key, no signup). The full tier adds every red flag with per-item reasons and a source trace,
-paid per call in USDC on Base via <a href="https://www.x402.org">x402</a> — failed or undeliverable
-checks are not settled, so you never pay for a failed check.</p>
-<p><strong>This page is a static storefront mirror.</strong> All free and paid calls go to the one main
-store: <a href="https://groundmemo-muse.lovekry19950411.workers.dev/"><code>https://groundmemo-muse.lovekry19950411.workers.dev</code></a> (version 0.15.4). There is no second paid entrance.</p>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#06050a;--panel:#0e0b1a;--line:rgba(168,132,255,.16);--line2:rgba(245,196,81,.24);--tx:#ece9f6;--mut:#9d96b8;--dim:#6f6890;--p:#8b5cf6;--p2:#a855f7;--g:#f5c451;--g2:#ffd86b;--gold:#eab308;--green:#22c55e;--amber:#f59e0b;--red:#ef4444;--mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;--sans:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--tx);font-family:var(--sans);line-height:1.55;-webkit-font-smoothing:antialiased;overflow-x:hidden}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;background:radial-gradient(900px 500px at 15% -10%,rgba(139,92,246,.24),transparent 60%),radial-gradient(700px 420px at 95% 5%,rgba(234,179,8,.13),transparent 60%),linear-gradient(rgba(168,132,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(168,132,255,.045) 1px,transparent 1px);background-size:auto,auto,44px 44px,44px 44px}
+main,header,footer{position:relative;z-index:1}.wrap{max-width:1240px;margin:0 auto;padding:0 24px}
+a{color:var(--g2);text-decoration:none}a:hover{text-decoration:underline}code,.mono{font-family:var(--mono)}button{font-family:inherit;cursor:pointer}
+.nav{position:sticky;top:0;z-index:50;backdrop-filter:blur(14px);background:rgba(6,5,10,.74);border-bottom:1px solid var(--line)}
+.nav .wrap{display:flex;align-items:center;gap:20px;height:62px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:-.02em;color:var(--tx);font-size:17px}.brand:hover{text-decoration:none}
+.logo{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,var(--p),#4c1d95 55%,var(--gold));box-shadow:0 0 18px rgba(168,85,247,.55),inset 0 0 0 1px rgba(255,216,107,.5);display:grid;place-items:center;font-family:var(--mono);font-size:13px;color:#fff}
+.navlinks{display:flex;gap:22px;margin-left:auto;font-size:14px}.navlinks a{color:var(--mut)}.navlinks a:hover{color:var(--tx);text-decoration:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:10px;padding:10px 16px;font-weight:600;font-size:14px;border:1px solid transparent;transition:.2s;white-space:nowrap}
+.btn-gold{background:linear-gradient(135deg,var(--g2),var(--gold));color:#1a1203;box-shadow:0 0 24px rgba(245,196,81,.35)}.btn-gold:hover{filter:brightness(1.08);text-decoration:none;transform:translateY(-1px)}
+.btn-ghost{background:rgba(139,92,246,.08);border-color:rgba(168,85,247,.45);color:var(--tx)}.btn-ghost:hover{background:rgba(139,92,246,.18);text-decoration:none;border-color:var(--p2)}
+.btn-sm{padding:6px 10px;font-size:12px;border-radius:8px}.nav .btn{padding:8px 14px}
+.hero{padding:60px 0 24px;display:grid;grid-template-columns:1.02fr .98fr;gap:40px;align-items:center}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:12px;color:var(--g2);border:1px solid var(--line2);background:rgba(234,179,8,.06);padding:5px 11px;border-radius:999px;letter-spacing:.04em}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 10px var(--green);animation:pulse 1.8s infinite;display:inline-block}
+@keyframes pulse{50%{opacity:.35}}
+h1{font-size:clamp(34px,4.6vw,58px);line-height:1.04;letter-spacing:-.035em;margin:18px 0 16px;font-weight:800}
+.grad{background:linear-gradient(100deg,#fff 10%,#c4b5fd 45%,var(--g2) 90%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{color:var(--mut);font-size:17px;max-width:560px;margin:0 0 24px}.lead strong{color:var(--tx)}
+.cta{display:flex;gap:12px;flex-wrap:wrap}
+.chips{display:flex;gap:10px;flex-wrap:wrap;margin-top:26px}
+.chip{font-family:var(--mono);font-size:12px;color:var(--mut);border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:rgba(14,11,26,.7)}.chip b{color:var(--g2);font-weight:600}
+.panel{position:relative;background:linear-gradient(180deg,rgba(20,16,36,.92),rgba(11,9,20,.92));border:1px solid var(--line);border-radius:18px}
+.goldframe{border-color:rgba(245,196,81,.28);box-shadow:0 0 0 1px rgba(139,92,246,.12),0 20px 60px rgba(0,0,0,.5),0 0 50px rgba(139,92,246,.12)}
+.goldframe:before{content:"";position:absolute;inset:-1px;border-radius:18px;padding:1px;background:linear-gradient(135deg,rgba(245,196,81,.75),transparent 30%,transparent 70%,rgba(168,85,247,.75));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none}
+.sandbox{overflow:hidden}
+.sb-head{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:12px;color:var(--mut)}
+.tl{display:flex;gap:6px}.tl i{width:10px;height:10px;border-radius:50%;background:#3b3358}.tl i:nth-child(1){background:#ef4444aa}.tl i:nth-child(2){background:#f59e0baa}.tl i:nth-child(3){background:#22c55eaa}
+.sb-head .tag{margin-left:auto;color:var(--g2);border:1px solid var(--line2);border-radius:6px;padding:2px 7px}
+.sb-body{padding:16px}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.seg button{font-family:var(--mono);font-size:12px;color:var(--mut);background:rgba(139,92,246,.06);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+.seg button.on{color:#1a1203;background:linear-gradient(135deg,var(--g2),var(--gold));border-color:transparent;font-weight:600}
+.qrow{display:flex;gap:8px;align-items:center;background:#07060d;border:1px solid var(--line);border-radius:12px;padding:6px 6px 6px 12px}
+.qrow .pre{font-family:var(--mono);font-size:12px;color:var(--dim);white-space:nowrap}
+.qrow input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:var(--g2);font-family:var(--mono);font-size:13px}
+.qrow .btn{padding:8px 12px}
+.sb-meta{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0 8px;font-family:var(--mono);font-size:12px;color:var(--mut)}
+.badge{border-radius:6px;padding:2px 8px;font-weight:600;border:1px solid var(--line)}
+.badge.ok{color:#86efac;border-color:rgba(34,197,94,.4);background:rgba(34,197,94,.08)}
+.badge.err{color:#fca5a5;border-color:rgba(239,68,68,.4);background:rgba(239,68,68,.08)}
+.badge.live{color:#67e8f9;border-color:rgba(34,211,238,.4);background:rgba(34,211,238,.08)}
+pre.json{margin:0;background:#07060d;border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-family:var(--mono);font-size:12px;line-height:1.55;height:250px;overflow:auto;color:#cfc8e8;white-space:pre}
+.k{color:#c4b5fd}.s{color:var(--g2)}.n{color:#67e8f9}.b{color:#f0abfc}.z{color:var(--dim)}
+.sb-foot{display:flex;gap:8px;justify-content:space-between;align-items:center;margin-top:10px}
+.curl{font-family:var(--mono);font-size:11.5px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
+section{padding:54px 0}
+.sec-head{display:flex;align-items:end;justify-content:space-between;gap:20px;margin-bottom:26px;flex-wrap:wrap}
+.kicker{font-family:var(--mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--p2)}.kicker.gold{color:var(--g)}
+h2{font-size:clamp(26px,3vw,38px);letter-spacing:-.03em;margin:6px 0 8px;font-weight:800;line-height:1.1}
+.sub{color:var(--mut);max-width:720px;margin:0}
+.viz{padding:18px;overflow:hidden}
+.viz-top{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:4px 4px 16px}
+.mode{font-family:var(--mono);font-size:12px;padding:5px 10px;border-radius:999px;border:1px solid var(--line);color:var(--mut)}
+.mode.sim{color:var(--g2);border-color:rgba(245,196,81,.55);background:rgba(234,179,8,.09);box-shadow:0 0 18px rgba(234,179,8,.14)}
+.mode.live{color:#67e8f9;border-color:rgba(34,211,238,.5);background:rgba(34,211,238,.08)}
+.count{font-family:var(--mono);font-size:12px;padding:5px 10px;border-radius:999px;border:1px solid rgba(168,85,247,.5);color:#ddd6fe;background:rgba(139,92,246,.12)}.count b{color:#fff}
+.clock{font-family:var(--mono);font-size:12px;color:var(--dim);margin-left:auto}
+.viz-controls{display:flex;gap:8px;flex-wrap:wrap}
+.agents{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}
+.agent{position:relative;border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:rgba(7,6,13,.6);transition:.3s;overflow:hidden;min-width:0}
+.agent.active{border-color:rgba(168,85,247,.75);box-shadow:0 0 26px rgba(139,92,246,.28),inset 0 0 20px rgba(139,92,246,.08)}
+.agent.done{border-color:rgba(245,196,81,.55)}
+.agent.halted{border-color:rgba(239,68,68,.75);box-shadow:0 0 26px rgba(239,68,68,.24)}
+.agent .id{font-family:var(--mono);font-size:12px;color:var(--g2)}
+.agent .role{font-weight:700;font-size:15px;margin-top:2px}
+.agent .now{font-family:var(--mono);font-size:11.5px;color:var(--mut);margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.agent .st{position:absolute;top:12px;right:12px;font-family:var(--mono);font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--dim)}
+.agent.active .st{color:#c4b5fd}.agent.halted .st{color:#fca5a5}.agent.done .st{color:var(--g2)}
+.agent .bar{height:3px;border-radius:3px;background:#1d1830;margin-top:10px;overflow:hidden}.agent .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--p),var(--g2));transition:width .5s}
+.pipe{display:grid;grid-template-columns:1fr 350px;gap:16px}
+.canvas{position:relative;border:1px solid var(--line);border-radius:16px;background:radial-gradient(600px 300px at 50% 0%,rgba(139,92,246,.10),transparent 70%),#07060d;padding:16px}
+.canvas svg.links{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+.stages{position:relative;z-index:2;display:grid;grid-template-columns:repeat(4,1fr);gap:26px}
+.stage{position:relative;border-radius:14px;padding:12px 10px;border:1px solid rgba(168,132,255,.14);background:rgba(14,11,26,.6);transition:.5s;display:flex;flex-direction:column;gap:6px;min-width:0;cursor:pointer}
+.stage[data-stage="2"]{background:rgba(20,14,38,.66)}
+.stage[data-stage="3"]{background:rgba(27,18,44,.72);border-color:rgba(190,140,255,.22)}
+.stage[data-stage="4"]{background:rgba(34,23,40,.76);border-color:rgba(245,196,81,.24)}
+.stage.lit{border-color:rgba(168,85,247,.8);box-shadow:0 0 30px rgba(139,92,246,.3)}
+.stage.lit[data-stage="3"],.stage.lit[data-stage="4"],.stage.complete[data-stage="3"],.stage.complete[data-stage="4"]{border-color:rgba(245,196,81,.75);box-shadow:0 0 34px rgba(234,179,8,.24)}
+.stage.complete{border-color:rgba(196,181,253,.5)}
+.stage.halt{border-color:rgba(239,68,68,.85)!important;box-shadow:0 0 34px rgba(239,68,68,.32)!important}
+.stage .num{font-family:var(--mono);font-size:11px;letter-spacing:.12em;color:var(--p2)}
+.stage[data-stage="4"] .num,.stage[data-stage="3"] .num{color:var(--g)}
+.stage h3{margin:0;font-size:14px;line-height:1.25;letter-spacing:-.01em}
+.stage .cnt{font-family:var(--mono);font-size:11px;color:var(--dim)}
+.nodes{display:flex;flex-direction:column;gap:6px;margin-top:4px}
+.node{position:relative;display:flex;align-items:center;gap:7px;border:1px solid rgba(168,132,255,.14);border-radius:9px;padding:6px 8px;background:rgba(6,5,10,.72);font-size:11.5px;color:var(--mut);transition:.25s;min-width:0}
+.node span.nm{overflow-wrap:normal;word-break:normal;flex:1;line-height:1.3}
+.node .pr{font-family:var(--mono);font-size:10.5px;color:var(--dim)}
+.node .led{width:7px;height:7px;border-radius:50%;background:#2a2440;flex:none;transition:.25s}
+.node:hover{border-color:rgba(245,196,81,.5);color:var(--tx)}
+.node.running{border-color:var(--p2);color:#fff;box-shadow:0 0 16px rgba(168,85,247,.5)}.node.running .led{background:var(--p2);box-shadow:0 0 10px var(--p2);animation:pulse .8s infinite}
+.node.pass{border-color:rgba(245,196,81,.55);color:var(--tx)}.node.pass .led{background:var(--g2);box-shadow:0 0 8px var(--g2)}
+.node.warn{border-color:rgba(245,158,11,.8);color:#fde68a}.node.warn .led{background:var(--amber);box-shadow:0 0 10px var(--amber)}
+.node.stop{border-color:var(--red);color:#fecaca;box-shadow:0 0 18px rgba(239,68,68,.55)}.node.stop .led{background:var(--red);box-shadow:0 0 10px var(--red)}
+.node .who{position:absolute;top:-8px;right:6px;font-family:var(--mono);font-size:9px;background:#0b0914;border:1px solid var(--p2);color:#ddd6fe;border-radius:5px;padding:0 4px;display:none}
+.node.running .who,.node.stop .who,.node.warn .who{display:block}
+.node.stop .who{border-color:var(--red);color:#fecaca}
+.side{display:flex;flex-direction:column;gap:14px;min-width:0}
+.gate{display:flex;gap:16px;align-items:center;border:1px solid var(--line);border-radius:16px;padding:14px 16px;background:rgba(7,6,13,.7);transition:.4s}
+.light{display:flex;flex-direction:column;gap:8px;padding:9px 8px;border-radius:16px;background:linear-gradient(180deg,#15111f,#0a0812);border:1px solid rgba(245,196,81,.35);box-shadow:inset 0 0 14px #000,0 0 20px rgba(139,92,246,.15);flex:none}
+.light i{width:30px;height:30px;border-radius:50%;border:1px solid #000;transition:.3s;opacity:.9}
+.light i.r{background:radial-gradient(circle at 35% 30%,#5a1d24,#3a1218)}
+.light i.a{background:radial-gradient(circle at 35% 30%,#5a4212,#3a2a0c)}
+.light i.g{background:radial-gradient(circle at 35% 30%,#164a2a,#0e2f1b)}
+.light i.r.on{background:radial-gradient(circle at 35% 30%,#fecaca,var(--red) 60%,#7f1d1d);box-shadow:0 0 26px 4px rgba(239,68,68,.75);opacity:1}
+.light i.a.on{background:radial-gradient(circle at 35% 30%,#fde68a,var(--amber) 60%,#78350f);box-shadow:0 0 26px 4px rgba(245,158,11,.75);opacity:1}
+.light i.g.on{background:radial-gradient(circle at 35% 30%,#bbf7d0,var(--green) 60%,#14532d);box-shadow:0 0 26px 4px rgba(34,197,94,.75);opacity:1}
+.gate .lbl{font-family:var(--mono);font-size:11px;letter-spacing:.14em;color:var(--dim)}
+.gate .verdict{font-size:22px;font-weight:800;letter-spacing:-.02em;margin:2px 0}
+.gate .why{font-size:12.5px;color:var(--mut);line-height:1.45}
+.gate.go{border-color:rgba(34,197,94,.6);box-shadow:0 0 40px rgba(34,197,94,.18)}.gate.go .verdict{color:#86efac}
+.gate.caution{border-color:rgba(245,158,11,.6);box-shadow:0 0 40px rgba(245,158,11,.16)}.gate.caution .verdict{color:#fcd34d}
+.gate.stop{border-color:rgba(239,68,68,.7);box-shadow:0 0 40px rgba(239,68,68,.22)}.gate.stop .verdict{color:#fca5a5}
+.gate.none .verdict{color:#67e8f9;font-size:18px}
+.legend{display:flex;gap:10px;flex-wrap:wrap;font-family:var(--mono);font-size:10.5px;color:var(--dim);margin-top:6px}
+.legend span:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;vertical-align:1px}
+.legend .lr:before{background:var(--red)}.legend .la:before{background:var(--amber)}.legend .lg:before{background:var(--green)}
+.feed{flex:1;border:1px solid var(--line);border-radius:16px;background:#07060d;display:flex;flex-direction:column;min-height:230px;overflow:hidden}
+.feed .fh{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:12px;color:var(--mut)}
+.feed ol{list-style:none;margin:0;padding:8px 10px;overflow:auto;max-height:270px;font-family:var(--mono);font-size:11.5px;display:flex;flex-direction:column;gap:4px}
+.feed li{display:grid;grid-template-columns:42px 28px 1fr auto;gap:8px;align-items:baseline;padding:4px 6px;border-radius:6px;animation:slidein .3s}
+@keyframes slidein{from{opacity:0;transform:translateY(4px)}}
+.feed li .t{color:var(--dim)}.feed li .ag{color:#c4b5fd}.feed li .p{color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.feed li .m{color:var(--dim);white-space:nowrap}
+.feed li.pass .p{color:#f3e3ad}.feed li.warn{background:rgba(245,158,11,.07)}.feed li.warn .p{color:#fcd34d}.feed li.stop{background:rgba(239,68,68,.09)}.feed li.stop .p{color:#fca5a5}
+.feed li.sys .ag{color:var(--g2)}.feed li.sys .p{color:var(--g2)}
+.feed li.empty{display:block;color:var(--dim);padding:10px}
+.liveout{margin-top:16px;display:none}.liveout.show{display:block}.liveout pre.json{height:220px}
+.tools{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:18px}
+.search{flex:1;min-width:220px;display:flex;align-items:center;gap:8px;background:#07060d;border:1px solid var(--line);border-radius:12px;padding:10px 14px;color:var(--dim)}
+.search input{flex:1;background:transparent;border:0;outline:0;color:var(--tx);font-size:14px;min-width:0}
+.pills{display:flex;gap:8px;flex-wrap:wrap}
+.pill{font-size:13px;color:var(--mut);background:rgba(139,92,246,.06);border:1px solid var(--line);border-radius:999px;padding:7px 13px;transition:.2s}
+.pill:hover{color:var(--tx);border-color:rgba(168,85,247,.5)}
+.pill.on{color:#1a1203;background:linear-gradient(135deg,var(--g2),var(--gold));border-color:transparent;font-weight:600}
+.pill small{opacity:.7;font-family:var(--mono);font-size:11px;margin-left:4px}
+.stagebanner{display:none;margin:-6px 0 16px;font-size:13px;color:var(--mut);border-left:2px solid var(--g);padding-left:12px}.stagebanner.show{display:block}.stagebanner b{color:var(--g2)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.card{position:relative;border:1px solid var(--line);border-radius:16px;padding:16px;background:linear-gradient(180deg,rgba(20,16,36,.85),rgba(11,9,20,.85));display:flex;flex-direction:column;gap:10px;transition:.25s;min-width:0}
+.card:hover{transform:translateY(-2px);border-color:rgba(245,196,81,.45);box-shadow:0 14px 40px rgba(0,0,0,.45),0 0 30px rgba(139,92,246,.14)}
+.card .top{display:flex;align-items:center;gap:8px}
+.card .idx{font-family:var(--mono);font-size:11px;color:var(--dim)}
+.card .stg{font-family:var(--mono);font-size:10.5px;color:#c4b5fd;border:1px solid rgba(168,85,247,.35);border-radius:6px;padding:1px 6px}
+.price{font-family:var(--mono);font-size:12px;font-weight:600;color:#1a1203;background:linear-gradient(135deg,var(--g2),var(--gold));border-radius:7px;padding:2px 8px;margin-left:auto}
+.card h3{margin:0;font-size:16px;letter-spacing:-.01em}
+.card p{margin:0;color:var(--mut);font-size:13px;flex:1;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.path{font-family:var(--mono);font-size:11.5px;color:#c4b5fd;background:#07060d;border:1px solid var(--line);border-radius:8px;padding:7px 9px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .acts{display:flex;gap:8px;flex-wrap:wrap}.card .acts a,.card .acts button{font-size:12px;padding:6px 10px;border-radius:8px}
+.empty-state{grid-column:1/-1;text-align:center;color:var(--dim);padding:40px;border:1px dashed var(--line);border-radius:16px}
+.flow{display:grid;grid-template-columns:repeat(4,1fr) 200px;gap:12px;align-items:stretch;margin-top:22px}
+.fstep{position:relative;border:1px solid var(--line);border-radius:12px;padding:12px;background:rgba(7,6,13,.6);min-width:0}
+.fstep .fs{font-family:var(--mono);font-size:11px;color:var(--p2)}.fstep b{display:block;font-size:14px;margin:2px 0}.fstep code{font-size:11px;color:var(--mut);word-break:break-all}.fstep .fp{font-family:var(--mono);color:var(--g2);font-size:12px}
+.fstep:after{content:"→";position:absolute;right:-13px;top:50%;transform:translateY(-50%);color:var(--g);z-index:2;font-size:14px}
+.ftotal{border:1px solid var(--line2);border-radius:12px;padding:12px 16px;display:flex;flex-direction:column;justify-content:center;background:rgba(234,179,8,.06)}.ftotal b{font-size:20px;color:var(--g2)}.ftotal span{font-size:11.5px;color:var(--mut)}
+.bento{display:grid;grid-template-columns:1.25fr .75fr;gap:16px}.bento>*{min-width:0}.hero>*{min-width:0}.pipe>*{min-width:0}
+.tabs{display:flex;gap:4px;padding:8px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.tabs button{background:transparent;border:1px solid transparent;color:var(--mut);font-size:13px;padding:7px 12px;border-radius:8px}
+.tabs button.on{color:var(--tx);background:rgba(139,92,246,.16);border-color:rgba(168,85,247,.45)}
+.code{position:relative;overflow:hidden}
+.code pre{margin:0;padding:16px;font-family:var(--mono);font-size:12.5px;line-height:1.6;color:#d8d2ee;overflow:auto;min-height:230px;white-space:pre}
+.code .cp{position:absolute;top:9px;right:10px}
+.code .note{padding:0 16px 14px;color:var(--mut);font-size:13px}
+.ref{padding:18px}.ref h3{margin:0 0 6px;font-size:18px}.ref p{color:var(--mut);font-size:13.5px;margin:0 0 14px}.ref p strong{color:var(--tx)}
+.ref label{font-family:var(--mono);font-size:11.5px;color:var(--dim);display:block;margin-bottom:6px}
+.ref input[type=text]{width:100%;background:#07060d;border:1px solid var(--line);border-radius:10px;padding:10px 12px;color:var(--g2);font-family:var(--mono);font-size:13px;outline:0}
+.ref input.bad{border-color:var(--red)}
+.refout{margin-top:10px;display:flex;gap:8px;align-items:center;background:#07060d;border:1px solid var(--line2);border-radius:10px;padding:8px 8px 8px 12px}
+.refout code{flex:1;min-width:0;font-size:11.5px;color:#f3e3ad;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.calc{margin-top:16px;border-top:1px solid var(--line);padding-top:14px}
+.calc .row{display:flex;justify-content:space-between;gap:10px;font-size:13px;color:var(--mut);margin-bottom:6px}.calc .row b{color:var(--tx);font-family:var(--mono)}
+.calc input[type=range]{width:100%;accent-color:var(--g)}
+.calc .big{font-size:26px;font-weight:800;color:var(--g2);letter-spacing:-.02em}
+.hint{font-size:11.5px;color:var(--dim);margin-top:6px}
+.steps3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.steps3 .panel{padding:18px}.steps3 .n{font-family:var(--mono);color:var(--g2);font-size:12px}.steps3 h3{margin:6px 0;font-size:16px}.steps3 p{margin:0;color:var(--mut);font-size:13.5px}
+.kv{margin-top:14px;font-family:var(--mono);font-size:12px;color:var(--mut);word-break:break-all;line-height:1.7}
+.honest{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.honest .panel{padding:18px}.honest h3{margin:0 0 8px;font-size:15px}.honest p{color:var(--mut);font-size:13px}.honest strong{color:var(--tx)}
+footer{border-top:1px solid var(--line);padding:28px 0 40px;color:var(--dim);font-size:12.5px}
+footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%) translateY(20px);background:linear-gradient(135deg,var(--g2),var(--gold));color:#1a1203;font-weight:600;font-size:13px;padding:9px 16px;border-radius:10px;opacity:0;transition:.25s;z-index:99;pointer-events:none}.toast.show{opacity:1;transform:translateX(-50%)}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media (max-width:1040px){.hero{grid-template-columns:1fr}.pipe{grid-template-columns:1fr}.bento{grid-template-columns:1fr}.grid{grid-template-columns:repeat(2,1fr)}.flow{grid-template-columns:repeat(2,1fr)}.fstep:after{display:none}.honest{grid-template-columns:1fr}}
+@media (max-width:720px){.wrap{padding:0 16px}.navlinks{display:none}.nav .wrap{gap:10px}.hero{padding:36px 0 12px}section{padding:38px 0}
+.agents{grid-template-columns:1fr;gap:8px}.agent{padding:10px 12px}.agent .bar{margin-top:6px}
+.stages{grid-template-columns:1fr 1fr;gap:14px 18px}.canvas{padding:10px}
+.grid{grid-template-columns:1fr}.steps3{grid-template-columns:1fr}.flow{grid-template-columns:1fr}
+.qrow{flex-wrap:wrap}.qrow input{flex-basis:50%}.qrow .btn{margin-left:auto}
+.clock{margin-left:0}.gate .verdict{font-size:19px}.viz{padding:12px}pre.json{font-size:11px}.stage h3{font-size:13px}}
 
-<div class="box"><h2>Start in 30 seconds (free)</h2>
-<ul>
-<li>Gas before sending: <a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/gas/check?gas_units=150000"><code>GET /api/gas/check?gas_units=150000</code></a></li>
-<li>Prediction odds: <a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/check?q=bitcoin"><code>GET /api/prediction/check?q=bitcoin</code></a>,
-then follow <code>next_actions</code>: odds movement → liquidity/slippage → size guardrail
-(full flow US$0.019 if every step is bought; each step has a free preview and can be skipped).</li>
-<li>Daily odds movers board (free, updated daily): <a href="daily/">daily/</a> ·
-<a href="daily.json">daily.json</a> · <a href="feed.xml">RSS</a></li>
-<li>Machine-readable: <a href="https://groundmemo-muse.lovekry19950411.workers.dev/llms.txt">llms.txt</a> · <a href="https://groundmemo-muse.lovekry19950411.workers.dev/openapi.json">openapi.json</a> ·
-<a href="https://groundmemo-muse.lovekry19950411.workers.dev/.well-known/x402">.well-known/x402</a> · <a href="agent-card.json">agent-card.json</a> (mirror)</li>
-</ul></div>
+/* ===== v2 visual impact ===== */
+:root{--bg:#040308}
+body{background:#040308}
+body:before{background:
+ radial-gradient(1000px 620px at 8% -8%,rgba(109,40,217,.42),transparent 62%),
+ radial-gradient(820px 520px at 92% 18%,rgba(168,85,247,.22),transparent 62%),
+ radial-gradient(900px 620px at 70% 78%,rgba(234,179,8,.16),transparent 64%),
+ radial-gradient(700px 500px at 20% 90%,rgba(124,58,237,.18),transparent 64%),
+ linear-gradient(rgba(168,132,255,.05) 1px,transparent 1px),
+ linear-gradient(90deg,rgba(168,132,255,.05) 1px,transparent 1px);
+ background-size:auto,auto,auto,auto,46px 46px,46px 46px}
+body:after{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.55;background-image:linear-gradient(rgba(255,216,107,.05) 1px,transparent 1px),linear-gradient(90deg,rgba(255,216,107,.04) 1px,transparent 1px);background-size:184px 184px;transform:perspective(900px) rotateX(58deg) scale(1.6);transform-origin:50% 100%;mask-image:linear-gradient(transparent 35%,#000 100%);-webkit-mask-image:linear-gradient(transparent 35%,#000 100%)}
+#bgfx{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:0}
+h2{background:linear-gradient(100deg,#fff 0%,#e9ddff 40%,#ffe7a3 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.panel{background:linear-gradient(180deg,rgba(22,16,42,.72),rgba(9,7,18,.78));backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.goldframe{box-shadow:0 0 0 1px rgba(139,92,246,.18),0 24px 70px rgba(0,0,0,.6),0 0 70px rgba(139,92,246,.18),0 0 120px rgba(234,179,8,.06)}
+.panel.hudcorners:before,.viz:after{pointer-events:none}
+.viz{position:relative;overflow:hidden;background:linear-gradient(180deg,rgba(18,12,36,.78),rgba(6,4,12,.86))}
+#fx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:6}
+.viz-top,.agents,.pipe,.liveout{position:relative;z-index:3}
+.viz.go-deck{box-shadow:0 0 0 1px rgba(255,216,107,.75),0 0 60px rgba(34,197,94,.28),0 0 120px rgba(234,179,8,.22),inset 0 0 60px rgba(34,197,94,.06)}
+.viz.stop-deck{box-shadow:0 0 0 1px rgba(239,68,68,.8),0 0 70px rgba(239,68,68,.32),inset 0 0 70px rgba(239,68,68,.08);animation:deckalert 1.1s ease-in-out 3}
+@keyframes deckalert{50%{box-shadow:0 0 0 2px rgba(239,68,68,1),0 0 110px rgba(239,68,68,.55),inset 0 0 90px rgba(239,68,68,.16)}}
+.hud-tick{position:absolute;width:18px;height:18px;border:2px solid rgba(255,216,107,.75);pointer-events:none;z-index:7;filter:drop-shadow(0 0 6px rgba(245,196,81,.6))}
+.hud-tick.tl{top:8px;left:8px;border-right:0;border-bottom:0}.hud-tick.tr{top:8px;right:8px;border-left:0;border-bottom:0}
+.hud-tick.bl{bottom:8px;left:8px;border-right:0;border-top:0}.hud-tick.br{bottom:8px;right:8px;border-left:0;border-top:0}
 
-<h2>The 29 shops</h2>
-<p>Free endpoint shown; paid full tier is the same shop's <code>/full</code> path on the main store.
-Prices are per call, USDC on Base (<code>eip155:8453</code>).</p>
-<table><thead><tr><th>#</th><th>Shop</th><th>Free preview (main store)</th><th>Paid full</th></tr></thead>
-<tbody><tr><td>1</td><td><strong>Solana token memo</strong><br><small>Solana risk score (0-100, higher=riskier) + top 3 red flags</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/memo/&lt;solana_mint&gt;"><code>/api/memo/&lt;solana_mint&gt;</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/memo/full/&lt;solana_mint&gt;">US$0.05</a></td></tr>
-<tr><td>2</td><td><strong>Base token memo</strong><br><small>Base risk score + top 3 red flags</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/base/memo/&lt;base_contract&gt;"><code>/api/base/memo/&lt;base_contract&gt;</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/base/memo/full/&lt;base_contract&gt;">US$0.05</a></td></tr>
-<tr><td>3</td><td><strong>x402 seller check</strong><br><small>x402 seller check: live 402 price/payTo/network + Bazaar catalog presence</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/seller/check?url=&lt;x402_service_url&gt;"><code>/api/seller/check?url=&lt;x402_service_url&gt;</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/seller/check/full?url=&lt;x402_service_url&gt;">US$0.01</a></td></tr>
-<tr><td>4</td><td><strong>npm package check</strong><br><small>npm package supply-chain check: risk score + top 3 red flags, known-vulnerability count (optional &amp;version=&lt;semver&gt;)</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/package/check?ecosystem=npm&amp;name=&lt;package&gt;"><code>/api/package/check?ecosystem=npm&amp;name=&lt;package&gt;</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/package/check/full?ecosystem=npm&amp;name=&lt;package&gt;">US$0.01</a></td></tr>
-<tr><td>5</td><td><strong>Base Earn vault check</strong><br><small>Base Earn vault check: simplified vault list (30d APY, Merkl trailing-24h average reward APR for direct campaigns, TVL, withdrawal mode), risk score + top 3 red flags (asset defaults to USDC; optional &amp;address=&lt;wallet&gt;&amp;amount=&lt;whole_units&gt;)</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/earn/check?asset=USDC"><code>/api/earn/check?asset=USDC</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/earn/check/full?asset=USDC&amp;address=&lt;wallet&gt;&amp;amount=&lt;whole_units&gt;">US$0.01</a></td></tr>
-<tr><td>6</td><td><strong>Signature explainer (EIP-712)</strong><br><small>EIP-712 signature explainer before signing Permit/TransferWithAuthorization/Permit2 on Base: who can spend what, deadline, chain/contract checks, risk score + top 3 red flags</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/sign/check?payload=&lt;base64url_json_typed_data&gt;"><code>/api/sign/check?payload=&lt;base64url_json_typed_data&gt;</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/sign/check/full?payload=&lt;base64url_json_typed_data&gt;">US$0.01</a></td></tr>
-<tr><td>7</td><td><strong>Transaction simulation</strong><br><small>simulate a Base transaction before signing: would it revert, selector decode, gas estimate, risk score + top 3 red flags</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/simulate/check?to=&lt;contract&gt;&amp;data=&lt;0x_calldata&gt;&amp;from=&lt;wallet&gt;"><code>/api/simulate/check?to=&lt;contract&gt;&amp;data=&lt;0x_calldata&gt;&amp;from=&lt;wallet&gt;</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/simulate/check/full?to=&lt;contract&gt;&amp;data=&lt;0x_calldata&gt;&amp;from=&lt;wallet&gt;">US$0.01</a></td></tr>
-<tr><td>8</td><td><strong>Portfolio X-ray</strong><br><small>Base wallet portfolio X-ray: ETH + major tokens, USD value, concentration, idle USDC (optional &amp;tokens=&lt;comma contracts&gt;)</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/portfolio/check?address=&lt;wallet&gt;"><code>/api/portfolio/check?address=&lt;wallet&gt;</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/portfolio/check/full?address=&lt;wallet&gt;">US$0.01</a></td></tr>
-<tr><td>9</td><td><strong>Rebalance drift</strong><br><small>allocation drift vs target percentages (optional &amp;threshold_pct=5)</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/rebalance/check?holdings=USDC:600,WETH:400&amp;targets=USDC:50,WETH:50"><code>/api/rebalance/check?holdings=USDC:600,WETH:400&amp;targets=USDC:50,WETH:50</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/rebalance/check/full?holdings=USDC:600,WETH:400&amp;targets=USDC:50,WETH:50">US$0.01</a></td></tr>
-<tr><td>10</td><td><strong>Spend guardrail</strong><br><small>agent spend-limit guardrail pass/block (optional token/recipient + allowlists)</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/guardrail/check?amount_usd=50&amp;single_limit_usd=100&amp;daily_limit_usd=200&amp;daily_spent_usd=0"><code>/api/guardrail/check?amount_usd=50&amp;single_limit_usd=100&amp;daily_limit_usd=200&amp;daily_spent_usd=0</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/guardrail/check/full?amount_usd=50&amp;single_limit_usd=100&amp;daily_limit_usd=200">US$0.01</a></td></tr>
-<tr><td>11</td><td><strong>Quote / slippage sanity</strong><br><small>swap quote sanity: expected output, price impact estimate, liquidity, gas</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/quote/check?token_in=&lt;contract&gt;&amp;token_out=&lt;contract&gt;&amp;amount_in=100"><code>/api/quote/check?token_in=&lt;contract&gt;&amp;token_out=&lt;contract&gt;&amp;amount_in=100</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/quote/check/full?token_in=&lt;contract&gt;&amp;token_out=&lt;contract&gt;&amp;amount_in=100">US$0.01</a></td></tr>
-<tr><td>12</td><td><strong>Allowance check</strong><br><small>ERC-20 + Permit2 allowance check on Base (token defaults to USDC): amounts vs balance, unlimited-approval flags</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/allowance/check?owner=&lt;wallet&gt;&amp;spender=&lt;contract&gt;&amp;token=&lt;token&gt;"><code>/api/allowance/check?owner=&lt;wallet&gt;&amp;spender=&lt;contract&gt;&amp;token=&lt;token&gt;</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/allowance/check/full?owner=&lt;wallet&gt;&amp;spender=&lt;contract&gt;">US$0.01</a></td></tr>
-<tr><td>13</td><td><strong>Post-trade verification</strong><br><small>post-transaction verification on Base: success/reverted/pending, confirmations, gas fee, ERC-20 transfers</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/tx/check?hash=&lt;0x_tx_hash&gt;"><code>/api/tx/check?hash=&lt;0x_tx_hash&gt;</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/tx/check/full?hash=&lt;0x_tx_hash&gt;&amp;token=&lt;token&gt;&amp;expected_recipient=&lt;wallet&gt;&amp;expected_amount_atomic=&lt;n&gt;">US$0.01</a></td></tr>
-<tr><td>14</td><td><strong>Pre-trade bundle</strong><br><small>pre-trade bundle: portfolio + earn + allowance/guardrail/quote sections, combined verdict</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/bundle/check?address=&lt;wallet&gt;&amp;spender=&lt;contract&gt;&amp;amount_usd=50&amp;single_limit_usd=100&amp;daily_limit_usd=200"><code>/api/bundle/check?address=&lt;wallet&gt;&amp;spender=&lt;contract&gt;&amp;amount_usd=50&amp;single_limit_usd=100&amp;daily_limit_usd=200</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/bundle/check/full?address=&lt;wallet&gt;">US$0.03</a></td></tr>
-<tr><td>15</td><td><strong>Momentum overheating</strong><br><small>use this when chasing a pumping Base token: overheating score from DexScreener price change (5m/1h/6h/24h), volume, liquidity, buy/sell counts; top red flags</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/momentum/check?token=&lt;base_contract&gt;"><code>/api/momentum/check?token=&lt;base_contract&gt;</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/momentum/check/full?token=&lt;base_contract&gt;">US$0.01</a></td></tr>
-<tr><td>16</td><td><strong>DCA plan</strong><br><small>use this when planning recurring buys: per-period amount (amount_usd is total budget), average-cost scenarios, guardrail reminders; pure calculation, no orders (optional &amp;token=&amp;start_price_usd=)</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/dca/check?amount_usd=1200&amp;periods=12&amp;interval_days=7"><code>/api/dca/check?amount_usd=1200&amp;periods=12&amp;interval_days=7</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/dca/check/full?amount_usd=1200&amp;periods=12&amp;interval_days=7">US$0.01</a></td></tr>
-<tr><td>17</td><td><strong>Morning briefing</strong><br><small>morning briefing: portfolio value/concentration/idle USDC + Earn APY/risk summary + today checklist (optional &amp;tokens=)</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/briefing/check?address=&lt;wallet&gt;"><code>/api/briefing/check?address=&lt;wallet&gt;</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/briefing/check/full?address=&lt;wallet&gt;">US$0.01</a></td></tr>
-<tr><td>18</td><td><strong>Watchlist snapshot</strong><br><small>watchlist snapshot: batch price/24h change/liquidity/volume with anomaly flags</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/watchlist/check?tokens=&lt;comma_contracts_max_10&gt;"><code>/api/watchlist/check?tokens=&lt;comma_contracts_max_10&gt;</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/watchlist/check/full?tokens=&lt;comma_contracts_max_10&gt;">US$0.01</a></td></tr>
-<tr><td>19</td><td><strong>Gas check</strong><br><small>use this when sending/batching Base transactions: base/priority fee, block utilization, fee trend, L2 cost estimate (L1 data fee excluded)</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/gas/check?gas_units=150000"><code>/api/gas/check?gas_units=150000</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/gas/check/full?gas_units=150000">US$0.002</a></td></tr>
-<tr><td>20</td><td><strong>Contract check</strong><br><small>use this when interacting with an unknown Base contract: Sourcify source verification, proxy/implementation/admin, owner</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/contract/check?address=&lt;base_contract&gt;"><code>/api/contract/check?address=&lt;base_contract&gt;</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/contract/check/full?address=&lt;base_contract&gt;">US$0.01</a></td></tr>
-<tr><td>21</td><td><strong>Counterparty check</strong><br><small>use this when transferring to a Base address: EOA-vs-contract, balances, nonce/pending gap, fresh/dormant signals (no sanctions/labels source)</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/counterparty/check?address=&lt;base_address&gt;"><code>/api/counterparty/check?address=&lt;base_address&gt;</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/counterparty/check/full?address=&lt;base_address&gt;">US$0.01</a></td></tr>
-<tr><td>22</td><td><strong>Merkl rewards scan</strong><br><small>use this when scanning for unclaimed Merkl rewards: claimable vs pending, claim-gas-vs-value</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/rewards/check?address=&lt;base_wallet&gt;"><code>/api/rewards/check?address=&lt;base_wallet&gt;</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/rewards/check/full?address=&lt;base_wallet&gt;">US$0.01</a></td></tr>
-<tr><td>23</td><td><strong>Live token price</strong><br><small>live Base token price: top-pool price, 24h change, liquidity, volume</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/price/check?token=&lt;base_contract_or_ETH/USDC/WETH/cbBTC&gt;"><code>/api/price/check?token=&lt;base_contract_or_ETH/USDC/WETH/cbBTC&gt;</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/price/check/full?token=&lt;base_contract_or_symbol&gt;">US$0.002</a></td></tr>
-<tr><td>24</td><td><strong>Weather</strong><br><small>current weather (or ?lat=&amp;lon=): temperature, humidity, wind, condition</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/weather/check?city=&lt;city&gt;"><code>/api/weather/check?city=&lt;city&gt;</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/weather/check/full?city=&lt;city&gt;">US$0.002</a></td></tr>
-<tr><td>25</td><td><strong>Prediction odds</strong><br><small>prediction-market odds: top Polymarket markets, outcome prices, volume</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/check?q=&lt;keyword&gt;"><code>/api/prediction/check?q=&lt;keyword&gt;</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/check/full?q=&lt;keyword&gt;">US$0.002</a></td></tr>
-<tr><td>26</td><td><strong>Prediction odds movement</strong><br><small>prediction odds movement: current price, 24h change (pp), direction, spike grade (or ?q=&lt;keyword&gt;)</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check?slug=&lt;market_slug&gt;"><code>/api/prediction/move/check?slug=&lt;market_slug&gt;</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check/full?slug=&lt;market_slug&gt;">US$0.002</a></td></tr>
-<tr><td>27</td><td><strong>Prediction liquidity / slippage</strong><br><small>prediction liquidity: best bid/ask, spread bps, fillable/thin verdict</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/liquidity/check?slug=&lt;market_slug&gt;&amp;amount_usd=100"><code>/api/prediction/liquidity/check?slug=&lt;market_slug&gt;&amp;amount_usd=100</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/liquidity/check/full?slug=&lt;market_slug&gt;&amp;amount_usd=100">US$0.005</a></td></tr>
-<tr><td>28</td><td><strong>Prediction size guardrail</strong><br><small>prediction position-size guardrail: conservative cap, max loss, verdict; pure calculation, no direction</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/size/check?probability=0.6&amp;price=0.5&amp;bankroll_usd=1000&amp;max_loss_pct=2"><code>/api/prediction/size/check?probability=0.6&amp;price=0.5&amp;bankroll_usd=1000&amp;max_loss_pct=2</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/size/check/full?probability=0.6&amp;price=0.5&amp;bankroll_usd=1000&amp;max_loss_pct=2">US$0.01</a></td></tr>
-<tr><td>29</td><td><strong>Beginner one-click grant helper</strong><br><small>beginner one-click grant diagnosis: smart-account vs EOA admin, role holders, can the admin grant, verdict + plain next step (optional &amp;role=MINT_ROLE)</small></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/grant/check?admin=&lt;wallet&gt;&amp;token=&lt;base_token&gt;&amp;agent=&lt;wallet&gt;"><code>/api/grant/check?admin=&lt;wallet&gt;&amp;token=&lt;base_token&gt;&amp;agent=&lt;wallet&gt;</code></a></td><td><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/grant/check/full?admin=&lt;wallet&gt;&amp;token=&lt;base_token&gt;&amp;agent=&lt;wallet&gt;">US$0.01</a></td></tr>
-</tbody></table>
+/* agents */
+.agent{background:linear-gradient(180deg,rgba(24,16,46,.85),rgba(8,6,16,.85));backdrop-filter:blur(10px)}
+.agent.active{border-color:rgba(192,132,252,.95);box-shadow:0 0 30px rgba(168,85,247,.45),0 0 60px rgba(168,85,247,.18),inset 0 0 24px rgba(139,92,246,.14)}
+.agent.done{border-color:rgba(255,216,107,.75);box-shadow:0 0 26px rgba(234,179,8,.22)}
+.agent.muzzle{animation:muzzle .38s ease-out}
+@keyframes muzzle{0%{box-shadow:0 0 0 2px #fff,0 0 50px 10px rgba(255,216,107,.9),0 0 90px 20px rgba(192,132,252,.6)}100%{}}
+.agent .id{display:inline-flex;align-items:center;gap:6px}
+.agent .port{position:absolute;left:50%;bottom:-5px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:#2a1f45;border:1px solid rgba(192,132,252,.6);z-index:8}
+.agent.active .port{background:radial-gradient(circle,#fff,#c084fc 55%,#7c3aed);box-shadow:0 0 16px 4px rgba(192,132,252,.9)}
+.agent.done .port{background:radial-gradient(circle,#fff,#ffd86b 60%,#b8860b);box-shadow:0 0 14px 3px rgba(255,216,107,.8)}
+.agent.halted .port{background:radial-gradient(circle,#fff,#ef4444 60%,#7f1d1d);box-shadow:0 0 14px 3px rgba(239,68,68,.8)}
+.agents{margin-bottom:30px}
 
-<div class="box"><h2>How to pay (x402)</h2>
-<ol>
-<li>Call the paid endpoint without payment → <strong>HTTP 402</strong> with a <code>PAYMENT-REQUIRED</code>
-header (price, asset, network, <code>payTo</code>).</li>
-<li>Sign the exact-scheme payment authorization with your agent wallet (any x402 client works).</li>
-<li>Retry the same request with the <code>PAYMENT-SIGNATURE</code> header → full result + settlement receipt.</li>
-</ol>
-<p><code>payTo</code>: <code>0xc97785f7eeabaffde32436842ad4824cb4141f8b</code> · Builder Code: <code>bc_avoov9dz</code>.
-Optional <code>payment-identifier</code> extension makes retries idempotent.
-Referral: append <code>?ref=&lt;your Base wallet&gt;</code> to a paid endpoint you recommend and accrue
-<strong>30%</strong> of each settled call (self-referral excluded; check
-<a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/referral/check">/api/referral/check?address=&lt;wallet&gt;</a>).</p>
-<h3>Buyer wallet entry (Coinbase)</h3>
-<p>Use <strong>Wallet MCP</strong> at <a href="https://wallet-mcp.coinbase.com">wallet-mcp.coinbase.com</a>
-(<a href="https://docs.cdp.coinbase.com/ai-agents/coinbase-for-agents/wallet-mcp">docs</a>).
-Any x402-capable Base USDC wallet works — GroundMemo does not require Coinbase.</p>
-<p class="warn" style="padding:.6rem"><strong>Retirement warning:</strong> the old Agentic Wallet /
-Payments MCP (<code>@coinbase/payments-mcp</code>) and the <code>awal</code> CLI are being retired —
-<strong>withdraw any funds left there before 2027-01-15</strong>. Wallet MCP is a different wallet:
-connecting it does not move old funds, and old spending limits do not carry over; set a new limit before buying.</p>
+/* stages escalate */
+.canvas{background:radial-gradient(700px 340px at 50% -10%,rgba(139,92,246,.16),transparent 70%),radial-gradient(500px 300px at 100% 100%,rgba(234,179,8,.10),transparent 70%),rgba(4,3,8,.72);border-color:rgba(192,132,252,.22)}
+.canvas svg.links{opacity:.55}
+.stage{backdrop-filter:blur(6px)}
+.stage[data-stage="1"]{background:linear-gradient(180deg,rgba(46,30,90,.42),rgba(10,8,22,.7));border-color:rgba(167,139,250,.28)}
+.stage[data-stage="2"]{background:linear-gradient(180deg,rgba(76,29,149,.42),rgba(14,8,30,.72));border-color:rgba(168,85,247,.36)}
+.stage[data-stage="3"]{background:linear-gradient(180deg,rgba(91,45,120,.44),rgba(26,16,30,.74));border-color:rgba(216,166,58,.38)}
+.stage[data-stage="4"]{background:linear-gradient(180deg,rgba(120,83,20,.40),rgba(30,20,14,.76));border-color:rgba(255,216,107,.42)}
+.stage .num{font-weight:700;background:linear-gradient(90deg,#c4b5fd,#a78bfa);-webkit-background-clip:text;background-clip:text;color:transparent}
+.stage[data-stage="2"] .num{background:linear-gradient(90deg,#d8b4fe,#a855f7);-webkit-background-clip:text;background-clip:text}
+.stage[data-stage="3"] .num{background:linear-gradient(90deg,#e9d5ff,#f5c451);-webkit-background-clip:text;background-clip:text}
+.stage[data-stage="4"] .num{background:linear-gradient(90deg,#ffd86b,#eab308);-webkit-background-clip:text;background-clip:text}
+.stage.lit[data-stage="1"]{border-color:rgba(167,139,250,.95);box-shadow:0 0 34px rgba(139,92,246,.42),inset 0 0 30px rgba(139,92,246,.10)}
+.stage.lit[data-stage="2"],.stage.complete[data-stage="2"]{border-color:rgba(192,132,252,1);box-shadow:0 0 40px rgba(168,85,247,.5),inset 0 0 34px rgba(168,85,247,.12)}
+.stage.lit[data-stage="3"],.stage.complete[data-stage="3"]{border-color:rgba(245,196,81,.9);box-shadow:0 0 44px rgba(216,166,58,.42),0 0 30px rgba(168,85,247,.25),inset 0 0 34px rgba(234,179,8,.10)}
+.stage.lit[data-stage="4"],.stage.complete[data-stage="4"]{border-color:rgba(255,216,107,1);box-shadow:0 0 50px rgba(234,179,8,.5),inset 0 0 38px rgba(234,179,8,.14)}
+.stage.complete[data-stage="1"]{border-color:rgba(196,181,253,.7);box-shadow:0 0 26px rgba(139,92,246,.28)}
+
+/* nodes */
+.nodes{gap:9px}
+.node{overflow:visible;background:rgba(6,4,12,.78);transition:transform .25s,box-shadow .3s,border-color .3s,background .3s}
+.node .who{top:-9px;right:-4px;font-size:10px;font-weight:700;padding:1px 6px;border-radius:999px;z-index:4;letter-spacing:.04em}
+.node.running .who{background:linear-gradient(135deg,#c084fc,#7c3aed);border-color:#e9d5ff;color:#fff;box-shadow:0 0 14px rgba(192,132,252,.95)}
+.node.pass .who{display:block;background:linear-gradient(135deg,#ffd86b,#eab308);border-color:#fff3c4;color:#1a1203;box-shadow:0 0 12px rgba(255,216,107,.8)}
+.node.running{transform:translateY(-1px) scale(1.035);border-color:#e9d5ff;color:#fff;background:linear-gradient(135deg,rgba(124,58,237,.55),rgba(60,30,120,.55) 60%,rgba(120,83,20,.35));box-shadow:0 0 0 1px rgba(233,213,255,.7),0 0 26px rgba(192,132,252,.85),0 0 54px rgba(168,85,247,.45),inset 0 0 22px rgba(192,132,252,.45);z-index:3}
+.node.running:after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:linear-gradient(100deg,transparent 0%,rgba(255,255,255,.0) 35%,rgba(255,255,255,.55) 48%,rgba(255,216,107,.55) 52%,transparent 66%);background-size:250% 100%;animation:scan 1.3s linear infinite;mix-blend-mode:screen}
+@keyframes scan{from{background-position:130% 0}to{background-position:-130% 0}}
+.node.running .led{background:#fff;box-shadow:0 0 12px 3px #c084fc}
+.node.pass{border-color:rgba(255,216,107,.85);color:#fff6dc;background:linear-gradient(135deg,rgba(120,83,20,.42),rgba(60,40,120,.30));box-shadow:0 0 18px rgba(245,196,81,.45),inset 0 0 16px rgba(255,216,107,.18)}
+.node.pass .led{background:#fff3c4;box-shadow:0 0 10px 2px #ffd86b}
+.node.pass .pr{color:#ffe7a3}
+.stage[data-stage="1"] .node.pass{background:linear-gradient(135deg,rgba(91,60,170,.45),rgba(80,60,30,.25))}
+.stage[data-stage="4"] .node.pass{background:linear-gradient(135deg,rgba(160,110,20,.55),rgba(90,60,10,.35));box-shadow:0 0 24px rgba(255,216,107,.6),inset 0 0 18px rgba(255,216,107,.25)}
+.node.warn{box-shadow:0 0 22px rgba(245,158,11,.6),inset 0 0 14px rgba(245,158,11,.25)}
+.node.stop{border-color:#ff6b6b;color:#fff;background:linear-gradient(135deg,rgba(153,27,27,.75),rgba(60,10,20,.7));box-shadow:0 0 0 1px rgba(255,120,120,.8),0 0 34px rgba(239,68,68,.95),0 0 70px rgba(239,68,68,.45),inset 0 0 22px rgba(239,68,68,.5);animation:blockedflash .55s ease-in-out 4;z-index:3}
+@keyframes blockedflash{50%{box-shadow:0 0 0 2px #fff,0 0 60px 10px rgba(239,68,68,1),inset 0 0 30px rgba(255,80,80,.8)}}
+.node.stop .who{display:none}
+.node .blk{display:none;position:absolute;top:-10px;right:-6px;font-family:var(--mono);font-size:9.5px;font-weight:800;letter-spacing:.1em;padding:1px 6px;border-radius:4px;background:linear-gradient(135deg,#ff5a5a,#b91c1c);color:#fff;border:1px solid #fecaca;box-shadow:0 0 16px rgba(239,68,68,1);z-index:5}
+.node.stop .blk{display:block}
+
+/* gate reactor */
+.gate{position:relative;display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center;padding:18px 16px 16px;overflow:visible;background:radial-gradient(260px 160px at 20% 40%,rgba(139,92,246,.18),transparent 70%),linear-gradient(180deg,rgba(16,11,32,.9),rgba(6,4,12,.92));border-color:rgba(192,132,252,.3)}
+.gate .hc{position:absolute;width:16px;height:16px;border:2px solid rgba(255,216,107,.85);filter:drop-shadow(0 0 5px rgba(245,196,81,.7));pointer-events:none}
+.gate .hc.tl{top:-1px;left:-1px;border-right:0;border-bottom:0}.gate .hc.tr{top:-1px;right:-1px;border-left:0;border-bottom:0}
+.gate .hc.bl{bottom:-1px;left:-1px;border-right:0;border-top:0}.gate .hc.br{bottom:-1px;right:-1px;border-left:0;border-top:0}
+.reactor{position:relative;width:118px;height:118px;flex:none;display:grid;place-items:center}
+.reactor svg.ring{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.reactor svg.ring circle{fill:none;stroke-width:5}
+.reactor .track{stroke:rgba(168,132,255,.16)}
+.reactor .prog{stroke:url(#ringGrad);stroke-linecap:round;transition:stroke-dashoffset .6s ease;filter:drop-shadow(0 0 6px rgba(192,132,252,.9))}
+.reactor .orbit{position:absolute;inset:9px;border-radius:50%;border:1px dashed rgba(255,216,107,.35);animation:spin 14s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.reactor .light{position:relative;gap:5px;padding:7px 6px;border-radius:14px;z-index:2;box-shadow:inset 0 0 16px #000,0 0 24px rgba(139,92,246,.25),0 6px 14px rgba(0,0,0,.6)}
+.reactor .light i{width:22px;height:22px}
+.reactor .cnt{position:absolute;bottom:-9px;left:50%;transform:translateX(-50%);font-family:var(--mono);font-size:10.5px;font-weight:700;white-space:nowrap;padding:1px 8px;border-radius:999px;background:#07050e;border:1px solid rgba(255,216,107,.55);color:var(--g2);z-index:3;box-shadow:0 0 12px rgba(234,179,8,.3)}
+.gate .lbl{letter-spacing:.18em}
+.gate .verdict{font-size:26px;text-transform:uppercase}
+.gate.go{border-color:rgba(255,216,107,.9);background:radial-gradient(280px 180px at 20% 45%,rgba(34,197,94,.30),transparent 70%),linear-gradient(180deg,rgba(14,30,20,.92),rgba(8,10,8,.94));box-shadow:0 0 0 1px rgba(134,239,172,.5),0 0 60px rgba(34,197,94,.45),0 0 120px rgba(234,179,8,.25);animation:gohit .9s ease-out}
+.gate.go .verdict{color:#bbf7d0;text-shadow:0 0 18px rgba(34,197,94,.95),0 0 40px rgba(255,216,107,.55);font-size:30px}
+.gate.go .prog{stroke:#4ade80;filter:drop-shadow(0 0 8px rgba(74,222,128,1))}
+.gate.go .hc{border-color:#86efac}
+@keyframes gohit{0%{transform:scale(.97)}40%{transform:scale(1.025)}100%{transform:scale(1)}}
+.gate.stop{border-color:rgba(255,90,90,.95);background:radial-gradient(280px 180px at 20% 45%,rgba(239,68,68,.34),transparent 70%),linear-gradient(180deg,rgba(36,10,14,.94),rgba(12,4,6,.95));box-shadow:0 0 0 1px rgba(254,202,202,.5),0 0 70px rgba(239,68,68,.55);animation:stophit .5s ease-in-out 5}
+.gate.stop .verdict{color:#fecaca;text-shadow:0 0 18px rgba(239,68,68,1),0 0 40px rgba(239,68,68,.6);font-size:30px}
+.gate.stop .prog{stroke:#f87171;filter:drop-shadow(0 0 8px rgba(248,113,113,1))}
+.gate.stop .hc{border-color:#fca5a5}
+@keyframes stophit{50%{box-shadow:0 0 0 2px rgba(255,120,120,1),0 0 110px rgba(239,68,68,.85),inset 0 0 40px rgba(239,68,68,.25)}}
+.gate.caution{border-color:rgba(245,158,11,.8)}
+.gate .shield{display:none;font-family:var(--mono);font-size:10.5px;font-weight:700;letter-spacing:.12em;margin-top:6px;padding:2px 8px;border-radius:6px;width:max-content}
+.gate.stop .shield{display:block;color:#fff;background:rgba(185,28,28,.55);border:1px solid #fca5a5;box-shadow:0 0 14px rgba(239,68,68,.8)}
+.gate.go .shield{display:block;color:#052e16;background:linear-gradient(135deg,#bbf7d0,#fde68a);border:1px solid #fff;box-shadow:0 0 14px rgba(134,239,172,.8)}
+
+/* feed */
+.feed{background:rgba(4,3,8,.82);backdrop-filter:blur(10px);border-color:rgba(192,132,252,.24)}
+.feed li{grid-template-columns:38px 30px 44px 1fr auto;gap:7px;align-items:center;padding:5px 6px}
+.feed li .ag{display:inline-grid;place-items:center;min-width:26px;height:18px;border-radius:6px;font-size:10px;font-weight:800;color:#fff;background:linear-gradient(135deg,#a855f7,#6d28d9);box-shadow:0 0 10px rgba(168,85,247,.6)}
+.feed li .ag.a1{background:linear-gradient(135deg,#c084fc,#7c3aed)}
+.feed li .ag.a2{background:linear-gradient(135deg,#a855f7,#ffd86b);color:#1a0f2e}
+.feed li .ag.a3{background:linear-gradient(135deg,#ffd86b,#d97706);color:#1a1203;box-shadow:0 0 10px rgba(255,216,107,.55)}
+.feed li.sys .ag,.feed li .ag.sys{background:rgba(255,216,107,.12);color:var(--g2);border:1px solid rgba(255,216,107,.4);box-shadow:none}
+.feed li .sp{font-size:9.5px;font-weight:800;letter-spacing:.08em;text-align:center;border-radius:5px;padding:1px 0;border:1px solid transparent}
+.feed li .sp.run{color:#e9d5ff;border-color:rgba(192,132,252,.6);background:rgba(139,92,246,.18)}
+.feed li .sp.pass{color:#1a1203;background:linear-gradient(135deg,#ffd86b,#eab308)}
+.feed li .sp.warn{color:#1a1203;background:#fbbf24}
+.feed li .sp.stop{color:#fff;background:linear-gradient(135deg,#ff5a5a,#b91c1c);box-shadow:0 0 10px rgba(239,68,68,.8)}
+.feed li .sp.sys{color:var(--g2);border-color:rgba(255,216,107,.35)}
+.feed li .p{font-weight:600;color:#d9d2f0}
+.feed li.pass .p{color:#ffe9ad}.feed li.stop .p{color:#fecaca}
+.feed li.sys .p{font-weight:500}
+@media (max-width:720px){.reactor{width:104px;height:104px}.agents{margin-bottom:22px}.gate{grid-template-columns:auto 1fr;padding:16px 12px}.gate .verdict{font-size:22px}.gate.go .verdict,.gate.stop .verdict{font-size:24px}.feed li{grid-template-columns:34px 28px 40px 1fr;}.feed li .m{display:none}}
+
+.feed li .p{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.3}
+.gate .why,.gate .verdict,.gate .lbl{position:relative;z-index:2}
+</style></head>
+<body>
+
+<header class="nav"><div class="wrap">
+<a class="brand" href="./"><span class="logo">G</span>GroundMemo</a>
+<nav class="navlinks"><a href="#pipeline">Pipeline</a><a href="#shops">29 shops</a><a href="#integrate">Integrate</a><a href="#referral">30% referral</a><a href="daily/">Daily board</a><a href="llms.txt">llms.txt</a></nav>
+<a class="btn btn-ghost btn-sm" href="https://github.com/lovekry19950411-wu/groundmemo">GitHub</a>
+</div></header>
+
+<main class="wrap">
+<div class="hero">
+  <div>
+    <span class="eyebrow"><span class="dot"></span>BASE MAINNET · x402 · USDC</span>
+    <h1>Check before your<br>agent <span class="grad">transacts.</span></h1>
+    <p class="lead">Pay-per-call pre-transaction checks for AI agents on Base. <strong>29 shops</strong>, each with a free preview — no API key, no signup. Full checks settle per call in USDC via x402, from <strong>US$0.002</strong>. Failed checks are not charged.</p>
+    <div class="cta"><a class="btn btn-gold" href="#pipeline">▶ Watch the agent pipeline</a><a class="btn btn-ghost" href="#shops">Browse 29 shops</a></div>
+    <div class="chips"><span class="chip"><b>29</b> live shops</span><span class="chip"><b>$0.002–$0.05</b> / call</span><span class="chip"><b>30%</b> referral via ?ref=</span><span class="chip"><b>31</b> remote MCP tools</span></div>
+  </div>
+  <div class="panel goldframe sandbox" id="sandbox">
+    <div class="sb-head"><span class="tl"><i></i><i></i><i></i></span>live free preview · no API key<span class="tag">GET</span></div>
+    <div class="sb-body">
+      <div class="seg" id="sbSeg">
+        <button data-kind="prediction" data-q="bitcoin" class="on">prediction · bitcoin</button>
+        <button data-kind="prediction" data-q="ethereum">prediction · ethereum</button>
+        <button data-kind="gas">gas · base</button>
+      </div>
+      <div class="qrow"><span class="pre" id="sbPre">/api/prediction/check?q=</span><input id="sbQ" value="bitcoin" spellcheck="false" aria-label="Query keyword"><button class="btn btn-gold btn-sm" id="sbRun">Run Free Preview</button></div>
+      <div class="sb-meta"><span class="badge" id="sbStatus">idle</span><span id="sbLat"></span><span id="sbTier"></span></div>
+      <pre class="json" id="sbOut">// Click "Run Free Preview" to call the live worker.
+// Free tier, no API key, no payment.</pre>
+      <div class="sb-foot"><span class="curl" id="sbCurl"></span><button class="btn btn-ghost btn-sm" id="sbCopy">Copy curl</button></div>
+    </div>
+  </div>
 </div>
 
-<div class="box"><h2>Integrate</h2>
-<ul>
-<li><strong>MCP (remote, nothing to install):</strong> <code>POST https://groundmemo-muse.lovekry19950411.workers.dev/mcp</code> —
-<code>initialize</code> / <code>tools/list</code> / <code>tools/call</code>, 31 tools.
-Registry: <code>io.github.lovekry19950411-wu/groundmemo</code> (0.7.0).</li>
-<li><strong>Agent Skill:</strong> <a href="https://github.com/lovekry19950411-wu/groundmemo-prediction-skill">groundmemo-prediction-skill</a></li>
-<li><strong>AgentKit-style action provider:</strong> <a href="https://github.com/lovekry19950411-wu/groundmemo-agentkit-provider">groundmemo-agentkit-provider</a></li>
-<li><strong>Starter template:</strong> <a href="https://github.com/lovekry19950411-wu/prediction-agent-starter">prediction-agent-starter</a> (zero-dependency free prediction flow)</li>
-<li><strong>Source:</strong> <a href="https://github.com/lovekry19950411-wu/groundmemo">github.com/lovekry19950411-wu/groundmemo</a></li>
-<li><strong>CDN mirrors (jsDelivr, this repo's public files):</strong>
-<a href="https://cdn.jsdelivr.net/gh/lovekry19950411-wu/groundmemo@main/docs/openapi.json">openapi.json</a> ·
-<a href="https://cdn.jsdelivr.net/gh/lovekry19950411-wu/groundmemo@main/docs/llms.txt">llms.txt</a> ·
-<a href="https://cdn.jsdelivr.net/gh/lovekry19950411-wu/groundmemo@main/docs/agent-card.json">agent-card.json</a> ·
-<a href="https://cdn.jsdelivr.net/gh/lovekry19950411-wu/groundmemo@main/docs/daily.json">daily.json</a></li>
-</ul></div>
+<section id="pipeline">
+  <div class="sec-head"><div><div class="kicker gold">Multi-agent workflow · 29 shops, 4 stages, 1 gate</div><h2>Watch agents check in parallel,<br>then hit the execution gate.</h2><p class="sub">All 29 shops arranged as a progressive pre-transaction workflow: signal scan → risk &amp; trust → liquidity &amp; sizing → gas &amp; simulation, converging on a red / amber / green gate. Play a labelled simulation, or send a real free request to the live worker. Click any stage or shop to filter the catalog.</p></div></div>
+  <div class="panel goldframe viz" id="viz">
+    <div class="viz-top">
+      <span class="mode" id="modeBadge">IDLE</span>
+      <span class="count"><b id="agentCount">0</b> Agents Active</span>
+      <div class="viz-controls">
+        <button class="btn btn-gold btn-sm" id="playGo">▶ Scenario 1 · Parallel GO</button>
+        <button class="btn btn-ghost btn-sm" id="playStop">▶ Scenario 2 · Parallel STOP</button>
+        <button class="btn btn-ghost btn-sm" id="liveRun">⚡ Live Free Check</button>
+        <button class="btn btn-ghost btn-sm" id="vizReset">Reset</button>
+      </div>
+      <span class="clock" id="vizClock">t+0.0s</span>
+    </div>
+    <div class="agents" id="agents"></div>
+    <div class="pipe">
+      <div class="canvas" id="canvas">
+        <svg class="links" id="links" aria-hidden="true"></svg>
+        <div class="stages" id="stages"></div>
+      </div>
+      <div class="side">
+        <div class="gate" id="gate">
+          <span class="hc tl"></span><span class="hc tr"></span><span class="hc bl"></span><span class="hc br"></span>
+          <div class="reactor">
+            <svg class="ring" viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c084fc"/><stop offset="1" stop-color="#ffd86b"/></linearGradient></defs><circle class="track" cx="60" cy="60" r="52"/><circle class="prog" id="gateRing" cx="60" cy="60" r="52" stroke-dasharray="326.7" stroke-dashoffset="326.7"/></svg>
+            <span class="orbit"></span>
+            <div class="light" aria-label="Execution gate"><i class="r"></i><i class="a"></i><i class="g"></i></div>
+            <span class="cnt" id="gateChecks">0/0 CHECKS</span>
+          </div>
+          <div><div class="lbl">FINAL GATE · EXECUTION REACTOR</div><div class="verdict" id="gateVerdict">STANDBY</div><div class="why" id="gateWhy">Red = STOP / abort · Amber = CAUTION / resize · Green = GO / proceed on Base. Signals only, not investment advice.</div><div class="shield" id="gateShield"></div><div class="legend"><span class="lr">STOP</span><span class="la">CAUTION</span><span class="lg">GO</span></div></div>
+        </div>
+        <div class="feed"><div class="fh"><span class="dot"></span>event feed <span style="margin-left:auto" id="feedSrc">—</span></div><ol id="feed"><li class="empty">Press a scenario or run the live free check.</li></ol></div>
+      </div>
+    </div>
+    <div class="liveout" id="liveOut"><div class="sb-meta"><span class="badge live">LIVE</span><span id="liveMeta"></span></div><pre class="json" id="liveJson"></pre></div>
+  </div>
 
-<div class="box"><h2>Honest numbers (small, on purpose)</h2>
-<ul>
-<li>External paid calls so far: <strong>4 calls, 0.008 USDC total</strong> (3 external payers, one repeat
-purchase). Our own agent wallet's test settlements are not counted as revenue. This is early and tiny —
-we say so instead of inflating it.</li>
-<li>Directory indexing (checked 2026-12-25): PayAI Bazaar <strong>29/29</strong> shops;
-CDP Bazaar <strong>29/29</strong> resources for our payTo (the remaining 21 synced after their first
-settlements on 2026-12-25; earlier that day it was 8/29).</li>
-<li><strong>GMEMO</strong> platform token on Base:
-<code>0xb200000000000000000000d4ed7f7c4ee59f9b7d</code> — issued 2026-12-24, cap 1,000,000,000,
-100,000,000 minted (airdrop + liquidity tranches). <strong>No liquidity pool yet</strong>; holder
-discounts activate after liquidity, GMEMO may go to zero, and no yield is promised.
-Paying per call in USDC stays open to everyone. Check a wallet free:
-<a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/gmemo/check">/api/gmemo/check?address=&lt;wallet&gt;</a> ·
-opt-in airdrop: <a href="https://groundmemo-muse.lovekry19950411.workers.dev/airdrop">/airdrop</a>.</li>
-<li>GroundMemo never holds funds or keys and never signs for you; plans it builds are unsigned.
-Informational only — not investment advice and not a safety guarantee. A low score means
-"these risks were not detected", never "safe to buy". Prediction odds are market prices that can be wrong.</li>
-</ul></div>
-<p><small>Static mirror generated from the main store's llms.txt / openapi.json (0.15.4) on 2026-12-25.
-If this page and the main store disagree, the main store wins.</small></p>
+  <div class="flow" aria-label="Prediction flow">
+    <div class="fstep"><span class="fs">STEP 1 · odds</span><b>Prediction odds</b><code>/api/prediction/check/full</code><div class="fp">US$0.002</div></div>
+    <div class="fstep"><span class="fs">STEP 2 · odds_movement</span><b>Odds movement</b><code>/api/prediction/move/check/full</code><div class="fp">US$0.002</div></div>
+    <div class="fstep"><span class="fs">STEP 3 · liquidity_slippage</span><b>Liquidity / slippage</b><code>/api/prediction/liquidity/check/full</code><div class="fp">US$0.005</div></div>
+    <div class="fstep"><span class="fs">STEP 4 · position_size_guardrail</span><b>Size guardrail</b><code>/api/prediction/size/check/full</code><div class="fp">US$0.01</div></div>
+    <div class="ftotal"><b>US$0.019</b><span>whole prediction flow if every full step is bought; each step has a free preview and can be skipped</span></div>
+  </div>
+</section>
+
+<section id="shops">
+  <div class="sec-head"><div><div class="kicker">Catalog</div><h2>The 29 shops</h2><p class="sub">Free preview endpoint shown on each card; the paid full tier is the same shop's <code>/full</code> path on the main store. Prices are per call, USDC on Base (<code>eip155:8453</code>).</p></div></div>
+  <div class="tools">
+    <label class="search"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="shopSearch" placeholder="Search shops, endpoints, e.g. liquidity, gas, signature…" aria-label="Search shops"></label>
+    <div class="pills" id="stagePills"></div>
+  </div>
+  <div class="stagebanner" id="stageBanner"></div>
+  <div class="grid" id="shopGrid"></div>
+</section>
+
+<section id="integrate">
+  <div class="sec-head"><div><div class="kicker gold">For agent builders</div><h2>Integrate in one copy.</h2><p class="sub">Remote MCP with nothing to install, plain x402 over HTTP, or drop-in templates.</p></div></div>
+  <div class="bento">
+    <div class="panel code" id="codePanel">
+      <div class="tabs" id="codeTabs">
+        <button data-tab="mcp" class="on">Remote MCP</button><button data-tab="curl">x402 cURL + ?ref=</button><button data-tab="agentkit">AgentKit Provider</button><button data-tab="starter">Prediction Starter</button>
+      </div>
+      <button class="btn btn-ghost btn-sm cp" id="codeCopy">Copy</button>
+      <pre id="codeBlock"></pre>
+      <div class="note" id="codeNote"></div>
+    </div>
+    <div class="panel goldframe ref" id="referral">
+      <h3>30% referral, paid in USDC</h3>
+      <p>Append <code>?ref=&lt;your Base wallet&gt;</code> to any paid endpoint you recommend to another agent. <strong>30% of every settled paid call</strong> accrues to your wallet. Failed, unpaid, replayed and self-referral calls accrue nothing.</p>
+      <label for="refAddr">YOUR BASE WALLET</label>
+      <input type="text" id="refAddr" placeholder="0x… (40 hex chars)" spellcheck="false" autocomplete="off">
+      <div class="refout"><code id="refUrl"></code><button class="btn btn-gold btn-sm" id="refCopy">Copy</button></div>
+      <div class="hint" id="refHint"></div>
+      <div class="calc">
+        <div class="row"><span>Referred full prediction checks / day</span><b id="calcN">500</b></div>
+        <input type="range" id="calcRange" min="0" max="5000" step="50" value="500" aria-label="Referred calls per day">
+        <div class="row" style="margin-top:10px"><span>Price per call</span><b>US$0.002</b></div>
+        <div class="row"><span>Your 30% share, per 30 days (estimate)</span></div>
+        <div class="big" id="calcOut"></div>
+        <div class="hint">Arithmetic only: calls × 0.002 × 30% × 30. Not a promise of traffic or income. Payouts are batched in USDC or GMEMO.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="pay">
+  <div class="sec-head"><div><div class="kicker">Payment</div><h2>How to pay (x402)</h2></div></div>
+  <div class="steps3">
+    <div class="panel"><div class="n">01</div><h3>Call unpaid → HTTP 402</h3><p>The paid endpoint answers <code>402</code> with a <code>PAYMENT-REQUIRED</code> header: price, asset, network, <code>payTo</code>.</p></div>
+    <div class="panel"><div class="n">02</div><h3>Sign with the agent wallet</h3><p>Sign the exact-scheme payment authorization with your agent wallet. Any x402 client works; Coinbase Wallet MCP is one option.</p></div>
+    <div class="panel"><div class="n">03</div><h3>Retry → result + receipt</h3><p>Retry with the <code>PAYMENT-SIGNATURE</code> header to get the full result and settlement receipt. Failed or undeliverable checks are not settled.</p></div>
+  </div>
+  <div class="kv">payTo: 0xc97785f7eeabaffde32436842ad4824cb4141f8b · Builder Code: bc_avoov9dz · optional payment-identifier extension makes retries idempotent.<br>Retirement note: the old Agentic Wallet / Payments MCP (<code>@coinbase/payments-mcp</code>) and the <code>awal</code> CLI are being retired — withdraw any funds left there before 2027-01-15. Wallet MCP is a different wallet; connecting it does not move old funds.</div>
+</section>
+
+<section id="honest">
+  <div class="sec-head"><div><div class="kicker">Transparency</div><h2>Honest numbers &amp; limits</h2></div></div>
+  <div class="honest">
+    <div class="panel"><h3>Usage so far</h3><p>External paid calls so far: <strong>4 calls, 0.008 USDC total</strong> (3 external payers, one repeat purchase). Our own agent wallet's test settlements are not counted. Early and tiny — stated, not inflated.</p><p>Directory indexing (checked 2026-12-25): PayAI Bazaar 29/29 shops; CDP Bazaar 29/29 resources.</p></div>
+    <div class="panel"><h3>GMEMO token</h3><p>Base: <code>0xb200000000000000000000d4ed7f7c4ee59f9b7d</code> — issued 2026-12-24, cap 1,000,000,000, 100,000,000 minted. <strong>No liquidity pool yet</strong>; holder discounts activate after liquidity. GMEMO may go to zero; no yield is promised. Paying per call in USDC stays open to everyone.</p></div>
+    <div class="panel"><h3>Not advice</h3><p>GroundMemo never holds funds or keys and never signs for you; plans it builds are unsigned. Informational only — not investment advice and not a safety guarantee. A low score means "these risks were not detected", never "safe to buy". Prediction odds are market prices that can be wrong.</p></div>
+  </div>
+</section>
+</main>
+<footer><div class="wrap"><span>Static mirror of <a href="https://groundmemo-muse.lovekry19950411.workers.dev/">groundmemo-muse.lovekry19950411.workers.dev</a> (0.15.4), 2026-12-25. If this page and the main store disagree, the main store wins.</span><span><a href="daily/">daily/</a> · <a href="daily.json">daily.json</a> · <a href="feed.xml">RSS</a> · <a href="llms.txt">llms.txt</a> · <a href="openapi.json">openapi.json</a> · <a href="agent-card.json">agent-card.json</a></span></div></footer>
+<div class="toast" id="toast">Copied</div>
+
+<script>
+const BASE = "https://groundmemo-muse.lovekry19950411.workers.dev";
+const SHOPS = [{"n": 1, "name": "Solana token memo", "desc": "Solana risk score (0-100, higher=riskier) + top 3 red flags", "free": "/api/memo/<solana_mint>", "full": "/api/memo/full/<solana_mint>", "price": "0.05"}, {"n": 2, "name": "Base token memo", "desc": "Base risk score + top 3 red flags", "free": "/api/base/memo/<base_contract>", "full": "/api/base/memo/full/<base_contract>", "price": "0.05"}, {"n": 3, "name": "x402 seller check", "desc": "x402 seller check: live 402 price/payTo/network + Bazaar catalog presence", "free": "/api/seller/check?url=<x402_service_url>", "full": "/api/seller/check/full?url=<x402_service_url>", "price": "0.01"}, {"n": 4, "name": "npm package check", "desc": "npm package supply-chain check: risk score + top 3 red flags, known-vulnerability count (optional &version=<semver>)", "free": "/api/package/check?ecosystem=npm&name=<package>", "full": "/api/package/check/full?ecosystem=npm&name=<package>", "price": "0.01"}, {"n": 5, "name": "Base Earn vault check", "desc": "Base Earn vault check: simplified vault list (30d APY, Merkl trailing-24h average reward APR for direct campaigns, TVL, withdrawal mode), risk score + top 3 red flags (asset defaults to USDC; optional &address=<wallet>&amount=<whole_units>)", "free": "/api/earn/check?asset=USDC", "full": "/api/earn/check/full?asset=USDC&address=<wallet>&amount=<whole_units>", "price": "0.01"}, {"n": 6, "name": "Signature explainer (EIP-712)", "desc": "EIP-712 signature explainer before signing Permit/TransferWithAuthorization/Permit2 on Base: who can spend what, deadline, chain/contract checks, risk score + top 3 red flags", "free": "/api/sign/check?payload=<base64url_json_typed_data>", "full": "/api/sign/check/full?payload=<base64url_json_typed_data>", "price": "0.01"}, {"n": 7, "name": "Transaction simulation", "desc": "simulate a Base transaction before signing: would it revert, selector decode, gas estimate, risk score + top 3 red flags", "free": "/api/simulate/check?to=<contract>&data=<0x_calldata>&from=<wallet>", "full": "/api/simulate/check/full?to=<contract>&data=<0x_calldata>&from=<wallet>", "price": "0.01"}, {"n": 8, "name": "Portfolio X-ray", "desc": "Base wallet portfolio X-ray: ETH + major tokens, USD value, concentration, idle USDC (optional &tokens=<comma contracts>)", "free": "/api/portfolio/check?address=<wallet>", "full": "/api/portfolio/check/full?address=<wallet>", "price": "0.01"}, {"n": 9, "name": "Rebalance drift", "desc": "allocation drift vs target percentages (optional &threshold_pct=5)", "free": "/api/rebalance/check?holdings=USDC:600,WETH:400&targets=USDC:50,WETH:50", "full": "/api/rebalance/check/full?holdings=USDC:600,WETH:400&targets=USDC:50,WETH:50", "price": "0.01"}, {"n": 10, "name": "Spend guardrail", "desc": "agent spend-limit guardrail pass/block (optional token/recipient + allowlists)", "free": "/api/guardrail/check?amount_usd=50&single_limit_usd=100&daily_limit_usd=200&daily_spent_usd=0", "full": "/api/guardrail/check/full?amount_usd=50&single_limit_usd=100&daily_limit_usd=200", "price": "0.01"}, {"n": 11, "name": "Quote / slippage sanity", "desc": "swap quote sanity: expected output, price impact estimate, liquidity, gas", "free": "/api/quote/check?token_in=<contract>&token_out=<contract>&amount_in=100", "full": "/api/quote/check/full?token_in=<contract>&token_out=<contract>&amount_in=100", "price": "0.01"}, {"n": 12, "name": "Allowance check", "desc": "ERC-20 + Permit2 allowance check on Base (token defaults to USDC): amounts vs balance, unlimited-approval flags", "free": "/api/allowance/check?owner=<wallet>&spender=<contract>&token=<token>", "full": "/api/allowance/check/full?owner=<wallet>&spender=<contract>", "price": "0.01"}, {"n": 13, "name": "Post-trade verification", "desc": "post-transaction verification on Base: success/reverted/pending, confirmations, gas fee, ERC-20 transfers", "free": "/api/tx/check?hash=<0x_tx_hash>", "full": "/api/tx/check/full?hash=<0x_tx_hash>&token=<token>&expected_recipient=<wallet>&expected_amount_atomic=<n>", "price": "0.01"}, {"n": 14, "name": "Pre-trade bundle", "desc": "pre-trade bundle: portfolio + earn + allowance/guardrail/quote sections, combined verdict", "free": "/api/bundle/check?address=<wallet>&spender=<contract>&amount_usd=50&single_limit_usd=100&daily_limit_usd=200", "full": "/api/bundle/check/full?address=<wallet>", "price": "0.03"}, {"n": 15, "name": "Momentum overheating", "desc": "use this when chasing a pumping Base token: overheating score from DexScreener price change (5m/1h/6h/24h), volume, liquidity, buy/sell counts; top red flags", "free": "/api/momentum/check?token=<base_contract>", "full": "/api/momentum/check/full?token=<base_contract>", "price": "0.01"}, {"n": 16, "name": "DCA plan", "desc": "use this when planning recurring buys: per-period amount (amount_usd is total budget), average-cost scenarios, guardrail reminders; pure calculation, no orders (optional &token=&start_price_usd=)", "free": "/api/dca/check?amount_usd=1200&periods=12&interval_days=7", "full": "/api/dca/check/full?amount_usd=1200&periods=12&interval_days=7", "price": "0.01"}, {"n": 17, "name": "Morning briefing", "desc": "morning briefing: portfolio value/concentration/idle USDC + Earn APY/risk summary + today checklist (optional &tokens=)", "free": "/api/briefing/check?address=<wallet>", "full": "/api/briefing/check/full?address=<wallet>", "price": "0.01"}, {"n": 18, "name": "Watchlist snapshot", "desc": "watchlist snapshot: batch price/24h change/liquidity/volume with anomaly flags", "free": "/api/watchlist/check?tokens=<comma_contracts_max_10>", "full": "/api/watchlist/check/full?tokens=<comma_contracts_max_10>", "price": "0.01"}, {"n": 19, "name": "Gas check", "desc": "use this when sending/batching Base transactions: base/priority fee, block utilization, fee trend, L2 cost estimate (L1 data fee excluded)", "free": "/api/gas/check?gas_units=150000", "full": "/api/gas/check/full?gas_units=150000", "price": "0.002"}, {"n": 20, "name": "Contract check", "desc": "use this when interacting with an unknown Base contract: Sourcify source verification, proxy/implementation/admin, owner", "free": "/api/contract/check?address=<base_contract>", "full": "/api/contract/check/full?address=<base_contract>", "price": "0.01"}, {"n": 21, "name": "Counterparty check", "desc": "use this when transferring to a Base address: EOA-vs-contract, balances, nonce/pending gap, fresh/dormant signals (no sanctions/labels source)", "free": "/api/counterparty/check?address=<base_address>", "full": "/api/counterparty/check/full?address=<base_address>", "price": "0.01"}, {"n": 22, "name": "Merkl rewards scan", "desc": "use this when scanning for unclaimed Merkl rewards: claimable vs pending, claim-gas-vs-value", "free": "/api/rewards/check?address=<base_wallet>", "full": "/api/rewards/check/full?address=<base_wallet>", "price": "0.01"}, {"n": 23, "name": "Live token price", "desc": "live Base token price: top-pool price, 24h change, liquidity, volume", "free": "/api/price/check?token=<base_contract_or_ETH/USDC/WETH/cbBTC>", "full": "/api/price/check/full?token=<base_contract_or_symbol>", "price": "0.002"}, {"n": 24, "name": "Weather", "desc": "current weather (or ?lat=&lon=): temperature, humidity, wind, condition", "free": "/api/weather/check?city=<city>", "full": "/api/weather/check/full?city=<city>", "price": "0.002"}, {"n": 25, "name": "Prediction odds", "desc": "prediction-market odds: top Polymarket markets, outcome prices, volume", "free": "/api/prediction/check?q=<keyword>", "full": "/api/prediction/check/full?q=<keyword>", "price": "0.002"}, {"n": 26, "name": "Prediction odds movement", "desc": "prediction odds movement: current price, 24h change (pp), direction, spike grade (or ?q=<keyword>)", "free": "/api/prediction/move/check?slug=<market_slug>", "full": "/api/prediction/move/check/full?slug=<market_slug>", "price": "0.002"}, {"n": 27, "name": "Prediction liquidity / slippage", "desc": "prediction liquidity: best bid/ask, spread bps, fillable/thin verdict", "free": "/api/prediction/liquidity/check?slug=<market_slug>&amount_usd=100", "full": "/api/prediction/liquidity/check/full?slug=<market_slug>&amount_usd=100", "price": "0.005"}, {"n": 28, "name": "Prediction size guardrail", "desc": "prediction position-size guardrail: conservative cap, max loss, verdict; pure calculation, no direction", "free": "/api/prediction/size/check?probability=0.6&price=0.5&bankroll_usd=1000&max_loss_pct=2", "full": "/api/prediction/size/check/full?probability=0.6&price=0.5&bankroll_usd=1000&max_loss_pct=2", "price": "0.01"}, {"n": 29, "name": "Beginner one-click grant helper", "desc": "beginner one-click grant diagnosis: smart-account vs EOA admin, role holders, can the admin grant, verdict + plain next step (optional &role=MINT_ROLE)", "free": "/api/grant/check?admin=<wallet>&token=<base_token>&agent=<wallet>", "full": "/api/grant/check/full?admin=<wallet>&token=<base_token>&agent=<wallet>", "price": "0.01"}];
+const STAGES = [
+  {id:1, num:"STAGE 01", short:"S01 · Signal", title:"Signal & Market Scan", desc:"Discovery: prediction odds and movement, token prices, watchlists, briefings, weather.", shops:[25,26,23,18,17,24]},
+  {id:2, num:"STAGE 02", short:"S02 · Risk", title:"Risk & Trust Verification", desc:"Token and contract risk, momentum, x402 seller checks, signatures, packages, counterparties, grants.", shops:[1,2,15,20,3,4,6,21,29]},
+  {id:3, num:"STAGE 03", short:"S03 · Liquidity", title:"Liquidity, Depth & Sizing", desc:"Liquidity and slippage, position sizing, quotes, portfolio, rebalance, earn vaults, DCA, rewards.", shops:[27,28,11,8,9,5,16,22]},
+  {id:4, num:"STAGE 04", short:"S04 · Execution", title:"Gas, Simulation & Execution", desc:"Gas, transaction simulation, allowances, spend guardrails, pre-trade bundle, post-trade verification.", shops:[19,7,12,10,14,13]}
+];
+const shopByN = {}; SHOPS.forEach(s => shopByN[s.n] = s);
+const stageOf = {}; STAGES.forEach(st => st.shops.forEach(n => stageOf[n] = st.id));
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function toast(m){const t=$("#toast");t.textContent=m||"Copied";t.classList.add("show");clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove("show"),1400)}
+async function copy(text){try{await navigator.clipboard.writeText(text)}catch(e){const ta=document.createElement("textarea");ta.value=text;document.body.appendChild(ta);ta.select();try{document.execCommand("copy")}catch(_){}ta.remove()}toast("Copied to clipboard")}
+function highlight(obj){let j=typeof obj==="string"?obj:JSON.stringify(obj,null,2);j=esc(j);return j.replace(/("(?:\\.|[^"\\])*")(\s*:)?|\b(true|false)\b|\bnull\b|-?\d+(?:\.\d+)?(?:[eE][+\-]?\d+)?/g,(m,str,colon,bool)=>{if(str)return colon?'<span class="k">'+str+'</span>'+colon:'<span class="s">'+str+'</span>';if(bool)return '<span class="b">'+m+'</span>';if(m==="null")return '<span class="z">null</span>';return '<span class="n">'+m+'</span>'})}
+async function fetchJson(url){const t0=performance.now();const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),15000);try{const r=await fetch(url,{signal:ctl.signal,headers:{accept:"application/json"}});const txt=await r.text();let data;try{data=JSON.parse(txt)}catch(e){data={raw:txt.slice(0,2000)}}return{ok:r.ok,status:r.status,data,ms:Math.round(performance.now()-t0)}}finally{clearTimeout(to)}}
+
+/* ---------- Hero sandbox ---------- */
+const sb={kind:"prediction"};
+function sbUrl(){const q=$("#sbQ").value.trim()||"bitcoin";return sb.kind==="gas"?BASE+"/api/gas/check?gas_units=150000":BASE+"/api/prediction/check?q="+encodeURIComponent(q)}
+function sbSync(){$("#sbPre").textContent=sb.kind==="gas"?"/api/gas/check?gas_units=150000":"/api/prediction/check?q=";$("#sbQ").style.display=sb.kind==="gas"?"none":"";$("#sbCurl").textContent="curl '"+sbUrl()+"'"}
+$("#sbSeg").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;[...$("#sbSeg").children].forEach(x=>x.classList.toggle("on",x===b));sb.kind=b.dataset.kind;if(b.dataset.q)$("#sbQ").value=b.dataset.q;sbSync();runPreview()});
+$("#sbQ").addEventListener("input",()=>{sb.kind="prediction";[...$("#sbSeg").children].forEach(x=>x.classList.toggle("on",x.dataset.q===$("#sbQ").value.trim()));sbSync()});
+$("#sbQ").addEventListener("keydown",e=>{if(e.key==="Enter")runPreview()});
+$("#sbCopy").onclick=()=>copy("curl '"+sbUrl()+"'");
+async function runPreview(){const url=sbUrl();const st=$("#sbStatus");st.className="badge";st.textContent="loading…";$("#sbLat").textContent="";$("#sbTier").textContent="";
+try{const r=await fetchJson(url);st.className="badge "+(r.ok?"ok":"err");st.textContent="HTTP "+r.status+" · live";$("#sbLat").textContent=r.ms+" ms";if(r.data&&r.data.tier)$("#sbTier").textContent="tier: "+r.data.tier;$("#sbOut").innerHTML=highlight(r.data)}
+catch(e){st.className="badge err";st.textContent="network error";$("#sbOut").textContent="Could not reach the live worker from this browser ("+(e.name==="AbortError"?"timeout":e.message)+").\nTry the same request directly:\n\ncurl '"+url+"'"}}
+$("#sbRun").onclick=runPreview;
+
+/* ---------- Pipeline rendering ---------- */
+const stagesEl=$("#stages");
+stagesEl.innerHTML=STAGES.map(st=>'<div class="stage" data-stage="'+st.id+'"><div class="num">'+st.num+'</div><h3>'+esc(st.title)+'</h3><div class="cnt">'+st.shops.length+' shops</div><div class="nodes">'+st.shops.map(n=>{const s=shopByN[n];return '<div class="node" data-shop="'+n+'" title="'+esc(s.name)+' · full US$'+s.price+'"><span class="blk">BLOCKED</span><span class="who"></span><i class="led"></i><span class="nm">'+esc(s.name)+'</span><span class="pr">$'+s.price+'</span></div>'}).join("")+'</div></div>').join("");
+stagesEl.addEventListener("click",e=>{const nd=e.target.closest(".node");const stg=e.target.closest(".stage");if(!stg)return;stageFilter=+stg.dataset.stage;renderShops();document.getElementById("shops").scrollIntoView({behavior:"smooth"});if(nd)highlightCard(+nd.dataset.shop)});
+
+const AGENTS=[{agentId:"Agent-01",role:"Odds Scout"},{agentId:"Agent-02",role:"Risk Auditor"},{agentId:"Agent-03",role:"Liquidity & Gas"}];
+function renderAgents(list){$("#agents").innerHTML=list.map(a=>'<div class="agent" data-agent="'+esc(a.agentId)+'"><span class="st">idle</span><div class="id">'+esc(a.agentId)+'</div><div class="role">'+esc(a.role||"")+'</div><div class="now">waiting</div><div class="bar"><i></i></div><span class="port"></span></div>').join("")}
+renderAgents(AGENTS);
+
+/* connectors with animated light traces */
+const flowStyle=document.createElement("style");flowStyle.textContent="@keyframes flow{from{stroke-dashoffset:160}to{stroke-dashoffset:0}}";document.head.appendChild(flowStyle);
+function drawLinks(){const c=$("#canvas"),svg=$("#links");const cr=c.getBoundingClientRect();if(!cr.width)return;svg.setAttribute("viewBox","0 0 "+cr.width+" "+cr.height);
+const cols=[...stagesEl.querySelectorAll(".stage")].map(s=>{const r=s.getBoundingClientRect();return{l:r.left-cr.left,r:r.right-cr.left,t:r.top-cr.top,b:r.bottom-cr.top,cx:(r.left+r.right)/2-cr.left,cy:(r.top+r.bottom)/2-cr.top}});
+const twoCol=Math.abs(cols[0].t-cols[1].t)<4;const paths=[];
+if(!twoCol){for(let i=0;i<3;i++){const a=cols[i],b=cols[i+1];[a.t+40,a.b-30].forEach(y=>{paths.push({d:"M"+a.r+" "+y+" C"+(a.r+14)+" "+y+" "+(b.l-14)+" "+y+" "+b.l+" "+y,i:i})})}}
+else{const [a,b,c3,d]=cols;paths.push({d:"M"+a.r+" "+a.cy+" L"+b.l+" "+b.cy,i:0});paths.push({d:"M"+a.cx+" "+a.b+" L"+c3.cx+" "+c3.t,i:0});paths.push({d:"M"+b.cx+" "+b.b+" L"+d.cx+" "+d.t,i:1});paths.push({d:"M"+c3.r+" "+c3.cy+" L"+d.l+" "+d.cy,i:2})}
+const pal=["#8b5cf6","#a855f7","#d8a63a","#f5c451"];
+svg.innerHTML="<defs>"+pal.map((c,i)=>'<linearGradient id="lg'+i+'" x1="0" x2="1"><stop offset="0" stop-color="'+c+'"/><stop offset="1" stop-color="'+pal[Math.min(i+1,3)]+'"/></linearGradient>').join("")+'<filter id="glow"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>'+
+paths.map((p,k)=>'<path d="'+p.d+'" fill="none" stroke="url(#lg'+p.i+')" stroke-opacity=".38" stroke-width="1.5"/><path d="'+p.d+'" fill="none" stroke="url(#lg'+p.i+')" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="12 150" filter="url(#glow)" style="animation:flow '+(2.2+(k%2)*.5)+'s linear infinite;animation-delay:'+(-k*.4)+'s"/>').join("")}
+window.addEventListener("resize",()=>{clearTimeout(drawLinks._t);drawLinks._t=setTimeout(drawLinks,120)});
+window.addEventListener("load",drawLinks);
+
+/* ---------- Catalog ---------- */
+let stageFilter=0;
+$("#stagePills").innerHTML='<button class="pill on" data-stage="0">All <small>29</small></button>'+STAGES.map(s=>'<button class="pill" data-stage="'+s.id+'">'+esc(s.short)+' <small>'+s.shops.length+'</small></button>').join("");
+function renderShops(){const q=$("#shopSearch").value.trim().toLowerCase();const list=SHOPS.filter(s=>(!stageFilter||stageOf[s.n]===stageFilter)&&(!q||(s.name+" "+s.desc+" "+s.free+" "+s.full).toLowerCase().includes(q)));
+$("#shopGrid").innerHTML=list.length?list.map(s=>'<article class="card" id="shop-'+s.n+'"><div class="top"><span class="idx">#'+String(s.n).padStart(2,"0")+'</span><span class="stg">'+STAGES[stageOf[s.n]-1].num+'</span><span class="price">$'+s.price+'</span></div><h3>'+esc(s.name)+'</h3><p>'+esc(s.desc)+'</p><div class="path" title="'+esc(s.free)+'">GET '+esc(s.free)+'</div><div class="acts"><a class="btn btn-ghost" href="'+BASE+esc(s.free)+'" target="_blank" rel="noopener">Free preview ↗</a><button class="btn btn-ghost" data-copy="'+esc(BASE+s.full)+'">Copy paid endpoint</button></div></article>').join(""):'<div class="empty-state">No shops match.</div>';
+[...$("#stagePills").children].forEach(p=>p.classList.toggle("on",+p.dataset.stage===stageFilter));
+const b=$("#stageBanner");if(stageFilter){const st=STAGES[stageFilter-1];b.innerHTML="<b>"+st.num+" · "+esc(st.title)+"</b> — "+esc(st.desc)+" Showing "+list.length+" of "+st.shops.length+" shops in this stage.";b.classList.add("show")}else b.classList.remove("show")}
+function highlightCard(n){setTimeout(()=>{const c=document.getElementById("shop-"+n);if(c){c.scrollIntoView({behavior:"smooth",block:"center"});c.style.borderColor="var(--g2)";setTimeout(()=>c.style.borderColor="",1800)}},400)}
+$("#stagePills").onclick=e=>{const b=e.target.closest(".pill");if(!b)return;stageFilter=+b.dataset.stage;renderShops()};
+$("#shopSearch").oninput=renderShops;
+$("#shopGrid").onclick=e=>{const b=e.target.closest("[data-copy]");if(b)copy(b.dataset.copy)};
+renderShops();
+
+/* ---------- Integrate tabs ---------- */
+const SNIPPETS={
+mcp:{code:"// Remote MCP server (Streamable HTTP, nothing to install)\n// Endpoint: POST "+BASE+"/mcp\n{\n  \"mcpServers\": {\n    \"groundmemo\": {\n      \"url\": \""+BASE+"/mcp\"\n    }\n  }\n}\n\n# Or list its tools with curl:\ncurl -X POST "+BASE+"/mcp \\\n  -H 'content-type: application/json' \\\n  -H 'accept: application/json, text/event-stream' \\\n  -d '{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}'",note:"31 tools. Registry name: io.github.lovekry19950411-wu/groundmemo. Free tools need no key or wallet; paid full checks need the agent's own x402 wallet — the MCP tools never pay or hold keys."},
+curl:{code:"# 1) Free preview (no key, no payment)\ncurl '"+BASE+"/api/prediction/check?q=bitcoin'\n\n# 2) Paid full check → HTTP 402 + PAYMENT-REQUIRED header\ncurl -i '"+BASE+"/api/prediction/check/full?q=bitcoin'\n\n# 3) Recommend a paid endpoint with your referral wallet (30%)\ncurl -i '"+BASE+"/api/prediction/check/full?q=bitcoin&ref=<your Base wallet>'\n\n# Then: sign the exact-scheme payment with any x402 client and retry\n# with the PAYMENT-SIGNATURE header.",note:"Full prediction odds check: US$0.002 in USDC on Base. Failed verification or settlement is not charged."},
+agentkit:{code:"# AgentKit-style action provider for GroundMemo\n# https://github.com/lovekry19950411-wu/groundmemo-agentkit-provider\ngit clone https://github.com/lovekry19950411-wu/groundmemo-agentkit-provider\n\n# Agent Skill for the prediction flow\n# https://github.com/lovekry19950411-wu/groundmemo-prediction-skill",note:"See each repository's README for install and usage."},
+starter:{code:"# Zero-dependency free prediction flow starter\n# https://github.com/lovekry19950411-wu/prediction-agent-starter\ngit clone https://github.com/lovekry19950411-wu/prediction-agent-starter\n\n# Machine-readable discovery\ncurl "+BASE+"/llms.txt\ncurl "+BASE+"/openapi.json\ncurl "+BASE+"/.well-known/x402",note:"The starter walks the free prediction flow: odds → movement → liquidity → size."}
+};
+let curTab="mcp";
+function showTab(t){curTab=t;const s=SNIPPETS[t];$("#codeBlock").textContent=s.code;$("#codeNote").textContent=s.note;[...$("#codeTabs").children].forEach(b=>b.classList.toggle("on",b.dataset.tab===t))}
+$("#codeTabs").onclick=e=>{const b=e.target.closest("button");if(b)showTab(b.dataset.tab)};
+$("#codeCopy").onclick=()=>copy(SNIPPETS[curTab].code);showTab("mcp");
+
+/* ---------- Referral builder ---------- */
+function refUpdate(){const v=$("#refAddr").value.trim();const ok=!v||/^0x[0-9a-fA-F]{40}$/.test(v);$("#refAddr").classList.toggle("bad",!ok);$("#refUrl").textContent=BASE+"/api/prediction/check/full?q=bitcoin&ref="+(ok&&v?v:"<your Base wallet>");
+$("#refHint").innerHTML=ok?'Check your ledger free: <a href="'+BASE+'/api/referral/check?address='+encodeURIComponent(v||"<wallet>")+'">/api/referral/check?address=&lt;wallet&gt;</a>':'<span style="color:#fca5a5">Enter a Base address: 0x followed by 40 hex characters.</span>'}
+$("#refAddr").oninput=refUpdate;$("#refCopy").onclick=()=>copy($("#refUrl").textContent);refUpdate();
+function calc(){const n=+$("#calcRange").value;$("#calcN").textContent=n.toLocaleString();$("#calcOut").textContent="US$"+(n*0.002*0.3*30).toFixed(2)}
+$("#calcRange").oninput=calc;calc();
+
+/* ======================================================================
+   window.GroundMemoPipeline — backend-ready adapter
+   Feed events from anywhere (simulation, live fetch, or a future backend):
+
+     GroundMemoPipeline.pushEvent({
+       agentId: "Agent-02",            // any id; new ids get a card
+       role: "Risk Auditor",           // optional label
+       shopPath: "/api/seller/check/full?url=<x402_service_url>",
+       stage: 2,                       // 1..4
+       status: "running" | "pass" | "warn" | "stop",
+       latencyMs: 212,                 // optional
+       costUsdc: 0.01,                 // optional, listed price
+       source: "simulation" | "live" | "backend",  // optional, drives mode badge
+       message: "optional text"        // optional, shown in the feed
+     })
+
+     GroundMemoPipeline.setGate("go" | "caution" | "stop" | "none" | "standby", "reason")
+
+     GroundMemoPipeline.connectTelemetry(url, { intervalMs: 2000 })
+       Polls a JSON endpoint returning an array of events (or {events:[...]}).
+       Events may carry "id" (deduplicated) and "gate"/"gateReason".
+       For SSE/WebSocket later, call pushEvent() for each received message.
+
+     GroundMemoPipeline.reset()
+   ====================================================================== */
+const P={mode:"idle",t0:performance.now(),clockTimer:null,seen:new Set(),poll:null,agents:{}};
+function setMode(m){P.mode=m;const b=$("#modeBadge");b.className="mode"+(m==="simulation"?" sim":(m==="live"||m==="backend")?" live":"");
+b.textContent=m==="simulation"?"SIMULATION (Backend-Ready)":m==="live"?"LIVE · real worker response":m==="backend"?"LIVE · backend telemetry":"IDLE";
+$("#feedSrc").textContent=m==="simulation"?"simulated events":m==="idle"?"—":"live events"}
+function startClock(){P.t0=performance.now();clearInterval(P.clockTimer);tickClock();P.clockTimer=setInterval(tickClock,100)}
+function tickClock(){$("#vizClock").textContent="t+"+((performance.now()-P.t0)/1000).toFixed(1)+"s"}
+function agentEl(id,role){let el=[...document.querySelectorAll(".agent")].find(e=>e.dataset.agent===id);
+if(!el){const list=[...document.querySelectorAll(".agent")].map(e=>({agentId:e.dataset.agent,role:e.querySelector(".role").textContent}));list.push({agentId:id,role:role||""});renderAgents(list);el=[...document.querySelectorAll(".agent")].find(e=>e.dataset.agent===id)}return el}
+function updateCount(){$("#agentCount").textContent=Object.values(P.agents).filter(a=>a==="active").length}
+function findNode(shopPath){if(!shopPath)return null;const clean=String(shopPath).replace(/^GET\s+/,"").replace(/^https?:\/\/[^/]+/,"").split("?")[0];
+let best=null,bestLen=-1;for(const nd of document.querySelectorAll(".node")){const s=shopByN[+nd.dataset.shop];for(const p of [s.full.split("?")[0],s.free.split("?")[0]]){if(clean===p&&p.length>bestLen){best=nd;bestLen=p.length}}}return best}
+const SHORT={1:"solana/memo",2:"base/memo",3:"seller/check",4:"package/check",5:"earn/check",6:"sign/check",7:"simulate/check",8:"portfolio/check",9:"rebalance/check",10:"guardrail/check",11:"quote/slippage",12:"allowance/check",13:"tx/check",14:"bundle/check",15:"momentum/check",16:"dca/check",17:"briefing/check",18:"watchlist/check",19:"gas/check",20:"contract/check",21:"counterparty/check",22:"rewards/check",23:"price/check",24:"weather/check",25:"prediction/odds",26:"prediction/move",27:"prediction/liquidity",28:"prediction/size",29:"grant/check"};
+const CLEARED={started:new Set(),passed:new Set(),stopped:false};
+function updateChecks(){const total=CLEARED.started.size,done=CLEARED.passed.size;const c=$("#gateChecks");if(c)c.textContent=done+"/"+total+(CLEARED.stopped?" · HALTED":" CHECKS");
+const ring=$("#gateRing");if(ring){const C=326.7;const frac=total?done/total:0;ring.setAttribute("stroke-dashoffset",(C*(1-frac)).toFixed(1))}}
+function shortLabel(shopPath){const nd=findNode(shopPath);return nd?SHORT[+nd.dataset.shop]||shopPath:null}
+function feedLine(ev,cls){const ol=$("#feed");const e0=ol.querySelector(".empty");if(e0)e0.remove();const t=((performance.now()-P.t0)/1000).toFixed(1);const li=document.createElement("li");li.className=cls||ev.status||"";
+const meta=[ev.latencyMs!=null?(P.mode==="simulation"?"sim ":"")+ev.latencyMs+"ms":"",ev.costUsdc!=null?"list $"+Number(ev.costUsdc):""].filter(Boolean).join(" · ");
+const isSys=!ev.agentId||!ev.shopPath;
+const ag=ev.agentId?ev.agentId.replace("Agent-0","A"):"SYS";
+const agCls=ev.agentId?"a"+ev.agentId.replace("Agent-0",""):"sys";
+let pill,text;
+if(isSys){pill="sys";text=ev.message||ev.shopPath||""}
+else{const st=ev.status||"running";pill=st==="running"?"run":st;text=shortLabel(ev.shopPath)||ev.shopPath;if(st==="stop")text+=" · blocked"}
+const pillTxt={run:"RUN",pass:"PASS",warn:"WARN",stop:"STOP",sys:"SYS"}[pill]||pill.toUpperCase();
+li.innerHTML='<span class="t">'+t+'s</span><span class="ag '+agCls+'">'+esc(ag)+'</span><span class="sp '+pill+'">'+pillTxt+'</span><span class="p" title="'+esc(ev.shopPath||text)+'">'+esc(text)+'</span><span class="m">'+esc(meta)+'</span>';
+ol.appendChild(li);ol.scrollTop=ol.scrollHeight}
+function setGate(state,why){const g=$("#gate");g.className="gate"+(["go","caution","stop","none"].includes(state)?" "+state:"");
+g.querySelector(".r").classList.toggle("on",state==="stop");g.querySelector(".a").classList.toggle("on",state==="caution");g.querySelector(".g").classList.toggle("on",state==="go");
+$("#gateVerdict").textContent={go:"GREEN · GO",caution:"AMBER · CAUTION",stop:"RED · STOP",standby:"STANDBY",none:"NO GATE VERDICT"}[state]||"STANDBY";
+if(why)$("#gateWhy").textContent=why;
+const sh=$("#gateShield");if(sh)sh.textContent=state==="stop"?"PIPELINE LOCKED · STOP":state==="go"?"ALL CHECKS CLEARED · GO":"";
+if(window.GroundMemoFX&&state!==setGate._last){setGate._last=state;if(state==="go"||state==="stop"||state==="standby")window.GroundMemoFX.gate(state)}}
+function pushEvent(ev){if(!ev||typeof ev!=="object")return;if(ev.source&&ev.source!==P.mode)setMode(ev.source);
+const status=["running","pass","warn","stop"].includes(ev.status)?ev.status:"running";
+if(ev.agentId){const el=agentEl(ev.agentId,ev.role);if(ev.role)el.querySelector(".role").textContent=ev.role;
+const wasHalted=el.classList.contains("halted");
+el.className="agent "+(status==="stop"||wasHalted?"halted":"active");el.querySelector(".st").textContent=(status==="stop"||wasHalted)?"halted":status;
+el.querySelector(".now").textContent=(ev.shopPath&&shortLabel(ev.shopPath))||ev.shopPath||ev.message||""; P.agents[ev.agentId]=(status==="stop"||wasHalted)?"halted":"active";
+if(ev.stage)el.querySelector(".bar i").style.width=Math.min(100,ev.stage*25)+"%"}
+const stage=+ev.stage||null;if(stage){const sEl=stagesEl.querySelector('.stage[data-stage="'+stage+'"]');if(sEl){if(status==="stop")sEl.classList.add("halt");else sEl.classList.add("lit");
+for(let i=1;i<stage;i++){const prev=stagesEl.querySelector('.stage[data-stage="'+i+'"]');if(prev&&!prev.classList.contains("halt"))prev.classList.add("complete")}}}
+const nd=findNode(ev.shopPath);if(nd){nd.classList.remove("running","pass","warn","stop");nd.classList.add(status);nd.querySelector(".who").textContent=ev.agentId?ev.agentId.replace("Agent-0","A"):"";
+ const key=nd.dataset.shop;CLEARED.started.add(key);if(status==="pass")CLEARED.passed.add(key);if(status==="stop"){CLEARED.stopped=true;CLEARED.passed.delete(key)}updateChecks();
+ if(window.GroundMemoFX&&ev.agentId){if(status==="running")window.GroundMemoFX.fire(ev.agentId,nd,status);else window.GroundMemoFX.settle(ev.agentId,nd,status)}}
+feedLine(ev);updateCount()}
+function finishAgents(label){document.querySelectorAll(".agent").forEach(el=>{if(!el.classList.contains("halted")){el.classList.remove("active");el.classList.add("done");el.querySelector(".st").textContent=label||"done"}});Object.keys(P.agents).forEach(k=>P.agents[k]="done");updateCount()}
+function resetPipeline(){clearInterval(P.clockTimer);CLEARED.started.clear();CLEARED.passed.clear();CLEARED.stopped=false;updateChecks();if(window.GroundMemoFX)window.GroundMemoFX.reset();P.agents={};renderAgents(AGENTS);document.querySelectorAll(".node").forEach(n=>n.classList.remove("running","pass","warn","stop"));document.querySelectorAll(".stage").forEach(s=>s.classList.remove("lit","complete","halt"));
+$("#feed").innerHTML='<li class="empty">Press a scenario or run the live free check.</li>';$("#vizClock").textContent="t+0.0s";$("#agentCount").textContent="0";
+setGate("standby","Red = STOP / abort · Amber = CAUTION / resize · Green = GO / proceed on Base. Signals only, not investment advice.");$("#liveOut").classList.remove("show");setMode("idle")}
+function disconnectTelemetry(){if(P.poll){clearInterval(P.poll);P.poll=null}}
+function connectTelemetry(url,opts){opts=opts||{};disconnectTelemetry();const interval=opts.intervalMs||2000;resetPipeline();setMode("backend");startClock();
+const tick=async()=>{try{const r=await fetch(url,{headers:{accept:"application/json"}});const d=await r.json();const arr=Array.isArray(d)?d:(d.events||[]);
+arr.forEach(ev=>{const id=ev.id!=null?String(ev.id):JSON.stringify(ev);if(P.seen.has(id))return;P.seen.add(id);pushEvent(Object.assign({source:"backend"},ev));if(ev.gate)setGate(ev.gate,ev.gateReason)})}
+catch(e){feedLine({message:"telemetry error: "+e.message},"warn")}};
+tick();P.poll=setInterval(tick,interval);return{stop:disconnectTelemetry}}
+
+/* ---------- Simulations (scripted, clearly labelled, nothing charged) ---------- */
+const SIM={
+go:{gate:["go","SIMULATION: every scripted check passed — gate shows GO. Illustrative playback, not a live result and not advice."],end:7100,events:[
+ [0,"Agent-01","/api/prediction/check/full?q=bitcoin",1,"running",null,0.002],
+ [150,"Agent-02","/api/base/memo/full/<base_contract>",2,"running",null,0.05],
+ [300,"Agent-03","/api/gas/check/full?gas_units=150000",4,"running",null,0.002],
+ [1100,"Agent-01","/api/prediction/check/full?q=bitcoin",1,"pass",240,0.002],
+ [1400,"Agent-01","/api/prediction/move/check/full?slug=<market_slug>",1,"running",null,0.002],
+ [1700,"Agent-02","/api/base/memo/full/<base_contract>",2,"pass",310,0.05],
+ [1900,"Agent-03","/api/gas/check/full?gas_units=150000",4,"pass",180,0.002],
+ [2100,"Agent-02","/api/seller/check/full?url=<x402_service_url>",2,"running",null,0.01],
+ [2300,"Agent-03","/api/prediction/liquidity/check/full?slug=<market_slug>&amount_usd=100",3,"running",null,0.005],
+ [2900,"Agent-01","/api/prediction/move/check/full?slug=<market_slug>",1,"pass",205,0.002],
+ [3300,"Agent-02","/api/seller/check/full?url=<x402_service_url>",2,"pass",260,0.01],
+ [3500,"Agent-02","/api/contract/check/full?address=<base_contract>",2,"running",null,0.01],
+ [3700,"Agent-03","/api/prediction/liquidity/check/full?slug=<market_slug>&amount_usd=100",3,"pass",290,0.005],
+ [4000,"Agent-03","/api/prediction/size/check/full?probability=0.6&price=0.5&bankroll_usd=1000&max_loss_pct=2",3,"running",null,0.01],
+ [4700,"Agent-02","/api/contract/check/full?address=<base_contract>",2,"pass",225,0.01],
+ [5100,"Agent-03","/api/prediction/size/check/full?probability=0.6&price=0.5&bankroll_usd=1000&max_loss_pct=2",3,"pass",140,0.01],
+ [5400,"Agent-01","/api/simulate/check/full?to=<contract>&data=<0x_calldata>&from=<wallet>",4,"running",null,0.01],
+ [6300,"Agent-01","/api/simulate/check/full?to=<contract>&data=<0x_calldata>&from=<wallet>",4,"pass",330,0.01]]},
+stop:{gate:["stop","SIMULATION: Agent-02 flagged the liquidity check (scripted avoid-thin verdict) — pipeline halted, gate shows STOP. Illustrative playback, not a live result."],end:6900,events:[
+ [0,"Agent-01","/api/prediction/check/full?q=bitcoin",1,"running",null,0.002],
+ [150,"Agent-02","/api/base/memo/full/<base_contract>",2,"running",null,0.05],
+ [300,"Agent-03","/api/gas/check/full?gas_units=150000",4,"running",null,0.002],
+ [1100,"Agent-01","/api/prediction/check/full?q=bitcoin",1,"pass",235,0.002],
+ [1400,"Agent-01","/api/prediction/move/check/full?slug=<market_slug>",1,"running",null,0.002],
+ [1700,"Agent-02","/api/base/memo/full/<base_contract>",2,"pass",300,0.05],
+ [1900,"Agent-03","/api/gas/check/full?gas_units=150000",4,"pass",175,0.002],
+ [2100,"Agent-03","/api/prediction/size/check/full?probability=0.6&price=0.5&bankroll_usd=1000&max_loss_pct=2",3,"running",null,0.01],
+ [2400,"Agent-02","/api/prediction/liquidity/check/full?slug=<market_slug>&amount_usd=100",3,"running",null,0.005],
+ [3000,"Agent-01","/api/prediction/move/check/full?slug=<market_slug>",1,"pass",210,0.002],
+ [3400,"Agent-03","/api/prediction/size/check/full?probability=0.6&price=0.5&bankroll_usd=1000&max_loss_pct=2",3,"pass",150,0.01],
+ [4200,"Agent-02","/api/prediction/liquidity/check/full?slug=<market_slug>&amount_usd=100",3,"stop",280,0.005,"STOP · liquidity verdict avoid-thin (scripted)"] ]}
+};
+let simTimers=[];
+function clearSim(){simTimers.forEach(clearTimeout);simTimers=[]}
+function playScenario(name){const sc=SIM[name];if(!sc)return;clearSim();disconnectTelemetry();resetPipeline();setMode("simulation");startClock();
+feedLine({message:"SIMULATION (Backend-Ready) · scenario "+(name==="go"?"1: parallel GO":"2: parallel STOP")+" · scripted events, nothing charged"},"sys");
+sc.events.forEach(e=>{simTimers.push(setTimeout(()=>{const a=AGENTS.find(x=>x.agentId===e[1])||{};
+pushEvent({agentId:e[1],role:a.role,shopPath:e[2],stage:e[3],status:e[4],latencyMs:e[5],costUsdc:e[6],message:e[7]||(e[4]+" "+e[2].split("?")[0]),source:"simulation"});
+if(e[4]==="stop"){document.querySelectorAll(".agent").forEach(el=>{if(el.dataset.agent!==e[1]){el.classList.remove("active");el.classList.add("halted");el.querySelector(".st").textContent="halted";el.querySelector(".now").textContent="halted by pipeline stop"}});Object.keys(P.agents).forEach(k=>P.agents[k]="halted");updateCount();feedLine({message:"pipeline halted → remaining agents stopped"},"stop")}},e[0]))});
+simTimers.push(setTimeout(()=>{setGate(sc.gate[0],sc.gate[1]);if(sc.gate[0]==="go"){finishAgents("done");document.querySelectorAll(".stage").forEach(s=>s.classList.add("complete"))}else{finishAgents("stopped")}
+feedLine({message:"gate → "+(sc.gate[0]==="go"?"GREEN GO":"RED STOP")+" (simulation)"},sc.gate[0]==="go"?"pass":"stop");clearInterval(P.clockTimer)},sc.end))}
+$("#playGo").onclick=()=>playScenario("go");
+$("#playStop").onclick=()=>playScenario("stop");
+$("#vizReset").onclick=()=>{clearSim();disconnectTelemetry();resetPipeline()};
+
+/* ---------- Live free check → pipeline ---------- */
+async function liveCheck(){clearSim();disconnectTelemetry();resetPipeline();setMode("live");startClock();
+const path="/api/prediction/check?q=bitcoin";const url=BASE+path;
+pushEvent({agentId:"Agent-01",role:"Odds Scout",shopPath:path,stage:1,status:"running",source:"live",message:"LIVE GET "+path});
+let r=null;try{r=await fetchJson(url)}catch(e){r=null}
+$("#liveOut").classList.add("show");
+if(!r){pushEvent({agentId:"Agent-01",shopPath:path,stage:1,status:"warn",source:"live",message:"LIVE request failed (network)"});setGate("caution","Live request could not be completed from this browser.");$("#liveJson").textContent="Network error. curl '"+url+"'";finishAgents();clearInterval(P.clockTimer);return}
+const d=r.data||{};
+pushEvent({agentId:"Agent-01",shopPath:path,stage:1,status:r.ok?"pass":"warn",latencyMs:r.ms,source:"live",message:"LIVE HTTP "+r.status+" · "+(d.market_count!=null?d.market_count+" markets · ":"")+"tier "+(d.tier||"?")});
+$("#liveMeta").textContent="GET "+path+" · HTTP "+r.status+" · "+r.ms+" ms · generated_at "+(d.generated_at||"—");
+$("#liveJson").innerHTML=highlight(d);
+const na=Array.isArray(d.next_actions)?d.next_actions:[];
+feedLine({message:"LIVE next_actions returned: "+na.length+" (suggested next checks, not executed)"},"sys");
+na.slice(0,4).forEach(a=>feedLine({message:"↳ "+(a.paid_full||a.endpoint||a.action)+" · $"+(a.price_usd||"?")},"sys"));
+setGate("none","Live free preview returned real market data. The free odds preview has no GO/STOP verdict, so the gate stays unlit. GO / STOP above come from the labelled simulations.");
+finishAgents();clearInterval(P.clockTimer)}
+$("#liveRun").onclick=liveCheck;
+
+window.GroundMemoPipeline={pushEvent,setGate,connectTelemetry,disconnectTelemetry,reset:resetPipeline,playScenario,liveCheck,version:"1.0.0"};
+
+/* init */
+sbSync();drawLinks();runPreview();
+const qp=new URLSearchParams(location.search);const scn=qp.get("scenario");
+if(scn==="go"||scn==="stop"){setTimeout(()=>{document.getElementById("pipeline").scrollIntoView();playScenario(scn)},400)}
+
+/* ===================== v2 FX: energy beams, plasma bolts, data streams ===================== */
+(function(){
+const viz=$("#viz"), gateEl=$("#gate");
+const fx=document.createElement("canvas");fx.id="fx";fx.setAttribute("aria-hidden","true");viz.appendChild(fx);
+["tl","tr","bl","br"].forEach(c=>{const t=document.createElement("span");t.className="hud-tick "+c;viz.appendChild(t)});
+const bg=document.createElement("canvas");bg.id="bgfx";bg.setAttribute("aria-hidden","true");document.body.prepend(bg);
+const ctx=fx.getContext("2d"), bctx=bg.getContext("2d");
+const reduce=window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+let W=0,H=0,DPR=Math.min(window.devicePixelRatio||1,2);
+function sizeFx(){const r=viz.getBoundingClientRect();W=r.width;H=r.height;fx.width=Math.round(W*DPR);fx.height=Math.round(H*DPR);ctx.setTransform(DPR,0,0,DPR,0,0)}
+let BW=0,BH=0;
+function sizeBg(){BW=window.innerWidth;BH=window.innerHeight;bg.width=Math.round(BW*DPR);bg.height=Math.round(BH*DPR);bctx.setTransform(DPR,0,0,DPR,0,0)}
+sizeFx();sizeBg();
+window.addEventListener("resize",()=>{sizeFx();sizeBg();drawLinks()});
+if(window.ResizeObserver){new ResizeObserver(()=>{sizeFx()}).observe(viz)}
+
+const COL={p:"#c084fc",p2:"#a855f7",g:"#ffd86b",g2:"#f5c451",r:"#ff4d4d",w:"#ffffff",green:"#4ade80"};
+const AGENT_COL={"Agent-01":"#c084fc","Agent-02":"#d8b4fe","Agent-03":"#ffd86b"};
+function rel(el){if(!el)return null;const a=el.getBoundingClientRect(),v=viz.getBoundingClientRect();return{l:a.left-v.left,t:a.top-v.top,r:a.right-v.left,b:a.bottom-v.top,cx:(a.left+a.right)/2-v.left,cy:(a.top+a.bottom)/2-v.top,w:a.width,h:a.height}}
+function agentCard(id){return [...document.querySelectorAll(".agent")].find(e=>e.dataset.agent===id)}
+function agentPort(id){const c=agentCard(id);if(!c)return null;const p=rel(c.querySelector(".port")||c);return{x:p.cx,y:p.cy}}
+
+const F={beams:[],bolts:[],sparks:[],rings:[],streams:[],packets:[],ambient:[],lastNode:{},active:{},frozen:false,shattered:[],gateState:"standby",last:performance.now(),running:false};
+window.__fx=F;
+
+function bez(p,t){const u=1-t;return{x:u*u*u*p[0].x+3*u*u*t*p[1].x+3*u*t*t*p[2].x+t*t*t*p[3].x,y:u*u*u*p[0].y+3*u*u*t*p[1].y+3*u*t*t*p[2].y+t*t*t*p[3].y}}
+function curveDown(a,b){const dy=Math.max(40,(b.y-a.y)*.55);return[a,{x:a.x,y:a.y+dy},{x:b.x,y:b.y-dy},b]}
+function curveAcross(a,b){const dx=Math.max(30,Math.abs(b.x-a.x)*.5);const dir=b.x>=a.x?1:-1;return[a,{x:a.x+dx*dir,y:a.y},{x:b.x-dx*dir,y:b.y},b]}
+function tracePath(p){ctx.beginPath();ctx.moveTo(p[0].x,p[0].y);ctx.bezierCurveTo(p[1].x,p[1].y,p[2].x,p[2].y,p[3].x,p[3].y)}
+function strokeGlow(p,color,width,alpha){ctx.save();ctx.globalAlpha=alpha;ctx.strokeStyle=color;ctx.lineCap="round";
+ctx.shadowColor=color;ctx.shadowBlur=22;ctx.lineWidth=width*3.2;ctx.globalAlpha=alpha*.28;tracePath(p);ctx.stroke();
+ctx.shadowBlur=12;ctx.lineWidth=width*1.6;ctx.globalAlpha=alpha*.7;tracePath(p);ctx.stroke();
+ctx.shadowBlur=4;ctx.lineWidth=width*.7;ctx.strokeStyle="#fff";ctx.globalAlpha=alpha*.85;tracePath(p);ctx.stroke();ctx.restore()}
+
+function burst(x,y,colors,n,power){for(let i=0;i<(n||10);i++){const a=Math.random()*Math.PI*2,s=(1.2+Math.random()*3.2)*(power||1);F.sparks.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:1,decay:.018+Math.random()*.02,c:colors[i%colors.length],sz:1.2+Math.random()*1.8})}
+F.rings.push({x,y,r:4,max:34*(power||1),life:1,c:colors[0]})}
+
+/* streams: stage highways + to gate */
+function buildStreams(){F.streams=[];const stages=[...stagesEl.querySelectorAll(".stage")].map(rel);if(stages.length<4)return;
+const twoCol=Math.abs(stages[0].t-stages[1].t)<4;
+const pairs=twoCol?[[0,1],[0,2],[1,3],[2,3]]:[[0,1],[1,2],[2,3]];
+const palette=[["#a78bfa","#c084fc"],["#c084fc","#e9c46a"],["#f5c451","#ffd86b"],["#c084fc","#ffd86b"]];
+pairs.forEach((pr,k)=>{const a=stages[pr[0]],b=stages[pr[1]];let p;
+ if(!twoCol){const y1=a.b-22,y2=b.b-22;p=curveAcross({x:a.r,y:y1},{x:b.l,y:y2});F.streams.push({p,c:palette[k][1],kind:"stage",n:3,speed:.006});
+  const y3=a.t+34,y4=b.t+34;F.streams.push({p:curveAcross({x:a.r,y:y3},{x:b.l,y:y4}),c:palette[k][0],kind:"stage",n:2,speed:.0045})}
+ else{ if(pr[0]===0&&pr[1]===2||pr[0]===1&&pr[1]===3){p=curveDown({x:a.cx,y:a.b},{x:b.cx,y:b.t})}else{p=curveAcross({x:a.r,y:a.cy},{x:b.l,y:b.cy})}
+  F.streams.push({p,c:palette[k%4][1],kind:"stage",n:3,speed:.006})}
+});
+const s4=stages[3],g=rel(gateEl);
+if(g){let p; if(g.l>s4.r-4){p=curveAcross({x:s4.r,y:s4.cy},{x:g.l,y:g.cy})} else {p=curveDown({x:s4.cx,y:s4.b},{x:g.cx,y:g.t})}
+ F.streams.push({p,c:"#ffd86b",kind:"gate",n:4,speed:.007})}
+}
+F.packets=[];F.streams.forEach((s,si)=>{for(let i=0;i<s.n;i++)F.packets.push({si,t:(i/s.n)+Math.random()*.1,v:s.speed*(.8+Math.random()*.5),sz:1.6+Math.random()*1.4})});
+function buildAmbient(){F.ambient=[];const n=Math.min(46,Math.round(BW*BH/32000));const glyphs=["0x","{}","<>","01","//","[]","::","ff"];
+for(let i=0;i<n;i++)F.ambient.push({x:Math.random()*BW,y:Math.random()*BH,vy:-(.08+Math.random()*.22),vx:(Math.random()-.5)*.08,a:.12+Math.random()*.3,hex:Math.random()<.45,g:glyphs[i%glyphs.length],s:3+Math.random()*5,c:Math.random()<.6?"192,132,252":"255,216,107",ph:Math.random()*6.28})}
+
+/* public hooks used by pipeline */
+const FX={
+reset(){F.beams=[];F.bolts=[];F.sparks=[];F.rings=[];F.lastNode={};F.active={};F.frozen=false;F.shattered=[];F.gateState="standby";viz.classList.remove("go-deck","stop-deck");buildStreams()},
+fire(agentId,node,status){const a=agentPort(agentId);const nr=rel(node);if(!a||!nr)return;const target={x:nr.cx,y:nr.cy};
+ const prev=F.lastNode[agentId];
+ // remove old tether for this agent
+ F.beams=F.beams.filter(b=>!(b.agent===agentId&&b.kind==="tether"));
+ const from = prev && prev!==node ? {x:rel(prev).cx,y:rel(prev).cy} : a;
+ const p = prev && prev!==node ? curveAcross(from,target) : curveDown(a,target);
+ const col=AGENT_COL[agentId]||COL.p;
+ F.bolts.push({p,t:0,v:prev&&prev!==node?.035:.03,c:col,agent:agentId,node,status,fromAgent:!(prev&&prev!==node)});
+ const card=agentCard(agentId);if(card){card.classList.remove("muzzle");void card.offsetWidth;card.classList.add("muzzle")}
+ F.rings.push({x:a.x,y:a.y,r:2,max:22,life:1,c:col});
+ F.lastNode[agentId]=node;F.active[agentId]={node,status:"running",col};
+},
+arrive(b){const nr=rel(b.node);if(!nr)return;const x=nr.cx,y=nr.cy;
+ if(b.status==="stop"){burst(x,y,[COL.r,"#ffb4b4","#fff",COL.r],22,1.8);F.rings.push({x,y,r:6,max:80,life:1,c:COL.r});return}
+ burst(x,y,[b.c,COL.g,COL.w],10,1);
+ F.beams.push({agent:b.agent,kind:"tether",node:b.node,fromAgent:b.fromAgent,c:b.c,pulse:Math.random()*6.28});
+},
+settle(agentId,node,status){const a=F.active[agentId];if(status==="stop"){F.active[agentId]={node,status:"stop",col:COL.r};F.beams=F.beams.filter(b=>!(b.agent===agentId&&b.kind==="tether"));
+   // sever: jagged red pulse from agent to node
+   const ap=agentPort(agentId),nr=rel(node);if(ap&&nr)F.beams.push({agent:agentId,kind:"sever",p:curveDown(ap,{x:nr.cx,y:nr.cy}),c:COL.r,born:performance.now()});
+   shatter();}
+ else if(a){a.status=status}},
+gate(state){F.gateState=state;viz.classList.toggle("go-deck",state==="go");viz.classList.toggle("stop-deck",state==="stop");
+ const g=rel(gateEl);if(!g)return;const cx=g.l+18+59,cy=g.cy;
+ if(state==="go"){const s4=rel(stagesEl.querySelector('.stage[data-stage="4"]'));
+   const target={x:g.l>s4.r-4?g.l:g.cx,y:g.l>s4.r-4?g.cy:g.t};
+   const p=g.l>s4.r-4?curveAcross({x:s4.r,y:s4.cy},target):curveDown({x:s4.cx,y:s4.b},target);
+   F.bolts.push({p,t:0,v:.028,c:COL.g,gate:true,status:"pass"});
+   setTimeout(()=>{burst(cx,cy,[COL.green,COL.g,COL.w,"#bbf7d0"],46,3.2);F.rings.push({x:cx,y:cy,r:10,max:120,life:1,c:COL.green,w:4});F.rings.push({x:cx,y:cy,r:4,max:90,life:1,c:COL.g,w:3});F.rings.push({x:cx,y:cy,r:2,max:160,life:.9,c:"#bbf7d0",w:2});
+     // convergence beams from completed stage-4 nodes into gate
+     stagesEl.querySelectorAll('.stage[data-stage="4"] .node.pass').forEach(nd=>{const r=rel(nd);F.beams.push({kind:"converge",p:curveAcross({x:r.r,y:r.cy},target),c:COL.g,born:performance.now()})});
+   },520);}
+ if(state==="stop"){burst(cx,cy,[COL.r,"#fff","#ffb4b4"],40,2.8);F.rings.push({x:cx,y:cy,r:8,max:120,life:1,c:COL.r,w:4});F.rings.push({x:cx,y:cy,r:4,max:90,life:1,c:"#ffb4b4",w:2});shatter()}
+ if(state==="standby"){F.frozen=false;F.shattered=[]}
+}
+};
+function shatter(){if(F.frozen)return;F.frozen=true;F.packets.forEach(pk=>{const s=F.streams[pk.si];if(!s)return;const pt=bez(s.p,Math.max(0,Math.min(1,pk.t)));for(let i=0;i<4;i++){const a=Math.random()*6.28,sp=.6+Math.random()*2;F.shattered.push({x:pt.x,y:pt.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp+.3,life:1,c:i%2?COL.r:"#ffb4b4"})}})}
+window.GroundMemoFX=FX;
+
+function tetherPath(bm){const nr=rel(bm.node);if(!nr)return null;const target={x:nr.cx,y:nr.cy};
+ if(bm.fromAgent){const a=agentPort(bm.agent);if(!a)return null;return curveDown(a,target)}
+ return null}
+
+let frame=0;
+function loop(now){const dt=Math.min(40,now-F.last);F.last=now;frame++;
+ // background ambient
+ bctx.clearRect(0,0,BW,BH);
+ F.ambient.forEach(q=>{if(!reduce){q.y+=q.vy*dt*.06*4;q.x+=q.vx*dt*.06*4;q.ph+=.01*dt*.06}if(q.y<-12){q.y=BH+10;q.x=Math.random()*BW}const al=q.a*(.7+.3*Math.sin(q.ph));
+  if(q.hex){bctx.strokeStyle="rgba("+q.c+","+al+")";bctx.lineWidth=1;bctx.beginPath();for(let k=0;k<6;k++){const an=Math.PI/3*k+q.ph*.2;const x=q.x+Math.cos(an)*q.s,y=q.y+Math.sin(an)*q.s;k?bctx.lineTo(x,y):bctx.moveTo(x,y)}bctx.closePath();bctx.stroke()}
+  else{bctx.fillStyle="rgba("+q.c+","+(al+.1)+")";bctx.font="9px JetBrains Mono, monospace";bctx.fillText(q.g,q.x,q.y)}});
+ // fx layer
+ ctx.clearRect(0,0,W,H);ctx.globalCompositeOperation="lighter";
+ if(frame%30===1||!F.streams.length)buildStreams();
+ const active=P.mode!=="idle";
+ // streams
+ F.streams.forEach(s=>{const boost=s.kind==="gate"&&F.gateState==="go"?1.8:1;strokeGlow(s.p,s.c,1.1,(active?.55:.28)*boost)});
+ if(!F.frozen){F.packets.forEach(pk=>{const s=F.streams[pk.si];if(!s)return;if(!reduce)pk.t+=pk.v*dt*.06*(active?1.6:.7)*(s.kind==="gate"&&F.gateState==="go"?1.8:1);if(pk.t>1)pk.t-=1;
+   const col=F.gateState==="stop"?COL.r:(s.kind==="gate"&&F.gateState==="go"?COL.green:s.c);
+   for(let k=7;k>=0;k--){const tt=pk.t-k*.012;if(tt<0)continue;const pt=bez(s.p,tt);const al=(1-k/8)*(active?.95:.5);ctx.globalAlpha=al;ctx.fillStyle=k===0?"#fff":col;ctx.shadowColor=col;ctx.shadowBlur=k===0?14:8;ctx.beginPath();ctx.arc(pt.x,pt.y,k===0?pk.sz*1.5:pk.sz*(1-k/10),0,6.2832);ctx.fill()}
+   ctx.shadowBlur=0;ctx.globalAlpha=1})}
+ // tethers
+ F.beams.forEach(bm=>{ if(bm.kind==="tether"){const p=tetherPath(bm);if(!p)return;bm.pulse+=.08;const st=F.active[bm.agent]&&F.active[bm.agent].status;const col=st==="stop"?COL.r:bm.c;
+   strokeGlow(p,col,1.4,.75+.2*Math.sin(bm.pulse));
+   if(!reduce&&st==="running"){const tt=(bm.pulse*.08)%1;const pt=bez(p,tt);ctx.fillStyle="#fff";ctx.shadowColor=col;ctx.shadowBlur=16;ctx.beginPath();ctx.arc(pt.x,pt.y,2.6,0,6.2832);ctx.fill();ctx.shadowBlur=0}}
+  else if(bm.kind==="sever"||bm.kind==="converge"){const age=(now-bm.born)/1000;const alpha=bm.kind==="converge"?Math.max(.35,1-age*.15):Math.max(.25,1-age*.12);
+   if(bm.kind==="sever"){ // jagged
+     ctx.save();ctx.strokeStyle=bm.c;ctx.shadowColor=bm.c;ctx.shadowBlur=18;ctx.lineWidth=2.4;ctx.globalAlpha=alpha*(.6+.4*Math.sin(now/60));ctx.beginPath();const N=26;for(let i=0;i<=N;i++){const pt=bez(bm.p,i/N);const j=i===0||i===N?0:(Math.random()-.5)*9;i?ctx.lineTo(pt.x+j,pt.y+j):ctx.moveTo(pt.x,pt.y)}ctx.stroke();ctx.restore()}
+   else strokeGlow(bm.p,bm.c,1.6,alpha)}
+ });
+ // bolts
+ for(let i=F.bolts.length-1;i>=0;i--){const b=F.bolts[i];if(!reduce)b.t+=b.v*dt*.06*1.0;else b.t+=.2;
+  const head=Math.min(1,b.t);
+  strokeGlow(b.p,b.c,1.2,.35);
+  for(let k=16;k>=0;k--){const tt=head-k*.018;if(tt<0)continue;const pt=bez(b.p,tt);const al=1-k/17;ctx.globalAlpha=al;ctx.fillStyle=k<2?"#fff":b.c;ctx.shadowColor=b.c;ctx.shadowBlur=k===0?26:12;const rr=k===0?5.2:4.2*(1-k/20);ctx.beginPath();ctx.arc(pt.x,pt.y,Math.max(.6,rr),0,6.2832);ctx.fill()}
+  ctx.shadowBlur=0;ctx.globalAlpha=1;
+  if(b.t>=1){F.bolts.splice(i,1);if(b.gate){/* gate burst handled by timer */}else FX.arrive(b);if(!b.gate&&b.status&&b.status!=="running"){/* impact already */}}}
+ // sparks
+ for(let i=F.sparks.length-1;i>=0;i--){const s=F.sparks[i];s.x+=s.vx*dt*.06;s.y+=s.vy*dt*.06;s.vx*=.96;s.vy*=.96;s.life-=s.decay*dt*.06;if(s.life<=0){F.sparks.splice(i,1);continue}
+  ctx.globalAlpha=Math.max(0,s.life);ctx.fillStyle=s.c;ctx.shadowColor=s.c;ctx.shadowBlur=10;ctx.beginPath();ctx.arc(s.x,s.y,s.sz*s.life+.4,0,6.2832);ctx.fill()}
+ for(let i=F.shattered.length-1;i>=0;i--){const s=F.shattered[i];s.x+=s.vx*dt*.06;s.y+=s.vy*dt*.06;s.vy+=.02;s.life-=.012*dt*.06;if(s.life<=0){F.shattered.splice(i,1);continue}
+  ctx.globalAlpha=Math.max(0,s.life);ctx.fillStyle=s.c;ctx.shadowColor=COL.r;ctx.shadowBlur=10;ctx.fillRect(s.x-1.4,s.y-1.4,2.8,2.8)}
+ ctx.shadowBlur=0;
+ for(let i=F.rings.length-1;i>=0;i--){const r=F.rings[i];r.r+=(r.max-r.r)*.08*dt*.06+.3;r.life-=.025*dt*.06;if(r.life<=0){F.rings.splice(i,1);continue}
+  ctx.globalAlpha=Math.max(0,r.life);ctx.strokeStyle=r.c;ctx.shadowColor=r.c;ctx.shadowBlur=16;ctx.lineWidth=r.w||2;ctx.beginPath();ctx.arc(r.x,r.y,r.r,0,6.2832);ctx.stroke()}
+ ctx.shadowBlur=0;ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";
+ requestAnimationFrame(loop)}
+buildAmbient();buildStreams();requestAnimationFrame(loop);
+})();
+
+</script>
 </body></html>
