@@ -1,0 +1,21 @@
+# GroundMemo x402 shops - Cloudflare Worker "groundmemo-muse" only.
+# Deploy via GitHub Actions (.github/workflows/deploy-worker.yml) with Wrangler.
+# NEVER put secret values in this file. Worker secrets (CDP_API_KEY_ID,
+# CDP_API_KEY_SECRET, ALCHEMY_API_KEY) live on the Worker itself; Wrangler
+# deploys do not delete secrets. keep_vars preserves dashboard variables.
+name = "groundmemo-muse"
+main = "worker.js"
+compatibility_date = "2026-01-01"
+workers_dev = true
+keep_vars = true
+
+# Existing tracker KV namespace (groundmemo-muse-tracker). Binding name must
+# stay TRACKER: worker.js reads env.TRACKER.
+[[kv_namespaces]]
+binding = "TRACKER"
+id = "605e5468830f47a18e62469868edea89"
+
+# Names only, no values: Wrangler fails the deploy if any required secret is
+# missing on the Worker, instead of shipping a broken paid path.
+[secrets]
+required = ["CDP_API_KEY_ID", "CDP_API_KEY_SECRET", "ALCHEMY_API_KEY"]
