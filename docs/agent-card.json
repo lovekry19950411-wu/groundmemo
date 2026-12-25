@@ -1,0 +1,851 @@
+{
+  "protocolVersion": "0.3.0",
+  "name": "GroundMemo",
+  "description": "29 pay-per-call pre-transaction check shops for AI agents on Base (token memos, x402 seller, npm package, Earn vault, signature, simulation, allowance, portfolio, gas, price, weather, prediction odds/movement/liquidity/size, beginner grant helper). Free preview first; full checks US$0.002-0.05 via x402. Failed paid calls are not charged. Informational only, not investment advice.",
+  "url": "https://groundmemo-muse.lovekry19950411.workers.dev/",
+  "version": "0.15.4",
+  "provider": {
+    "organization": "GroundMemo",
+    "url": "https://github.com/lovekry19950411-wu/groundmemo"
+  },
+  "documentationUrl": "https://lovekry19950411-wu.github.io/groundmemo/",
+  "capabilities": {
+    "streaming": false,
+    "pushNotifications": false,
+    "stateTransitionHistory": false
+  },
+  "defaultInputModes": [
+    "text/plain"
+  ],
+  "defaultOutputModes": [
+    "application/json"
+  ],
+  "skills": [
+    {
+      "id": "solana_token_memo",
+      "name": "Solana token memo",
+      "description": "Solana risk score (0-100, higher=riskier) + top 3 red flags Paid full tier US$0.05 via x402 on the main store; free preview first, failed paid calls are not charged.",
+      "tags": [
+        "x402",
+        "base",
+        "pre-transaction-check",
+        "pay-per-call"
+      ],
+      "examples": [
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/memo/<solana_mint>",
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/memo/full/<solana_mint>"
+      ],
+      "inputModes": [
+        "text/plain"
+      ],
+      "outputModes": [
+        "application/json"
+      ],
+      "inputFormat": {
+        "method": "GET",
+        "freeEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/memo/<solana_mint>",
+        "paidEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/memo/full/<solana_mint>",
+        "paidPriceUsd": 0.05,
+        "payment": "x402 v2 exact scheme, USDC on eip155:8453; call unpaid for HTTP 402 PAYMENT-REQUIRED, sign, retry with PAYMENT-SIGNATURE"
+      }
+    },
+    {
+      "id": "base_token_memo",
+      "name": "Base token memo",
+      "description": "Base risk score + top 3 red flags Paid full tier US$0.05 via x402 on the main store; free preview first, failed paid calls are not charged.",
+      "tags": [
+        "x402",
+        "base",
+        "pre-transaction-check",
+        "pay-per-call"
+      ],
+      "examples": [
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/base/memo/<base_contract>",
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/base/memo/full/<base_contract>"
+      ],
+      "inputModes": [
+        "text/plain"
+      ],
+      "outputModes": [
+        "application/json"
+      ],
+      "inputFormat": {
+        "method": "GET",
+        "freeEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/base/memo/<base_contract>",
+        "paidEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/base/memo/full/<base_contract>",
+        "paidPriceUsd": 0.05,
+        "payment": "x402 v2 exact scheme, USDC on eip155:8453; call unpaid for HTTP 402 PAYMENT-REQUIRED, sign, retry with PAYMENT-SIGNATURE"
+      }
+    },
+    {
+      "id": "x402_seller_check",
+      "name": "x402 seller check",
+      "description": "x402 seller check: live 402 price/payTo/network + Bazaar catalog presence Paid full tier US$0.01 via x402 on the main store; free preview first, failed paid calls are not charged.",
+      "tags": [
+        "x402",
+        "base",
+        "pre-transaction-check",
+        "pay-per-call"
+      ],
+      "examples": [
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/seller/check?url=<x402_service_url>",
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/seller/check/full?url=<x402_service_url>"
+      ],
+      "inputModes": [
+        "text/plain"
+      ],
+      "outputModes": [
+        "application/json"
+      ],
+      "inputFormat": {
+        "method": "GET",
+        "freeEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/seller/check?url=<x402_service_url>",
+        "paidEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/seller/check/full?url=<x402_service_url>",
+        "paidPriceUsd": 0.01,
+        "payment": "x402 v2 exact scheme, USDC on eip155:8453; call unpaid for HTTP 402 PAYMENT-REQUIRED, sign, retry with PAYMENT-SIGNATURE"
+      }
+    },
+    {
+      "id": "npm_package_check",
+      "name": "npm package check",
+      "description": "npm package supply-chain check: risk score + top 3 red flags, known-vulnerability count (optional &version=<semver>) Paid full tier US$0.01 via x402 on the main store; free preview first, failed paid calls are not charged.",
+      "tags": [
+        "x402",
+        "base",
+        "pre-transaction-check",
+        "pay-per-call"
+      ],
+      "examples": [
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/package/check?ecosystem=npm&name=<package>",
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/package/check/full?ecosystem=npm&name=<package>"
+      ],
+      "inputModes": [
+        "text/plain"
+      ],
+      "outputModes": [
+        "application/json"
+      ],
+      "inputFormat": {
+        "method": "GET",
+        "freeEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/package/check?ecosystem=npm&name=<package>",
+        "paidEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/package/check/full?ecosystem=npm&name=<package>",
+        "paidPriceUsd": 0.01,
+        "payment": "x402 v2 exact scheme, USDC on eip155:8453; call unpaid for HTTP 402 PAYMENT-REQUIRED, sign, retry with PAYMENT-SIGNATURE"
+      }
+    },
+    {
+      "id": "base_earn_vault_check",
+      "name": "Base Earn vault check",
+      "description": "Base Earn vault check: simplified vault list (30d APY, Merkl trailing-24h average reward APR for direct campaigns, TVL, withdrawal mode), risk score + top 3 red flags (asset defaults to USDC; optional &address=<wallet>&amount=<whole_units>) Paid full tier US$0.01 via x402 on the main store; free preview first, failed paid calls are not charged.",
+      "tags": [
+        "x402",
+        "base",
+        "pre-transaction-check",
+        "pay-per-call"
+      ],
+      "examples": [
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/earn/check?asset=USDC",
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/earn/check/full?asset=USDC&address=<wallet>&amount=<whole_units>"
+      ],
+      "inputModes": [
+        "text/plain"
+      ],
+      "outputModes": [
+        "application/json"
+      ],
+      "inputFormat": {
+        "method": "GET",
+        "freeEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/earn/check?asset=USDC",
+        "paidEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/earn/check/full?asset=USDC&address=<wallet>&amount=<whole_units>",
+        "paidPriceUsd": 0.01,
+        "payment": "x402 v2 exact scheme, USDC on eip155:8453; call unpaid for HTTP 402 PAYMENT-REQUIRED, sign, retry with PAYMENT-SIGNATURE"
+      }
+    },
+    {
+      "id": "signature_explainer",
+      "name": "Signature explainer (EIP-712)",
+      "description": "EIP-712 signature explainer before signing Permit/TransferWithAuthorization/Permit2 on Base: who can spend what, deadline, chain/contract checks, risk score + top 3 red flags Paid full tier US$0.01 via x402 on the main store; free preview first, failed paid calls are not charged.",
+      "tags": [
+        "x402",
+        "base",
+        "pre-transaction-check",
+        "pay-per-call"
+      ],
+      "examples": [
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/sign/check?payload=<base64url_json_typed_data>",
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/sign/check/full?payload=<base64url_json_typed_data>"
+      ],
+      "inputModes": [
+        "text/plain"
+      ],
+      "outputModes": [
+        "application/json"
+      ],
+      "inputFormat": {
+        "method": "GET",
+        "freeEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/sign/check?payload=<base64url_json_typed_data>",
+        "paidEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/sign/check/full?payload=<base64url_json_typed_data>",
+        "paidPriceUsd": 0.01,
+        "payment": "x402 v2 exact scheme, USDC on eip155:8453; call unpaid for HTTP 402 PAYMENT-REQUIRED, sign, retry with PAYMENT-SIGNATURE"
+      }
+    },
+    {
+      "id": "tx_simulation",
+      "name": "Transaction simulation",
+      "description": "simulate a Base transaction before signing: would it revert, selector decode, gas estimate, risk score + top 3 red flags Paid full tier US$0.01 via x402 on the main store; free preview first, failed paid calls are not charged.",
+      "tags": [
+        "x402",
+        "base",
+        "pre-transaction-check",
+        "pay-per-call"
+      ],
+      "examples": [
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/simulate/check?to=<contract>&data=<0x_calldata>&from=<wallet>",
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/simulate/check/full?to=<contract>&data=<0x_calldata>&from=<wallet>"
+      ],
+      "inputModes": [
+        "text/plain"
+      ],
+      "outputModes": [
+        "application/json"
+      ],
+      "inputFormat": {
+        "method": "GET",
+        "freeEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/simulate/check?to=<contract>&data=<0x_calldata>&from=<wallet>",
+        "paidEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/simulate/check/full?to=<contract>&data=<0x_calldata>&from=<wallet>",
+        "paidPriceUsd": 0.01,
+        "payment": "x402 v2 exact scheme, USDC on eip155:8453; call unpaid for HTTP 402 PAYMENT-REQUIRED, sign, retry with PAYMENT-SIGNATURE"
+      }
+    },
+    {
+      "id": "portfolio_xray",
+      "name": "Portfolio X-ray",
+      "description": "Base wallet portfolio X-ray: ETH + major tokens, USD value, concentration, idle USDC (optional &tokens=<comma contracts>) Paid full tier US$0.01 via x402 on the main store; free preview first, failed paid calls are not charged.",
+      "tags": [
+        "x402",
+        "base",
+        "pre-transaction-check",
+        "pay-per-call"
+      ],
+      "examples": [
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/portfolio/check?address=<wallet>",
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/portfolio/check/full?address=<wallet>"
+      ],
+      "inputModes": [
+        "text/plain"
+      ],
+      "outputModes": [
+        "application/json"
+      ],
+      "inputFormat": {
+        "method": "GET",
+        "freeEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/portfolio/check?address=<wallet>",
+        "paidEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/portfolio/check/full?address=<wallet>",
+        "paidPriceUsd": 0.01,
+        "payment": "x402 v2 exact scheme, USDC on eip155:8453; call unpaid for HTTP 402 PAYMENT-REQUIRED, sign, retry with PAYMENT-SIGNATURE"
+      }
+    },
+    {
+      "id": "rebalance_drift",
+      "name": "Rebalance drift",
+      "description": "allocation drift vs target percentages (optional &threshold_pct=5) Paid full tier US$0.01 via x402 on the main store; free preview first, failed paid calls are not charged.",
+      "tags": [
+        "x402",
+        "base",
+        "pre-transaction-check",
+        "pay-per-call"
+      ],
+      "examples": [
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/rebalance/check?holdings=USDC:600,WETH:400&targets=USDC:50,WETH:50",
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/rebalance/check/full?holdings=USDC:600,WETH:400&targets=USDC:50,WETH:50"
+      ],
+      "inputModes": [
+        "text/plain"
+      ],
+      "outputModes": [
+        "application/json"
+      ],
+      "inputFormat": {
+        "method": "GET",
+        "freeEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/rebalance/check?holdings=USDC:600,WETH:400&targets=USDC:50,WETH:50",
+        "paidEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/rebalance/check/full?holdings=USDC:600,WETH:400&targets=USDC:50,WETH:50",
+        "paidPriceUsd": 0.01,
+        "payment": "x402 v2 exact scheme, USDC on eip155:8453; call unpaid for HTTP 402 PAYMENT-REQUIRED, sign, retry with PAYMENT-SIGNATURE"
+      }
+    },
+    {
+      "id": "spend_guardrail",
+      "name": "Spend guardrail",
+      "description": "agent spend-limit guardrail pass/block (optional token/recipient + allowlists) Paid full tier US$0.01 via x402 on the main store; free preview first, failed paid calls are not charged.",
+      "tags": [
+        "x402",
+        "base",
+        "pre-transaction-check",
+        "pay-per-call"
+      ],
+      "examples": [
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/guardrail/check?amount_usd=50&single_limit_usd=100&daily_limit_usd=200&daily_spent_usd=0",
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/guardrail/check/full?amount_usd=50&single_limit_usd=100&daily_limit_usd=200"
+      ],
+      "inputModes": [
+        "text/plain"
+      ],
+      "outputModes": [
+        "application/json"
+      ],
+      "inputFormat": {
+        "method": "GET",
+        "freeEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/guardrail/check?amount_usd=50&single_limit_usd=100&daily_limit_usd=200&daily_spent_usd=0",
+        "paidEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/guardrail/check/full?amount_usd=50&single_limit_usd=100&daily_limit_usd=200",
+        "paidPriceUsd": 0.01,
+        "payment": "x402 v2 exact scheme, USDC on eip155:8453; call unpaid for HTTP 402 PAYMENT-REQUIRED, sign, retry with PAYMENT-SIGNATURE"
+      }
+    },
+    {
+      "id": "quote_slippage",
+      "name": "Quote / slippage sanity",
+      "description": "swap quote sanity: expected output, price impact estimate, liquidity, gas Paid full tier US$0.01 via x402 on the main store; free preview first, failed paid calls are not charged.",
+      "tags": [
+        "x402",
+        "base",
+        "pre-transaction-check",
+        "pay-per-call"
+      ],
+      "examples": [
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/quote/check?token_in=<contract>&token_out=<contract>&amount_in=100",
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/quote/check/full?token_in=<contract>&token_out=<contract>&amount_in=100"
+      ],
+      "inputModes": [
+        "text/plain"
+      ],
+      "outputModes": [
+        "application/json"
+      ],
+      "inputFormat": {
+        "method": "GET",
+        "freeEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/quote/check?token_in=<contract>&token_out=<contract>&amount_in=100",
+        "paidEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/quote/check/full?token_in=<contract>&token_out=<contract>&amount_in=100",
+        "paidPriceUsd": 0.01,
+        "payment": "x402 v2 exact scheme, USDC on eip155:8453; call unpaid for HTTP 402 PAYMENT-REQUIRED, sign, retry with PAYMENT-SIGNATURE"
+      }
+    },
+    {
+      "id": "allowance_check",
+      "name": "Allowance check",
+      "description": "ERC-20 + Permit2 allowance check on Base (token defaults to USDC): amounts vs balance, unlimited-approval flags Paid full tier US$0.01 via x402 on the main store; free preview first, failed paid calls are not charged.",
+      "tags": [
+        "x402",
+        "base",
+        "pre-transaction-check",
+        "pay-per-call"
+      ],
+      "examples": [
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/allowance/check?owner=<wallet>&spender=<contract>&token=<token>",
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/allowance/check/full?owner=<wallet>&spender=<contract>"
+      ],
+      "inputModes": [
+        "text/plain"
+      ],
+      "outputModes": [
+        "application/json"
+      ],
+      "inputFormat": {
+        "method": "GET",
+        "freeEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/allowance/check?owner=<wallet>&spender=<contract>&token=<token>",
+        "paidEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/allowance/check/full?owner=<wallet>&spender=<contract>",
+        "paidPriceUsd": 0.01,
+        "payment": "x402 v2 exact scheme, USDC on eip155:8453; call unpaid for HTTP 402 PAYMENT-REQUIRED, sign, retry with PAYMENT-SIGNATURE"
+      }
+    },
+    {
+      "id": "post_trade_verification",
+      "name": "Post-trade verification",
+      "description": "post-transaction verification on Base: success/reverted/pending, confirmations, gas fee, ERC-20 transfers Paid full tier US$0.01 via x402 on the main store; free preview first, failed paid calls are not charged.",
+      "tags": [
+        "x402",
+        "base",
+        "pre-transaction-check",
+        "pay-per-call"
+      ],
+      "examples": [
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/tx/check?hash=<0x_tx_hash>",
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/tx/check/full?hash=<0x_tx_hash>&token=<token>&expected_recipient=<wallet>&expected_amount_atomic=<n>"
+      ],
+      "inputModes": [
+        "text/plain"
+      ],
+      "outputModes": [
+        "application/json"
+      ],
+      "inputFormat": {
+        "method": "GET",
+        "freeEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/tx/check?hash=<0x_tx_hash>",
+        "paidEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/tx/check/full?hash=<0x_tx_hash>&token=<token>&expected_recipient=<wallet>&expected_amount_atomic=<n>",
+        "paidPriceUsd": 0.01,
+        "payment": "x402 v2 exact scheme, USDC on eip155:8453; call unpaid for HTTP 402 PAYMENT-REQUIRED, sign, retry with PAYMENT-SIGNATURE"
+      }
+    },
+    {
+      "id": "bundle_check",
+      "name": "Pre-trade bundle",
+      "description": "pre-trade bundle: portfolio + earn + allowance/guardrail/quote sections, combined verdict Paid full tier US$0.03 via x402 on the main store; free preview first, failed paid calls are not charged.",
+      "tags": [
+        "x402",
+        "base",
+        "pre-transaction-check",
+        "pay-per-call"
+      ],
+      "examples": [
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/bundle/check?address=<wallet>&spender=<contract>&amount_usd=50&single_limit_usd=100&daily_limit_usd=200",
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/bundle/check/full?address=<wallet>"
+      ],
+      "inputModes": [
+        "text/plain"
+      ],
+      "outputModes": [
+        "application/json"
+      ],
+      "inputFormat": {
+        "method": "GET",
+        "freeEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/bundle/check?address=<wallet>&spender=<contract>&amount_usd=50&single_limit_usd=100&daily_limit_usd=200",
+        "paidEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/bundle/check/full?address=<wallet>",
+        "paidPriceUsd": 0.03,
+        "payment": "x402 v2 exact scheme, USDC on eip155:8453; call unpaid for HTTP 402 PAYMENT-REQUIRED, sign, retry with PAYMENT-SIGNATURE"
+      }
+    },
+    {
+      "id": "momentum_overheating",
+      "name": "Momentum overheating",
+      "description": "use this when chasing a pumping Base token: overheating score from DexScreener price change (5m/1h/6h/24h), volume, liquidity, buy/sell counts; top red flags Paid full tier US$0.01 via x402 on the main store; free preview first, failed paid calls are not charged.",
+      "tags": [
+        "x402",
+        "base",
+        "pre-transaction-check",
+        "pay-per-call"
+      ],
+      "examples": [
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/momentum/check?token=<base_contract>",
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/momentum/check/full?token=<base_contract>"
+      ],
+      "inputModes": [
+        "text/plain"
+      ],
+      "outputModes": [
+        "application/json"
+      ],
+      "inputFormat": {
+        "method": "GET",
+        "freeEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/momentum/check?token=<base_contract>",
+        "paidEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/momentum/check/full?token=<base_contract>",
+        "paidPriceUsd": 0.01,
+        "payment": "x402 v2 exact scheme, USDC on eip155:8453; call unpaid for HTTP 402 PAYMENT-REQUIRED, sign, retry with PAYMENT-SIGNATURE"
+      }
+    },
+    {
+      "id": "dca_plan",
+      "name": "DCA plan",
+      "description": "use this when planning recurring buys: per-period amount (amount_usd is total budget), average-cost scenarios, guardrail reminders; pure calculation, no orders (optional &token=&start_price_usd=) Paid full tier US$0.01 via x402 on the main store; free preview first, failed paid calls are not charged.",
+      "tags": [
+        "x402",
+        "base",
+        "pre-transaction-check",
+        "pay-per-call"
+      ],
+      "examples": [
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/dca/check?amount_usd=1200&periods=12&interval_days=7",
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/dca/check/full?amount_usd=1200&periods=12&interval_days=7"
+      ],
+      "inputModes": [
+        "text/plain"
+      ],
+      "outputModes": [
+        "application/json"
+      ],
+      "inputFormat": {
+        "method": "GET",
+        "freeEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/dca/check?amount_usd=1200&periods=12&interval_days=7",
+        "paidEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/dca/check/full?amount_usd=1200&periods=12&interval_days=7",
+        "paidPriceUsd": 0.01,
+        "payment": "x402 v2 exact scheme, USDC on eip155:8453; call unpaid for HTTP 402 PAYMENT-REQUIRED, sign, retry with PAYMENT-SIGNATURE"
+      }
+    },
+    {
+      "id": "morning_briefing",
+      "name": "Morning briefing",
+      "description": "morning briefing: portfolio value/concentration/idle USDC + Earn APY/risk summary + today checklist (optional &tokens=) Paid full tier US$0.01 via x402 on the main store; free preview first, failed paid calls are not charged.",
+      "tags": [
+        "x402",
+        "base",
+        "pre-transaction-check",
+        "pay-per-call"
+      ],
+      "examples": [
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/briefing/check?address=<wallet>",
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/briefing/check/full?address=<wallet>"
+      ],
+      "inputModes": [
+        "text/plain"
+      ],
+      "outputModes": [
+        "application/json"
+      ],
+      "inputFormat": {
+        "method": "GET",
+        "freeEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/briefing/check?address=<wallet>",
+        "paidEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/briefing/check/full?address=<wallet>",
+        "paidPriceUsd": 0.01,
+        "payment": "x402 v2 exact scheme, USDC on eip155:8453; call unpaid for HTTP 402 PAYMENT-REQUIRED, sign, retry with PAYMENT-SIGNATURE"
+      }
+    },
+    {
+      "id": "watchlist_snapshot",
+      "name": "Watchlist snapshot",
+      "description": "watchlist snapshot: batch price/24h change/liquidity/volume with anomaly flags Paid full tier US$0.01 via x402 on the main store; free preview first, failed paid calls are not charged.",
+      "tags": [
+        "x402",
+        "base",
+        "pre-transaction-check",
+        "pay-per-call"
+      ],
+      "examples": [
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/watchlist/check?tokens=<comma_contracts_max_10>",
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/watchlist/check/full?tokens=<comma_contracts_max_10>"
+      ],
+      "inputModes": [
+        "text/plain"
+      ],
+      "outputModes": [
+        "application/json"
+      ],
+      "inputFormat": {
+        "method": "GET",
+        "freeEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/watchlist/check?tokens=<comma_contracts_max_10>",
+        "paidEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/watchlist/check/full?tokens=<comma_contracts_max_10>",
+        "paidPriceUsd": 0.01,
+        "payment": "x402 v2 exact scheme, USDC on eip155:8453; call unpaid for HTTP 402 PAYMENT-REQUIRED, sign, retry with PAYMENT-SIGNATURE"
+      }
+    },
+    {
+      "id": "gas_check",
+      "name": "Gas check",
+      "description": "use this when sending/batching Base transactions: base/priority fee, block utilization, fee trend, L2 cost estimate (L1 data fee excluded) Paid full tier US$0.002 via x402 on the main store; free preview first, failed paid calls are not charged.",
+      "tags": [
+        "x402",
+        "base",
+        "pre-transaction-check",
+        "pay-per-call"
+      ],
+      "examples": [
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/gas/check?gas_units=150000",
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/gas/check/full?gas_units=150000"
+      ],
+      "inputModes": [
+        "text/plain"
+      ],
+      "outputModes": [
+        "application/json"
+      ],
+      "inputFormat": {
+        "method": "GET",
+        "freeEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/gas/check?gas_units=150000",
+        "paidEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/gas/check/full?gas_units=150000",
+        "paidPriceUsd": 0.002,
+        "payment": "x402 v2 exact scheme, USDC on eip155:8453; call unpaid for HTTP 402 PAYMENT-REQUIRED, sign, retry with PAYMENT-SIGNATURE"
+      }
+    },
+    {
+      "id": "contract_check",
+      "name": "Contract check",
+      "description": "use this when interacting with an unknown Base contract: Sourcify source verification, proxy/implementation/admin, owner Paid full tier US$0.01 via x402 on the main store; free preview first, failed paid calls are not charged.",
+      "tags": [
+        "x402",
+        "base",
+        "pre-transaction-check",
+        "pay-per-call"
+      ],
+      "examples": [
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/contract/check?address=<base_contract>",
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/contract/check/full?address=<base_contract>"
+      ],
+      "inputModes": [
+        "text/plain"
+      ],
+      "outputModes": [
+        "application/json"
+      ],
+      "inputFormat": {
+        "method": "GET",
+        "freeEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/contract/check?address=<base_contract>",
+        "paidEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/contract/check/full?address=<base_contract>",
+        "paidPriceUsd": 0.01,
+        "payment": "x402 v2 exact scheme, USDC on eip155:8453; call unpaid for HTTP 402 PAYMENT-REQUIRED, sign, retry with PAYMENT-SIGNATURE"
+      }
+    },
+    {
+      "id": "counterparty_check",
+      "name": "Counterparty check",
+      "description": "use this when transferring to a Base address: EOA-vs-contract, balances, nonce/pending gap, fresh/dormant signals (no sanctions/labels source) Paid full tier US$0.01 via x402 on the main store; free preview first, failed paid calls are not charged.",
+      "tags": [
+        "x402",
+        "base",
+        "pre-transaction-check",
+        "pay-per-call"
+      ],
+      "examples": [
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/counterparty/check?address=<base_address>",
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/counterparty/check/full?address=<base_address>"
+      ],
+      "inputModes": [
+        "text/plain"
+      ],
+      "outputModes": [
+        "application/json"
+      ],
+      "inputFormat": {
+        "method": "GET",
+        "freeEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/counterparty/check?address=<base_address>",
+        "paidEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/counterparty/check/full?address=<base_address>",
+        "paidPriceUsd": 0.01,
+        "payment": "x402 v2 exact scheme, USDC on eip155:8453; call unpaid for HTTP 402 PAYMENT-REQUIRED, sign, retry with PAYMENT-SIGNATURE"
+      }
+    },
+    {
+      "id": "rewards_scan",
+      "name": "Merkl rewards scan",
+      "description": "use this when scanning for unclaimed Merkl rewards: claimable vs pending, claim-gas-vs-value Paid full tier US$0.01 via x402 on the main store; free preview first, failed paid calls are not charged.",
+      "tags": [
+        "x402",
+        "base",
+        "pre-transaction-check",
+        "pay-per-call"
+      ],
+      "examples": [
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/rewards/check?address=<base_wallet>",
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/rewards/check/full?address=<base_wallet>"
+      ],
+      "inputModes": [
+        "text/plain"
+      ],
+      "outputModes": [
+        "application/json"
+      ],
+      "inputFormat": {
+        "method": "GET",
+        "freeEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/rewards/check?address=<base_wallet>",
+        "paidEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/rewards/check/full?address=<base_wallet>",
+        "paidPriceUsd": 0.01,
+        "payment": "x402 v2 exact scheme, USDC on eip155:8453; call unpaid for HTTP 402 PAYMENT-REQUIRED, sign, retry with PAYMENT-SIGNATURE"
+      }
+    },
+    {
+      "id": "live_token_price",
+      "name": "Live token price",
+      "description": "live Base token price: top-pool price, 24h change, liquidity, volume Paid full tier US$0.002 via x402 on the main store; free preview first, failed paid calls are not charged.",
+      "tags": [
+        "x402",
+        "base",
+        "pre-transaction-check",
+        "pay-per-call"
+      ],
+      "examples": [
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/price/check?token=<base_contract_or_ETH/USDC/WETH/cbBTC>",
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/price/check/full?token=<base_contract_or_symbol>"
+      ],
+      "inputModes": [
+        "text/plain"
+      ],
+      "outputModes": [
+        "application/json"
+      ],
+      "inputFormat": {
+        "method": "GET",
+        "freeEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/price/check?token=<base_contract_or_ETH/USDC/WETH/cbBTC>",
+        "paidEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/price/check/full?token=<base_contract_or_symbol>",
+        "paidPriceUsd": 0.002,
+        "payment": "x402 v2 exact scheme, USDC on eip155:8453; call unpaid for HTTP 402 PAYMENT-REQUIRED, sign, retry with PAYMENT-SIGNATURE"
+      }
+    },
+    {
+      "id": "weather",
+      "name": "Weather",
+      "description": "current weather (or ?lat=&lon=): temperature, humidity, wind, condition Paid full tier US$0.002 via x402 on the main store; free preview first, failed paid calls are not charged.",
+      "tags": [
+        "x402",
+        "base",
+        "pre-transaction-check",
+        "pay-per-call"
+      ],
+      "examples": [
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/weather/check?city=<city>",
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/weather/check/full?city=<city>"
+      ],
+      "inputModes": [
+        "text/plain"
+      ],
+      "outputModes": [
+        "application/json"
+      ],
+      "inputFormat": {
+        "method": "GET",
+        "freeEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/weather/check?city=<city>",
+        "paidEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/weather/check/full?city=<city>",
+        "paidPriceUsd": 0.002,
+        "payment": "x402 v2 exact scheme, USDC on eip155:8453; call unpaid for HTTP 402 PAYMENT-REQUIRED, sign, retry with PAYMENT-SIGNATURE"
+      }
+    },
+    {
+      "id": "prediction_odds",
+      "name": "Prediction odds",
+      "description": "prediction-market odds: top Polymarket markets, outcome prices, volume Paid full tier US$0.002 via x402 on the main store; free preview first, failed paid calls are not charged.",
+      "tags": [
+        "x402",
+        "base",
+        "pre-transaction-check",
+        "pay-per-call"
+      ],
+      "examples": [
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/check?q=<keyword>",
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/check/full?q=<keyword>"
+      ],
+      "inputModes": [
+        "text/plain"
+      ],
+      "outputModes": [
+        "application/json"
+      ],
+      "inputFormat": {
+        "method": "GET",
+        "freeEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/check?q=<keyword>",
+        "paidEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/check/full?q=<keyword>",
+        "paidPriceUsd": 0.002,
+        "payment": "x402 v2 exact scheme, USDC on eip155:8453; call unpaid for HTTP 402 PAYMENT-REQUIRED, sign, retry with PAYMENT-SIGNATURE"
+      }
+    },
+    {
+      "id": "prediction_odds_movement",
+      "name": "Prediction odds movement",
+      "description": "prediction odds movement: current price, 24h change (pp), direction, spike grade (or ?q=<keyword>) Paid full tier US$0.002 via x402 on the main store; free preview first, failed paid calls are not charged.",
+      "tags": [
+        "x402",
+        "base",
+        "pre-transaction-check",
+        "pay-per-call"
+      ],
+      "examples": [
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check?slug=<market_slug>",
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check/full?slug=<market_slug>"
+      ],
+      "inputModes": [
+        "text/plain"
+      ],
+      "outputModes": [
+        "application/json"
+      ],
+      "inputFormat": {
+        "method": "GET",
+        "freeEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check?slug=<market_slug>",
+        "paidEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check/full?slug=<market_slug>",
+        "paidPriceUsd": 0.002,
+        "payment": "x402 v2 exact scheme, USDC on eip155:8453; call unpaid for HTTP 402 PAYMENT-REQUIRED, sign, retry with PAYMENT-SIGNATURE"
+      }
+    },
+    {
+      "id": "prediction_liquidity_slippage",
+      "name": "Prediction liquidity / slippage",
+      "description": "prediction liquidity: best bid/ask, spread bps, fillable/thin verdict Paid full tier US$0.005 via x402 on the main store; free preview first, failed paid calls are not charged.",
+      "tags": [
+        "x402",
+        "base",
+        "pre-transaction-check",
+        "pay-per-call"
+      ],
+      "examples": [
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/liquidity/check?slug=<market_slug>&amount_usd=100",
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/liquidity/check/full?slug=<market_slug>&amount_usd=100"
+      ],
+      "inputModes": [
+        "text/plain"
+      ],
+      "outputModes": [
+        "application/json"
+      ],
+      "inputFormat": {
+        "method": "GET",
+        "freeEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/liquidity/check?slug=<market_slug>&amount_usd=100",
+        "paidEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/liquidity/check/full?slug=<market_slug>&amount_usd=100",
+        "paidPriceUsd": 0.005,
+        "payment": "x402 v2 exact scheme, USDC on eip155:8453; call unpaid for HTTP 402 PAYMENT-REQUIRED, sign, retry with PAYMENT-SIGNATURE"
+      }
+    },
+    {
+      "id": "prediction_size_guardrail",
+      "name": "Prediction size guardrail",
+      "description": "prediction position-size guardrail: conservative cap, max loss, verdict; pure calculation, no direction Paid full tier US$0.01 via x402 on the main store; free preview first, failed paid calls are not charged.",
+      "tags": [
+        "x402",
+        "base",
+        "pre-transaction-check",
+        "pay-per-call"
+      ],
+      "examples": [
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/size/check?probability=0.6&price=0.5&bankroll_usd=1000&max_loss_pct=2",
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/size/check/full?probability=0.6&price=0.5&bankroll_usd=1000&max_loss_pct=2"
+      ],
+      "inputModes": [
+        "text/plain"
+      ],
+      "outputModes": [
+        "application/json"
+      ],
+      "inputFormat": {
+        "method": "GET",
+        "freeEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/size/check?probability=0.6&price=0.5&bankroll_usd=1000&max_loss_pct=2",
+        "paidEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/size/check/full?probability=0.6&price=0.5&bankroll_usd=1000&max_loss_pct=2",
+        "paidPriceUsd": 0.01,
+        "payment": "x402 v2 exact scheme, USDC on eip155:8453; call unpaid for HTTP 402 PAYMENT-REQUIRED, sign, retry with PAYMENT-SIGNATURE"
+      }
+    },
+    {
+      "id": "beginner_grant_helper",
+      "name": "Beginner one-click grant helper",
+      "description": "beginner one-click grant diagnosis: smart-account vs EOA admin, role holders, can the admin grant, verdict + plain next step (optional &role=MINT_ROLE) Paid full tier US$0.01 via x402 on the main store; free preview first, failed paid calls are not charged.",
+      "tags": [
+        "x402",
+        "base",
+        "pre-transaction-check",
+        "pay-per-call"
+      ],
+      "examples": [
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/grant/check?admin=<wallet>&token=<base_token>&agent=<wallet>",
+        "GET https://groundmemo-muse.lovekry19950411.workers.dev/api/grant/check/full?admin=<wallet>&token=<base_token>&agent=<wallet>"
+      ],
+      "inputModes": [
+        "text/plain"
+      ],
+      "outputModes": [
+        "application/json"
+      ],
+      "inputFormat": {
+        "method": "GET",
+        "freeEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/grant/check?admin=<wallet>&token=<base_token>&agent=<wallet>",
+        "paidEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/api/grant/check/full?admin=<wallet>&token=<base_token>&agent=<wallet>",
+        "paidPriceUsd": 0.01,
+        "payment": "x402 v2 exact scheme, USDC on eip155:8453; call unpaid for HTTP 402 PAYMENT-REQUIRED, sign, retry with PAYMENT-SIGNATURE"
+      }
+    }
+  ],
+  "x-groundmemo": {
+    "mainStore": "https://groundmemo-muse.lovekry19950411.workers.dev",
+    "storefrontMirror": "https://lovekry19950411-wu.github.io/groundmemo/",
+    "mcpEndpoint": "https://groundmemo-muse.lovekry19950411.workers.dev/mcp",
+    "openapi": "https://groundmemo-muse.lovekry19950411.workers.dev/openapi.json",
+    "llms": "https://groundmemo-muse.lovekry19950411.workers.dev/llms.txt",
+    "x402WellKnown": "https://groundmemo-muse.lovekry19950411.workers.dev/.well-known/x402",
+    "payTo": "0xc97785f7eeabaffde32436842ad4824cb4141f8b",
+    "builderCode": "bc_avoov9dz",
+    "dailyBoard": "https://lovekry19950411-wu.github.io/groundmemo/daily/",
+    "dailyBoardJson": "https://lovekry19950411-wu.github.io/groundmemo/daily.json",
+    "dailyBoardRss": "https://lovekry19950411-wu.github.io/groundmemo/feed.xml",
+    "note": "Static mirror only; all paid calls settle on the main store. If mirror and main store disagree, main store wins."
+  }
+}
