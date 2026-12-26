@@ -1,14 +1,13 @@
 # 分發尾巴狀態（2026-12-27 清晨更新）
 
 ## 已完成（本輪）
-- x402dash 10→15/29 verified（2026-12-27 清晨本批 solana memo、grant、sign、
+- x402dash 10→16 verified（15 店＋workflow 新端點）（2026-12-27 清晨本批 solana memo、grant、sign、
   simulate、allowance，逐間 201 verified=true；前批 5→10 為
   price/weather/seller/earn/base memo）。
   證據：`GET https://api.x402dash.com/v1/providers?q=groundmemo` endpoint_count=15
   （查詢端點慢，約 23 秒才回；register POST 本身正常）。
   選店理由（縮編計畫）：prediction move/liquidity/size 已在前 10 間內；
-  prediction workflow `/api/prediction/workflow/check/full` 線上實查 404
-  （本機已實作、未部署），不可註冊，部署後優先補送；bridge quote/status
+  prediction workflow 已於 0.16.8 部署後補送，201 verified=true；bridge quote/status
   為免費端點（非 x402 402），不適用 x402dash 註冊。本批因此取 KEEP-B 剩餘
   solana memo、grant，加 DEPRECATE 波2 的 sign/simulate/allowance，
   未送任何 DEPRECATE 波1 店（package 已跳過）。

@@ -668,4 +668,4 @@
 - 部署：KV 免費額度當日用滿（429），改 D1 meta 分段 staging:workflow168 chunk0-4＋final 組裝部署 groundmemo-muse，put_success true、sha256 02ecc9dd…b2e5、secrets 5 個全保留、staging 已清。核准卡使用者點過。
 - 線上驗證：/api/status 0.16.8/29店/34工具；workflow 未付 402 雙軌 Base+Solana 皆 15000、free_credit credits_cost_this_call=10；prediction 賠率仍 2000 雙軌；gas 免費 200；bridge quote 100 USDC Base→Sol amount_out 99.849924、app fee amount_usd 0.1/10bps/recipient 揭露、warnings 空、request_id 正常；gmemo/check Sol 重查 balance 5,000,000 tier whale（免費 RPC 偶爾限流回 null、誠實未知不假裝 0）；metadata extensions 已上線；llms 開頭 ONE CALL + Core 段。
 - 未自付結算（未付 402+免費報價已足驗證，不花錢）。下一步：x402dash 下一批、互導第二批、兩週看 workflow attach 與橋真 app fee。
-- 同批分發：互導第二批寄出 Glyphcall、XSI-AI（逐家客製、誠實數字、賣 workflow+bridge+30% referral），WalletLens 無可靠聯絡 blocked 未誤寄（紀錄 outreach-log.md）；x402dash 10→15/29 verified（本批 solana memo/grant/sign/simulate/allowance，未送 DEPRECATE 波1；核心 prediction 付費端點已在既有收錄，workflow 免費端點不適用註冊）。
+- 同批分發：互導第二批寄出 Glyphcall、XSI-AI（逐家客製、誠實數字、賣 workflow+bridge+30% referral），WalletLens 無可靠聯絡 blocked 未誤寄（紀錄 outreach-log.md）；x402dash 10→16 verified（15 店＋workflow）（本批 solana memo/grant/sign/simulate/allowance，未送 DEPRECATE 波1；核心 prediction 付費端點已在既有收錄，workflow 免費端點不適用註冊）。
