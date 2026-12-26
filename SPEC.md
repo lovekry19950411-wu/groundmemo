@@ -71,3 +71,12 @@
 - 天氣 weather：免費 `GET /api/weather/check?city=<城市>` 或 `?lat=&lon=`＋付費 `/full`；Open-Meteo 免 key（geocoding＋forecast），目前溫度/體感/濕度/風/降雨/天氣狀況；付費版未來 24 小時逐時＋7 天逐日與降雨機率。城市查無 404 不結算；來源失敗降級標明、付費不結算。非安全決策依據，文案明說。
 - 預測市場 prediction：免費 `GET /api/prediction/check[?q=<關鍵字>&limit=1-10]`＋付費 `/full`；Polymarket Gamma 免 key，關鍵字搜尋或 24h 量排行，結果價格/隱含機率、流動性、量、到期日、結算來源。賠率是市場價格會變會錯，非投資建議、不推薦下注。來源失敗降級標明、付費不結算。
 - 三店沿用付款骨架：Builder Code、payment-identifier、bazaar discovery（Use this when…）、MCP 免費工具三個（共 27 工具）＋`groundmemo_full_check` kind 擴充、discovery（OpenAPI 0.12.0、50 路徑、/.well-known/x402 25 資源、llms.txt、root）。現在共二十五間店。前端 /earn 不動。
+
+## prediction 差異化升級第 1 層（2026-12-26，0.16.1，雙鏈同步）
+- 使用者拍板做最優解：原始賠率紅海（156 家、最低 US$0.001），賣交易前判斷。四店同店同價、402 同步 Base＋Solana USDC 雙軌（SOL_PILOT_KINDS 不變），GMEMO 額度仍 Base-only 誠實揭露。
+- 賠率店：每市場 quote_quality（tight_active/moderate/wide_thin/stale/unknown，價差+24h量+流動性+到期合成）；付費版每 outcome taker_fee_per_share + breakeven_probability。
+- 費用：Polymarket taker fee = shares*rate*p*(1-p)、maker 0；rate 讀 Gamma 每市場 feeSchedule 即時值不寫死類別表，feesEnabled=false 為 0，缺 schedule 為 unknown（null+degraded flag，不假裝 0）。
+- 異動店：movement_quality（confirmed/thin_noise/reversed/unconfirmed/no_material_move）= 24h 回吐比例 + 量窗確認（24h 量 vs 7d 日均）proxy，文案明說非逐筆成交確認。
+- 流動性店：出場滑點（同股數賣回 bids：avg_exit/exit_slippage/exit_verdict/round_trip_cost）、費用後 breakeven（可帶 probability 算 edge_after_fees_pp）、盤面失衡 imbalance/microprice/book_pressure；免費版露 exit_verdict/book_pressure/breakeven。
+- 倉位店：可選 fee_rate（市場 feeSchedule 係數）/entry_slippage_bps/days_to_resolution；breakeven/edge_after_fees/Kelly 全改費用後，未給 fee_rate 給 0/0.01/0.05 情境且 Kelly 用最差 0.05 並旗標；年化為簡單年化 EV 情境非預測。
+- 不做：套利/方向訊號、Kalshi 轉售、歷史簿廣度、賠率降價。下一步照報告：resolution 第 30 間 → bundle 體檢 0.015 → 事件組合風險 0.01；兩週看 attach rate 停損。
