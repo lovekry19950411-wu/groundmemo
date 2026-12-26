@@ -8985,10 +8985,12 @@ const TG_BOOTSTRAP_CODE = "617f835089fdf5026980e2e0475017da"; // one-time, KV-fl
 const TG_CLAIM_CODE = "f4bf5cc5"; // owner sends /claim <code> once, then disabled
 const memory = new Map();
 async function storeGet(env, key) {
+  if (hasDB(env)) { try { const row = await env.DB.prepare("SELECT value FROM meta WHERE key = ?").bind(key).first(); if (row) return JSON.parse(row.value); } catch { /* fall through */ } }
   if (env?.TRACKER?.get) { try { const v = await env.TRACKER.get(key); return v ? JSON.parse(v) : null; } catch { return null; } }
   return memory.get(key) ?? null;
 }
 async function storePut(env, key, value) {
+  if (hasDB(env)) { try { await env.DB.prepare("INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(key, JSON.stringify(value)).run(); return; } catch { /* fall through */ } }
   if (env?.TRACKER?.put) { try { await env.TRACKER.put(key, JSON.stringify(value)); return; } catch { /* fall through */ } }
   memory.set(key, value);
 }
