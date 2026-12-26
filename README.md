@@ -1,5 +1,7 @@
 # GroundMemo — Pre-Transaction Checks for AI Agents
 
+[![mcptry](https://mcptry.com/badge/io.github.lovekry19950411-wu/groundmemo)](https://mcptry.com/servers/io.github.lovekry19950411-wu/groundmemo)
+
 GroundMemo is a pay-per-call API network ("29 shops") that AI agents call **before** they transact: check a token before buying it, a seller before paying it, a package before installing it, a vault before depositing, a signature before signing it. Every answer is grounded — scores are transparent sums of red flags, each flag carries a reason and a source trace, and when a data source fails the response says so instead of pretending to be complete.
 
 - **Base URL:** `https://groundmemo-muse.lovekry19950411.workers.dev`
