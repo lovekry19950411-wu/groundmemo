@@ -610,3 +610,18 @@
 - 本機 test-mint-sol-gmemo.mjs 全過（含 status 0.16.6、official mint、gmemo/check owner 餘額 5,000,000、prediction 未付 402）。
 - 待辦/需使用者決定：Base 等量 500 萬公開儲備地址鎖倉（供應量對帳落實、需使用者 Base 錢包另一次確認＋儲備地址定案）；Sol 空投發放（88,888/人從 owner 錢包送、需使用者簽名批次）；X 公告文案待父代理瀏覽器發；Sol 首筆 x402 自付結算照拍板先不結算、Bazaar Sol 收錄未驗。無池、不宣稱可換回/有市場/收益。
 - 部署後實查發現 gmemo/check Sol 餘額回 null（免費 RPC indexed getTokenAccountsByOwner 從 Worker 出口被擋/限流）；改推導 owner ATA（PDA）+ getAccountInfo 查詢、indexed 掃描保留備援、全失敗仍回 null 不假裝 0。重部署 0.16.6（D1 分段 staging:gmemo166、put_success true、secrets 5 個保留、sha256 4a23364d…a568e、staging 已清）。線上驗證：/api/status 0.16.6＋official mint、gmemo/check owner 餘額 5,000,000 tier whale、llms/openapi 含 mint、metadata supply_reconciliation、gas 200、prediction 未付 402。無 ATA 的空錢包餘額回 null（indexed 被擋、誠實未知不假裝 0）。
+
+## 2026-12-26 Sol GMEMO 代幣頭像/介紹顯示排查
+- 使用者在 Base App 看得到 500 萬 GMEMO 但無頭像/介紹。實查：metadata JSON 線上 200（name/symbol/description/image/external_url 齊全）、logo 1024x1024 PNG 319KB 規格合格；Birdeye 已自動索引並顯示名稱+logo（價格/流動性空白，因無池）；Solscan 已顯示名稱/符號/supply/decimals 但 logo 為 fallback 佔位（新幣 Unclassified 信譽等級，logo/social 隱藏）；Solana Explorer 標題已顯示 GroundMemo。
+- 補強：metadata 加 extensions（website/X @OpenBotHQ/Telegram @groundmemo_bot）+ properties.files，三份同步（worker/sol-gmemo/pages-site），本機 test 全過。worker 部署需 D1 分段核准卡，待下次部署批次一起上（非壞掉、只是補強，線上舊版仍完整）。
+- 免費路線結論：Jupiter 免費 Standard 驗證需 X 登入送件（verified.jup.ag/tokens/submit），評分看市值/有機交易/持有人/流動性，無池大概率不過，建議有池後再送；Solscan Token Update 免費 Standard 需登入 Solscan 帳號送表單；DexScreener/GeckoTerminal/Birdeye 皆需流動性池+交易才自動索引（Birdeye 例外已先索引到名稱/logo），DexScreener 頭像介紹 Enhanced US$299 付費跳過、Birdeye 資訊更新 US$200-300 付費跳過；CoinGecko 免費但需在追蹤交易所實際交易，無池自動失敗；solana-labs token-list 已封存棄用。
+- 結論：頭像介紹資料已齊，空白是各平台未索引/信譽等級未過；有池+交易後多數自動出現。不宣稱價格/市場/收益。
+
+## 2026-12-26 分發尾巴清理（無瀏覽器可做部分）
+- x402dash：5→10/29。免費 POST /v1/register 本批 5 間（price、weather、seller、earn、base memo）逐間 HTTP 201 registered+verified=true；providers 實查 endpoint_count=10。免費額度 5/小時用滿，剩 19 間隔 1 小時分批（清單見 distribution-tail-2026-12-26.md）。
+- MCP Registry / mcptry：server.json 0.7.1（icon logo-192/1024 實查 200、描述更新 33 工具/29 店）推 main commit 3ce8d72，workflow 自動發布，Registry 實查 0.7.1 isLatest=true。線上 MCP tools/list 33 工具全帶 annotations（0.16.6 已部署，不需再部署）。mcptry icon/annotations 分待其重查；claim +5 需使用者本人 GitHub 登入 https://mcptry.com/claim/io.github.lovekry19950411-wu/groundmemo ，未 claim 不宣稱 100 分。
+- awesome-x402 / x402.eco PR：fork 分支 add-groundmemo 兩邊實查都在（awesome README GroundMemo 一行、eco groundmemo.json 讀回一致）；以 PAT create-pr 各試一次皆 403 Resource not accessible by personal access token（與先前紀錄一致），停手不重試。待瀏覽器登入 GitHub 開 compare 連結按 Create pull request（連結與內文在 distribution-tail-2026-12-26.md）。
+- HIVE402：prediction 已上、其餘 9 間未上（清單 hive402-listing.md 第 2–10 間）；MCP 先前 403 browser_signature_banned 明示 Do not retry，未重試；/apply 表單需真人瀏覽器逐間貼付費 URL（勿勾 OMNIGATE、維持 direct 0%）。
+- aiagents.org / YourAITools：公開搜尋仍查不到 GroundMemo，維持 pending_review / queued for editorial review，未上線不宣稱。402index 公開面實查仍 21/29（缺 8 pending review），無變化。
+- Handora：照指示跳過（需使用者在場核准），sellers 先前 187 無 GroundMemo，計畫在 handora-listing.md。
+- 未花錢、未簽名、未動 Cloudflare；worker 線上 0.16.6、29 店、外部收入 6 筆 0.012 USDC 不變。
