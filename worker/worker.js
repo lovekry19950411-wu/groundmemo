@@ -8957,8 +8957,319 @@ async function handleRequest(request, env, ctx) {
       return json(withBuyerGuide(data.free));
     }
 
+    if (path.startsWith("/telegram/")) return telegramRoute(request, env || {}, path);
     return json({ error: "not_found", usage: "GET /api/memo/<solana_mint>, /api/base/memo/<contract>, /api/seller/check?url=<service>, /api/package/check?ecosystem=npm&name=<package>, /api/earn/check?asset=USDC, /api/sign/check?payload=<b64url>, /api/simulate/check?to=&data=, /api/allowance/check?owner=&spender=, /api/portfolio/check?address=, /api/rebalance/check?holdings=&targets=, /api/guardrail/check?amount_usd=&single_limit_usd=&daily_limit_usd=, /api/quote/check?token_in=&token_out=&amount_in=, /api/tx/check?hash=, /api/bundle/check?address=, /api/momentum/check?token=, /api/dca/check?amount_usd=&periods=&interval_days=, /api/briefing/check?address=, /api/watchlist/check?tokens=, /api/gas/check, /api/contract/check?address=, /api/counterparty/check?address=, /api/rewards/check?address=, /api/price/check?token=, /api/weather/check?city=, /api/prediction/check?q=, /api/prediction/move/check?slug=, /api/prediction/liquidity/check?slug=&amount_usd=, /api/prediction/size/check?probability=&bankroll_usd=, /api/grant/check?admin=&token=&agent= (free); same paths with /full (x402 paid US$0.01, gas/price/weather/prediction/prediction_move US$0.002, prediction_liquidity US$0.005, bundle US$0.03, token memos US$0.05)" }, 404);
 }
+// ---------- Telegram support pager (telegram-bot/telegram-bot.mjs) ----------
+// GroundMemo Telegram support pager — dependency-free, Cloudflare Worker ready.
+//
+// Roles:
+//   visitor -> FAQ auto-reply (EN / 繁中), or tap "Talk to a human" to page the owner
+//   owner   -> /online /offline presence, reply-to-forwarded-message relays back,
+//              /reply <ticket> <text>, /close <ticket>, /announce <text> (channel post)
+//   Muse  -> optional admin API (queue read + assistant reply) so the AI agent can
+//              answer on the owner's behalf while a session is active; replies are
+//              labelled as the AI assistant, never impersonating the owner.
+//
+// Secrets (Worker secrets, never in code/chat): TELEGRAM_BOT_TOKEN,
+// TELEGRAM_WEBHOOK_SECRET, TELEGRAM_OWNER_CHAT_ID, TELEGRAM_ADMIN_SECRET (optional),
+// TELEGRAM_CHANNEL_ID (optional, e.g. @GroundMemoHQ).
+// Storage: env.TRACKER KV when bound (keys tg:*), in-memory fallback otherwise.
+// NOTE: KV free tier is 1,000 writes/day — ticket writes only happen on human
+// paging / owner actions, FAQ replies write nothing. Move to D1 with the ledger.
+
+const TG_SITE = "https://lovekry19950411-wu.github.io/groundmemo/";
+const TG_API = "https://groundmemo-muse.lovekry19950411.workers.dev";
+
+const TG_BOOTSTRAP_CODE = "617f835089fdf5026980e2e0475017da"; // one-time, KV-flag disabled after use
+const TG_CLAIM_CODE = "f4bf5cc5"; // owner sends /claim <code> once, then disabled
+const memory = new Map();
+async function storeGet(env, key) {
+  if (env?.TRACKER?.get) { try { const v = await env.TRACKER.get(key); return v ? JSON.parse(v) : null; } catch { return null; } }
+  return memory.get(key) ?? null;
+}
+async function storePut(env, key, value) {
+  if (env?.TRACKER?.put) { try { await env.TRACKER.put(key, JSON.stringify(value)); return; } catch { /* fall through */ } }
+  memory.set(key, value);
+}
+
+function detectLang(text = "") {
+  return /[\u3400-\u9fff]/.test(text) ? "zh" : "en";
+}
+
+const T = {
+  en: {
+    welcome: "👋 GroundMemo support — pre-transaction checks for AI agents on Base.\n29 x402 shops · US$0.002–0.05/call · 31 MCP tools.\n\nPick a topic, type a question, or page a human. We never ask for seed phrases, private keys, or passwords.",
+    shops: `🛒 29 live shops (free preview + x402 paid full check):\n${TG_SITE}\nMachine-readable: ${TG_API}/llms.txt · MCP: POST ${TG_API}/mcp`,
+    pricing: "💵 Pay-per-call in Base USDC via x402: high-frequency checks US$0.002, most checks US$0.01, bundle US$0.03, token memos US$0.05. No API key, no subscription. Unpaid call returns HTTP 402 with terms; failed checks are not charged.",
+    airdrop: `🎁 GMEMO opt-in airdrop (developers first): developer 88,888 · agent user 28,888 · community 8,888.\nApply: ${TG_API}/airdrop\nHonest note: GMEMO has no liquidity pool yet, no price/yield promised. Never send funds to claim.`,
+    referral: "🔁 Referral: append ?ref=<your Base wallet> to any paid endpoint you share; 30% of each settled call accrues to you. Check: " + TG_API + "/api/referral/check?address=<wallet>",
+    paged: (id, online) => online
+      ? `📟 Paged the owner (ticket ${id}). He is marked online — reply here and it will be relayed.`
+      : `📟 Ticket ${id} created and the owner has been paged. He is currently offline; leave your message here and you will get a reply in this chat. For instant answers, try the menu topics.`,
+    relayed: (id) => `✅ Sent to the owner (ticket ${id}).`,
+    closed: "✅ This ticket is closed. Send /start anytime to open a new one.",
+    fallback: "I can answer about shops, pricing, airdrop and referral — or tap 📟 Talk to a human and I will page the owner.",
+    buttons: [["🛒 Shops", "shops"], ["💵 Pricing", "pricing"], ["🎁 Airdrop", "airdrop"], ["🔁 Referral", "referral"], ["📟 Talk to a human", "human"]],
+  },
+  zh: {
+    welcome: "👋 GroundMemo 客服 — AI 代理交易前檢查（Base）。\n29 間 x402 店 · 每呼叫 US$0.002–0.05 · 31 個 MCP 工具。\n\n點主題、直接打問題，或傳呼真人。我們永遠不會要助記詞、私鑰或密碼。",
+    shops: `🛒 29 間店上線中（免費預覽＋x402 付費完整版）：\n${TG_SITE}\n給 AI 讀的：${TG_API}/llms.txt · MCP：POST ${TG_API}/mcp`,
+    pricing: "💵 x402 按次付 Base USDC：高頻檢查 US$0.002、多數檢查 US$0.01、bundle US$0.03、代幣 memo US$0.05。免 API key、免訂閱。未付款回 HTTP 402 條款；檢查失敗不收費。",
+    airdrop: `🎁 GMEMO opt-in 空投（開發者優先）：開發者 88,888 · agent 用戶 28,888 · 社群 8,888。\n申請：${TG_API}/airdrop\n誠實說明：GMEMO 尚無流動性池，不承諾價格／收益。領取永遠不用先轉錢。`,
+    referral: "🔁 推薦：分享付費端點時加 ?ref=<你的 Base 錢包>，每筆結算 30% 累計給你。查詢：" + TG_API + "/api/referral/check?address=<wallet>",
+    paged: (id, online) => online
+      ? `📟 已傳呼老闆（工單 ${id}），他目前在線 — 直接在這裡回覆就會轉給他。`
+      : `📟 工單 ${id} 已建立並傳呼老闆。他目前離線；把訊息留在這裡，回覆會回到這個聊天。急的話先看選單主題。`,
+    relayed: (id) => `✅ 已轉給老闆（工單 ${id}）。`,
+    closed: "✅ 工單已關閉。隨時傳 /start 開新的。",
+    fallback: "我可以回答店面、價格、空投、推薦 — 或點 📟 找真人，我幫你傳呼老闆。",
+    buttons: [["🛒 店面", "shops"], ["💵 價格", "pricing"], ["🎁 空投", "airdrop"], ["🔁 推薦", "referral"], ["📟 找真人", "human"]],
+  },
+};
+
+function faqAnswer(text, lang) {
+  const s = text.toLowerCase();
+  if (/(price|pricing|cost|how much|價格|多少錢|收費)/.test(s)) return T[lang].pricing;
+  if (/(airdrop|gmemo|空投|領幣)/.test(s)) return T[lang].airdrop;
+  if (/(referral|refer|推薦|抽成|返佣)/.test(s)) return T[lang].referral;
+  if (/(shop|api|mcp|x402|endpoint|店|工具|整合|integrat)/.test(s)) return T[lang].shops;
+  return null;
+}
+
+function createTelegramBot(env, fetchImpl = fetch) {
+  const token = env?.TELEGRAM_BOT_TOKEN;
+  let ownerId = String(env?.TELEGRAM_OWNER_CHAT_ID || "");
+  let channelId = String(env?.TELEGRAM_CHANNEL_ID || "");
+  async function resolveIds() {
+    if (!ownerId || ownerId === "0") { const o = await storeGet(env, "tg:owner"); if (o) ownerId = String(o); }
+    if (!channelId) { const c = await storeGet(env, "tg:channel"); if (c) channelId = String(c.id || c); }
+  }
+  async function tg(method, payload) {
+    if (!token) return { ok: false, error: "no_token" };
+    const r = await fetchImpl(`https://api.telegram.org/bot${token}/${method}`, {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload),
+    });
+    return r.json().catch(() => ({ ok: false }));
+  }
+  const send = (chatId, text, extra = {}) => tg("sendMessage", { chat_id: chatId, text, disable_web_page_preview: true, ...extra });
+  const menu = (lang) => ({ reply_markup: { inline_keyboard: [
+    T[lang].buttons.slice(0, 2).map(([t, d]) => ({ text: t, callback_data: d })),
+    T[lang].buttons.slice(2, 4).map(([t, d]) => ({ text: t, callback_data: d })),
+    [{ text: T[lang].buttons[4][0], callback_data: "human" }],
+  ] } });
+
+  async function pageOwner(visitor, lang, firstText) {
+    const id = "GM" + Date.now().toString(36).toUpperCase().slice(-6);
+    const ticket = { id, chat_id: visitor.chatId, name: visitor.name, username: visitor.username || null, lang, status: "open", created_at: new Date().toISOString(), messages: firstText ? [{ from: "visitor", text: firstText }] : [] };
+    await storePut(env, "tg:ticket:" + id, ticket);
+    await storePut(env, "tg:open:" + visitor.chatId, id);
+    const idx = (await storeGet(env, "tg:queue_index")) || [];
+    idx.push(id); await storePut(env, "tg:queue_index", idx.slice(-200));
+    const presence = await storeGet(env, "tg:presence");
+    const online = presence?.online === true;
+    if (ownerId) {
+      const head = `📟 新工單 ${id} ${online ? "（你在線）" : "（你離線，已排隊）"}\n訪客：${visitor.name}${visitor.username ? " @" + visitor.username : ""}\n直接「回覆」這則訊息就會轉給訪客；/close ${id} 關閉。`;
+      const sent = await send(ownerId, firstText ? head + "\n\n" + firstText : head);
+      if (sent?.result?.message_id) await storePut(env, "tg:owner_msg:" + sent.result.message_id, id);
+    }
+    await send(visitor.chatId, T[lang].paged(id, online));
+    return ticket;
+  }
+
+  async function relayToVisitor(ticket, text, fromLabel) {
+    ticket.messages.push({ from: fromLabel, text, at: new Date().toISOString() });
+    await storePut(env, "tg:ticket:" + ticket.id, ticket);
+    const prefix = fromLabel === "assistant" ? "🤖 AI assistant: " : "👤 ";
+    return send(ticket.chat_id, prefix + text);
+  }
+
+  async function handleOwner(msg, text) {
+    const replyTo = msg.reply_to_message?.message_id;
+    if (replyTo) {
+      const ticketId = await storeGet(env, "tg:owner_msg:" + replyTo);
+      const ticket = ticketId && await storeGet(env, "tg:ticket:" + ticketId);
+      if (ticket?.status === "open") { await relayToVisitor(ticket, text, "owner"); return send(ownerId, `✅ 已回覆 ${ticket.id}`); }
+    }
+    const [cmd, arg, ...rest] = text.split(/\s+/);
+    if (cmd === "/online" || cmd === "/offline") {
+      await storePut(env, "tg:presence", { online: cmd === "/online", at: new Date().toISOString() });
+      return send(ownerId, cmd === "/online" ? "🟢 你在線：新工單會標示你在線，訪客訊息即時傳呼你。" : "⚪ 你離線：機器人先用 FAQ 回答，找真人的工單排隊等你。");
+    }
+    if (cmd === "/status") {
+      const p = await storeGet(env, "tg:presence");
+      return send(ownerId, `狀態：${p?.online ? "🟢 在線" : "⚪ 離線"}（${p?.at || "未設定"}）\n指令：/online /offline /reply <工單> <文字> /close <工單> /announce <文字>`);
+    }
+    if (cmd === "/reply" && arg && rest.length) {
+      const ticket = await storeGet(env, "tg:ticket:" + arg.toUpperCase());
+      if (!ticket) return send(ownerId, "找不到工單 " + arg);
+      await relayToVisitor(ticket, rest.join(" "), "owner");
+      return send(ownerId, `✅ 已回覆 ${ticket.id}`);
+    }
+    if (cmd === "/close" && arg) {
+      const ticket = await storeGet(env, "tg:ticket:" + arg.toUpperCase());
+      if (!ticket) return send(ownerId, "找不到工單 " + arg);
+      ticket.status = "closed"; await storePut(env, "tg:ticket:" + ticket.id, ticket);
+      await storePut(env, "tg:open:" + ticket.chat_id, null);
+      await send(ticket.chat_id, T[ticket.lang || "en"].closed);
+      return send(ownerId, `✅ ${ticket.id} 已關閉`);
+    }
+    if (cmd === "/announce") {
+      const channel = channelId;
+      if (!channel) return send(ownerId, "還沒記住頻道：先傳 /setchannel @頻道名，或把機器人移出頻道再重新加為管理員，我會自動記住。");
+      const body = text.slice("/announce".length).trim();
+      if (!body) return send(ownerId, "用法：/announce <要發到頻道的文字>");
+      const r = await send(channel, body);
+      return send(ownerId, r?.ok ? "✅ 已發到頻道" : "❌ 發送失敗（機器人要在頻道當管理員）");
+    }
+    if (cmd === "/setchannel" && arg) {
+      channelId = arg.startsWith("@") || /^-\d+$/.test(arg) ? arg : "@" + arg;
+      await storePut(env, "tg:channel", { id: channelId });
+      const info = await tg("getChat", { chat_id: channelId });
+      return send(ownerId, info?.ok ? `✅ 頻道已記住：${info.result.title || channelId}。傳 /channelinfo 套用名稱/簡介/頭像，/postwelcome 發開台文。` : "⚠️ 已記住 " + channelId + "，但讀不到頻道（確認機器人是管理員、名稱正確）。");
+    }
+    if (cmd === "/channelinfo") {
+      if (!channelId) return send(ownerId, "先 /setchannel @頻道名");
+      const r1 = await tg("setChatTitle", { chat_id: channelId, title: "GroundMemo | AI Agent Checks on Base" });
+      const r2 = await tg("setChatDescription", { chat_id: channelId, description: "Pre-transaction checks for AI agents on Base. 29 x402 shops · US$0.002-0.05/call · 31 MCP tools. Support bot pinned. No seed phrases, ever. " + TG_SITE });
+      let photoOk = false;
+      try {
+        const img = await fetchImpl(TG_SITE + "logo-1024.png");
+        if (img.ok) { const blob = await img.blob(); const fd = new FormData(); fd.append("chat_id", channelId); fd.append("photo", blob, "logo.png");
+          const r = await fetchImpl(`https://api.telegram.org/bot${token}/setChatPhoto`, { method: "POST", body: fd }); photoOk = (await r.json().catch(() => ({})))?.ok === true; }
+      } catch { /* photo optional */ }
+      return send(ownerId, `頻道名稱 ${r1?.ok ? "✅" : "❌"} · 簡介 ${r2?.ok ? "✅" : "❌"} · 頭像 ${photoOk ? "✅" : "❌（需管理員改資訊權限）"}`);
+    }
+    if (cmd === "/postwelcome") {
+      if (!channelId) return send(ownerId, "先 /setchannel @頻道名");
+      const me = await tg("getMe", {});
+      const bot = me?.result?.username ? "@" + me.result.username : "support bot";
+      const r = await send(channelId, `👋 GroundMemo is live on Telegram.\nPre-transaction checks for AI agents on Base: 29 x402 shops, US$0.002-0.05/call, 31 MCP tools.\n🛒 Shops: ${TG_SITE}\n📟 Support / 找真人: ${bot} (FAQ auto-reply, page a human anytime)\n🎁 GMEMO opt-in airdrop: ${TG_API}/airdrop — no liquidity pool yet, no yield promised, never send funds to claim.`);
+      if (r?.result?.message_id) await tg("pinChatMessage", { chat_id: channelId, message_id: r.result.message_id });
+      return send(ownerId, r?.ok ? "✅ 開台文已發並置頂" : "❌ 發送失敗（機器人要在頻道當管理員）");
+    }
+    return send(ownerId, "老闆指令：/online /offline /status /reply <工單> <文字> /close <工單> /announce <文字> /setchannel @名 /channelinfo /postwelcome。回覆傳呼訊息＝直接回訪客。");
+  }
+
+  async function handleUpdate(update) {
+    await resolveIds();
+    const mcm = update?.my_chat_member;
+    if (mcm?.chat?.type === "channel" && ["administrator", "member"].includes(mcm.new_chat_member?.status)) {
+      channelId = String(mcm.chat.id);
+      await storePut(env, "tg:channel", { id: channelId, title: mcm.chat.title || null, username: mcm.chat.username || null });
+      if (ownerId) await send(ownerId, `✅ 已記住頻道「${mcm.chat.title || channelId}」。傳 /channelinfo 套用名稱/簡介/頭像，/postwelcome 發開台文。`);
+      return { ok: true };
+    }
+    const cb = update?.callback_query;
+    if (cb) {
+      const chatId = cb.message?.chat?.id, lang = detectLang(cb.message?.text || "");
+      await tg("answerCallbackQuery", { callback_query_id: cb.id });
+      if (cb.data === "human") {
+        const open = await storeGet(env, "tg:open:" + chatId);
+        if (!open) await pageOwner({ chatId, name: cb.from?.first_name || "visitor", username: cb.from?.username }, lang, "");
+        else await send(chatId, T[lang].relayed(open));
+      } else if (T[lang][cb.data]) await send(chatId, T[lang][cb.data], menu(lang));
+      return { ok: true };
+    }
+    const msg = update?.message;
+    if (!msg?.chat?.id) return { ok: true, ignored: true };
+    const chatId = msg.chat.id, text = String(msg.text || "").trim();
+    if (text === "/myid") { await send(chatId, "Your chat id: " + chatId); return { ok: true }; }
+    if (/^\/claim\b/.test(text)) {
+      const claimed = await storeGet(env, "tg:owner");
+      if (claimed) { await send(chatId, "Owner already claimed."); return { ok: true }; }
+      if (text.split(/\s+/)[1] === TG_CLAIM_CODE) {
+        ownerId = String(chatId); await storePut(env, "tg:owner", ownerId);
+        await send(chatId, "✅ 你已綁定為老闆。傳 /online 上線、/status 看狀態、/setchannel @頻道名 記住頻道。訪客找真人會傳呼你，回覆傳呼訊息就轉給訪客。");
+      } else await send(chatId, "Claim code incorrect.");
+      return { ok: true };
+    }
+    if (ownerId && String(chatId) === ownerId) { await handleOwner(msg, text); return { ok: true }; }
+    const lang = detectLang(text);
+    if (text === "/start" || text === "/help") { await send(chatId, T[lang].welcome, menu(lang)); return { ok: true }; }
+    if (/^\/human\b|找真人|真人客服|talk to a human/i.test(text)) {
+      const open = await storeGet(env, "tg:open:" + chatId);
+      const first = text.replace(/^\/human\s*/i, "");
+      if (open) { const t = await storeGet(env, "tg:ticket:" + open); if (t && first) { t.messages.push({ from: "visitor", text: first }); await storePut(env, "tg:ticket:" + open, t); if (ownerId) { const s = await send(ownerId, `📟 ${open} 追訊息：\n${first}`); if (s?.result?.message_id) await storePut(env, "tg:owner_msg:" + s.result.message_id, open); } } await send(chatId, T[lang].relayed(open)); }
+      else await pageOwner({ chatId, name: msg.from?.first_name || "visitor", username: msg.from?.username }, lang, first);
+      return { ok: true };
+    }
+    const openId = await storeGet(env, "tg:open:" + chatId);
+    if (openId && text) { // open ticket: everything relays to owner (pager mode)
+      const t = await storeGet(env, "tg:ticket:" + openId);
+      if (t?.status === "open") {
+        t.messages.push({ from: "visitor", text }); await storePut(env, "tg:ticket:" + openId, t);
+        if (ownerId) { const s = await send(ownerId, `📟 ${openId}（${t.name}）：\n${text}`); if (s?.result?.message_id) await storePut(env, "tg:owner_msg:" + s.result.message_id, openId); }
+        await send(chatId, T[lang].relayed(openId));
+        return { ok: true };
+      }
+    }
+    const ans = text && faqAnswer(text, lang);
+    await send(chatId, ans || T[lang].fallback, menu(lang));
+    return { ok: true };
+  }
+
+  // Admin API for Muse: read open queue / answer as labelled AI assistant.
+  async function handleAdmin(request, path) {
+    const secret = env?.TELEGRAM_ADMIN_SECRET;
+    if (!secret || request.headers.get("x-telegram-admin") !== secret) return new Response(JSON.stringify({ error: "unauthorized" }), { status: 401, headers: { "content-type": "application/json" } });
+    if (path === "/telegram/queue") {
+      const ids = (await storeGet(env, "tg:queue_index")) || [];
+      const tickets = [];
+      for (const id of ids.slice(-50)) { const t = await storeGet(env, "tg:ticket:" + id); if (t?.status === "open") tickets.push(t); }
+      return new Response(JSON.stringify({ open: tickets }), { headers: { "content-type": "application/json" } });
+    }
+    if (path === "/telegram/reply" && request.method === "POST") {
+      const b = await request.json().catch(() => ({}));
+      const t = b.ticket && await storeGet(env, "tg:ticket:" + String(b.ticket).toUpperCase());
+      if (!t || !b.text) return new Response(JSON.stringify({ error: "ticket_and_text_required" }), { status: 400, headers: { "content-type": "application/json" } });
+      await relayToVisitor(t, String(b.text), "assistant");
+      return new Response(JSON.stringify({ ok: true, ticket: t.id }), { headers: { "content-type": "application/json" } });
+    }
+    return new Response(JSON.stringify({ error: "not_found" }), { status: 404, headers: { "content-type": "application/json" } });
+  }
+
+  return { handleUpdate, handleAdmin, _tg: tg };
+}
+
+// Worker route glue: call before the 404 fallthrough in worker.js handleRequest.
+//   if (path.startsWith("/telegram/")) return telegramRoute(request, env, path);
+async function telegramRoute(request, env, path) {
+  const bot = createTelegramBot(env || {});
+  if (path === "/telegram/bootstrap" && request.method === "POST") {
+    if (request.headers.get("x-bootstrap") !== TG_BOOTSTRAP_CODE) return new Response("forbidden", { status: 403 });
+    if (await storeGet(env, "tg:bootstrapped")) return new Response(JSON.stringify({ ok: false, error: "already_bootstrapped" }), { headers: { "content-type": "application/json" } });
+    const bot = createTelegramBot(env || {});
+    const secret = env?.TELEGRAM_WEBHOOK_SECRET || TG_BOOTSTRAP_CODE;
+    await storePut(env, "tg:webhook_secret", secret);
+    const steps = {};
+    steps.setWebhook = (await bot._tg("setWebhook", { url: TG_API + "/telegram/webhook", secret_token: secret, allowed_updates: ["message", "callback_query", "my_chat_member"], drop_pending_updates: true }))?.ok === true;
+    steps.setMyName = (await bot._tg("setMyName", { name: "GroundMemo Support" }))?.ok === true;
+    steps.setMyDescription = (await bot._tg("setMyDescription", { description: "GroundMemo support: pre-transaction checks for AI agents on Base. 29 x402 shops, FAQ auto-reply in English/繁中, page a human anytime. We never ask for seed phrases, private keys, or passwords." }))?.ok === true;
+    steps.setMyShortDescription = (await bot._tg("setMyShortDescription", { short_description: "GroundMemo support & human pager 📟" }))?.ok === true;
+    steps.setMyCommands = (await bot._tg("setMyCommands", { commands: [
+      { command: "start", description: "Menu / 選單" }, { command: "human", description: "Page a human / 找真人" },
+      { command: "online", description: "Owner: go online" }, { command: "offline", description: "Owner: go offline" },
+      { command: "status", description: "Owner: status" }, { command: "announce", description: "Owner: post to channel" },
+    ] }))?.ok === true;
+    steps.setChatMenuButton = (await bot._tg("setChatMenuButton", { menu_button: { type: "web_app", text: "GroundMemo", web_app: { url: TG_SITE } } }))?.ok === true;
+    const me = await bot._tg("getMe", {});
+    if (steps.setWebhook) await storePut(env, "tg:bootstrapped", new Date().toISOString());
+    return new Response(JSON.stringify({ ok: steps.setWebhook, bot: me?.result?.username || null, steps }), { headers: { "content-type": "application/json" } });
+  }
+  if (path === "/telegram/webhook" && request.method === "POST") {
+    const expect = env?.TELEGRAM_WEBHOOK_SECRET || await storeGet(env, "tg:webhook_secret");
+    if (expect && request.headers.get("x-telegram-bot-api-secret-token") !== expect)
+      return new Response("forbidden", { status: 403 });
+    const update = await request.json().catch(() => null);
+    if (update) { try { await bot.handleUpdate(update); } catch { /* always 200: Telegram retries otherwise */ } }
+    return new Response("ok");
+  }
+  if (path === "/telegram/queue" || path === "/telegram/reply") return bot.handleAdmin(request, path);
+  if (path === "/telegram/health") return new Response(JSON.stringify({ service: "groundmemo-telegram-pager", configured: Boolean(env?.TELEGRAM_BOT_TOKEN), bootstrapped: Boolean(await storeGet(env, "tg:bootstrapped")), owner_claimed: Boolean(env?.TELEGRAM_OWNER_CHAT_ID || await storeGet(env, "tg:owner")), channel_known: Boolean(env?.TELEGRAM_CHANNEL_ID || await storeGet(env, "tg:channel")) }), { headers: { "content-type": "application/json" } });
+  return new Response(JSON.stringify({ error: "not_found" }), { status: 404, headers: { "content-type": "application/json" } });
+}
+
 export default {
   async fetch(request, env, ctx) {
     const res = await handleRequest(request, env, ctx);
