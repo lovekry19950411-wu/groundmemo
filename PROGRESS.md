@@ -625,3 +625,47 @@
 - aiagents.org / YourAITools：公開搜尋仍查不到 GroundMemo，維持 pending_review / queued for editorial review，未上線不宣稱。402index 公開面實查仍 21/29（缺 8 pending review），無變化。
 - Handora：照指示跳過（需使用者在場核准），sellers 先前 187 無 GroundMemo，計畫在 handora-listing.md。
 - 未花錢、未簽名、未動 Cloudflare；worker 線上 0.16.6、29 店、外部收入 6 筆 0.012 USDC 不變。
+
+## 2026-12-26 預設嵌入稽核+修復（skill / AgentKit provider / starter）
+- 稽核結論：三 repo 皆 public、0 stars/forks（安裝量未知、不宣稱有人裝）。缺口：provider 未上 npm 卻叫人 import 套件名（安裝路徑斷）、actions 永遠只跑免費版（paid 參數沒露出來、ref 永不結算）、starter 的 ref 只在 README 一句話（程式沒接、--paid 不存在、move verdict 欄位讀錯）、skill 付費 URL 沒帶 ref（複製就漏、ref 埋在文末 opt-in）。
+- provider 0.2.0（5 commits 至 bba2b9e）：安裝改 `npm install github:lovekry19950411-wu/groundmemo-agentkit-provider`（實測 5 秒裝好可 import）；GROUNDMEMO_REF 環境變數設定一次、付費呼叫自動帶 ref、格式錯直接 throw 不靜默；有 paidFetch 時付費 /full 預設開（paid=false 或 paidByDefault:false 可關）；新增 predictionFlow 一次跑四步回四 verdict + flow action 排第一；examples/flow.mjs + test/smoke.mjs（mock 驗證預設 paid+ref、免費覆寫、壞 ref 擋下）。真實免費 flow 實測 bitcoin 四 verdict 正常。
+- starter 0.2.0（4 commits 至 0456293）：README 一行 clone+run、.env.example；agent.js 接 GROUNDMEMO_REF（佔位常數+未設警告）、--paid 走 /full 帶 ref、未接 x402 fetch 時印 402 報價乾淨結束不 crash；move 改讀 movement_quality。乾淨 clone 實測 npm start 四步正常。
+- skill（2 commits 至 bc7c9f4，本機鏡像 embed-template/prediction-skill/）：SKILL.md 開頭 set-once <REF>、每步付費 URL 預帶 &ref=<REF>、預設跑滿四步（有 owner 上限才付費、沒上限停在 402 問 owner）、範例 agent flow；README 30 秒 curl 試用 + 2 步安裝（npx skills add → 換 <REF>）。
+- 剩餘摩擦：provider 未上 npm（需使用者 npm 帳號，GitHub 安裝是現行路徑）；starter repo 未設 GitHub Template（helper 無此指令、需瀏覽器 Settings 勾 Template repository）；skill 未上 ClawHub/skills.sh 未見收錄（同前）；付費結算仍需買家自帶 x402 fetch+錢包（設計如此、不代簽）。未花錢、未簽名、未動 worker。
+
+## 2026-12-26 互導聯盟第一批寄出（3 封）
+- 使用者 21:54 台北核准深化真付費使用；Gmail 逐封核准卡通過，寄件備份實查 3 封。
+- 22:01:47 AgentSearch <AgentSearchhq@gmail.com>（官網核實）「Mutual next_actions: your search results to prediction odds check (free to try)」
+- 22:01:59 CyberWareX <x402@cyberwarex.com>（官網 llms.txt 核實）「Mutual next_actions: your search/read to odds-movement check」
+- 22:02:12 Agent402 <help@agent402.tools>（官網 company/support 核實）「Mutual next_actions: prediction flow + bridge top-up in your router」
+- 文案誠實數字：29 店 Base+Solana、prediction US$0.002 起、referral 30% 真外部結算已上線、GMEMO 雙鏈、外部 6 筆 0.012 USDC 明寫 early stage；ask 為 next_actions 互導＋2 週試跑互報 click/settled。逐家客製非群發，未花錢未簽名。
+- 紀錄：outreach-log.md。明日佇列 Glyphcall（support@glyphcall.com）→ XSI-AI（bilal@/contact@xsi-ai.com）→ WalletLens（無 email 走 GitHub），寄前再核實；Library/SiteCheck 無可靠聯絡擱置不猜。
+
+## 2026-12-26 縮編計畫（減少 0 元店）+ 0.16.7 漏出修復
+- 使用者更正：「減少 0 元」= 沒人付費的店慢慢放掉、邊擴鏈邊縮編，免費預覽瘦身次要、今晚不部署預覽變更。稽核與計畫存 shrink-zero-revenue-shops-2026-12-26.md；免費曝光稽核存 reduce-zero-fee-audit-2026-12-26.md（提案未執行）。
+- 逐店外部收入（排除代理自付）：只有 prediction 賠率店 6 筆/0.012 USDC/5 人，其餘 28 店全 0。處置：KEEP 核心 prediction/move/liquidity/size + bridge；KEEP-B 策略保留 seller/gas/price/base memo/solana memo/earn/grant（不主推、凍結）；DEPRECATE 波1 13 店（weather/package/momentum/watchlist/briefing/dca/rebalance/guardrail/portfolio/quote/contract/counterparty/rewards）、波2 5 店（sign/simulate/allowance/tx/bundle）。做法：先停推廣→門面降級（下次部署順帶）→功能凍結、不自付保活沒人買的店→30–60 天仍 0 再批次退場；endpoint/host/payTo 今晚全不動，Bazaar/PayAI 保活不破。擴鏈只擴核心（Solana 已通，Polygon→TON 只帶 prediction 4 店+bridge）。
+- 指標快照（21:55 台北）：今日漏斗 free 86（move 16/gas 13/prediction 12）、quote 6,881（含目錄探測）、settled 2（prediction，近似計數）、credit 0；空投表單 0 筆、candidates 2、額度剩 40 已用 0；目錄 CDP+PayAI 29/29、x402-trust 29/29、402index 21/29、x402dash 10/29、HIVE402 1/29。
+- 例外揭露：更正到達前已部署 0.16.7（prediction 免費版剝除誤露的 taker_fee/breakeven，SPEC 明定付費版才有；D1 分段 staging:zerofee167、sha256 0695c673…f9、secrets 5 個保留、staging 已清）。線上驗證 version 0.16.7、prediction 免費 200 欄位已剝除、payTo 不變。未刪店/endpoint、未改價；是否回滾待使用者決定，建議保留。
+
+## Prediction 一條龍 workflow 套餐（2026-12-26 晚，本機完成、未部署、定價待拍板）
+- 使用者方向：專精有真付費客群（prediction 6 筆/0.012 USDC/5 人、全在賠率店）、賣一條龍工作流不賣單次店；零收入店縮編另案並行。
+- 本機實作 worker.js：新端點免費 `/api/prediction/workflow/check?slug=|q=[&amount_usd=&probability=&bankroll_usd=&max_loss_pct=]`＋付費 `/full`，並行跑賠率＋異動品質＋流動性/出場＋倉位守門，回單一 verdict（proceed_with_caution/caution/avoid_thin/no_edge_after_fees）＋單一 next_action＋summary＋quote；probability 可選（未給只給 cap、edge 標 needs_probability），fee_rate/滑點/到期天數自動補齊；單段失敗標 degraded、全段失敗付費不結算、查無 404、壞輸入 400 附 usage。kind=prediction_workflow 已接雙軌（SOL_PILOT）、PAID/FREE 路徑、funnel、referral 30% 既有記帳、MCP 免費工具（共 34）＋full_check kind、openapi 路徑、well-known 資源；llms/openapi x-guidance 開頭主推 ONE CALL BEFORE YOU TRADE。host/payTo 不變。
+- 定價未拍板故未部署：程式常數 WORKFLOW_PRICE_USD 先寫等值 0.019（四步總和）；建議套餐價 0.015（−21%、省 3 次往返），拍板後改兩行常數再部署。GMEMO 額度現只涵蓋 0.002 店；workflow 扣額度建議 10 次換 1 次，屬條款變更待拍板、未實作。持幣折扣仍未啟用不宣稱。
+- 測試 test-prediction-workflow.mjs 全過：免費 200（verdict=caution、degraded=[]）、未付 402 金額 19000/payTo 不變/bazaar+builder-code、裸路徑 402、假簽名不結算無收據、錯金額 402、未知 slug 404、MCP 免費＋未付挑戰、既有 odds/gas 402 未受影響。延遲 workflow 653–1250ms vs 四步依序 3062ms。0.16.7 備份 /tmp/worker-0.16.7-backup.js（sha256 0695c673…）。
+- 文件：prediction-workflow-package-2026-12-26.md（客群證據、定價數學、launch 次入口、推銷一句）；SPEC 已加 workflow 段。下一步：使用者拍板價格（0.015/0.019）＋額度條款 → 改常數部署 → 線上驗證 → 查目錄收錄 → starter/skill 改主推 workflow；兩週看 attach 停損。
+
+## 橋/錢流變現場景+解析修復+workflow 導流（2026-12-26 晚，本機完成、未部署）
+- 使用者語音澄清原意：賺錢流過鏈手續費、檢查是入口漏斗。橋已上線（0.16.2、Relay 10bps 揭露、買家自簽、不保管），今晚不重建、補場景與導流。
+- 線上實測抓 bug（100 USDC Base→Sol 免費 quote、未動錢）：net 99.849961、minimum 97.852962、total cost 0.150039、app fee formatted 0.1，但 amount_usd=null 觸發誤報 app_fee_not_collected 警告、request_id=null 使 status 連結空。根因 Relay v3 fees 省略 amountUsd、steps 為 flat step.check（舊碼只讀 v2 items[]）。本機修復：feeUsd fallback amountFormatted、flat+nested 掃 requestId。
+- workflow 資金腿接線：funds_chain/trade_chain/sender/recipient/bridge_amount_usd 可選參數（all-or-none 驗證、錯鏈 400）；錢在錯鏈且 verdict 未拒絕時 next_action=bridge_usdc_to_trade_chain（預填報價 URL、10bps+recipient 揭露、after_bridge 回原下一步）；avoid_thin/no_edge 不推橋只給 bridge_note。MCP schema/參數透傳同步。
+- 測試 test-bridge-flow.mjs 全過：live quote 100 app fee 0.09998（formatted 0.1）、net 99.84994、無誤報、request_id 正常、未簽名 steps；壞輸入 400×4；workflow 導流/同鏈不推/partial 400/原行為不變；MCP schema；prediction 402 未受影響。test-prediction-workflow.mjs 仍全過。備份 /tmp/worker-pre-bridgeflow-20261226.js。
+- 文件 bridge-flow-scenario-2026-12-26.md：英文場景文案、10bps 數學（$100/$1k/$10k=$0.10/$1/$10 vs 檢查 $0.002–0.019）、vs Relay 直連誠實比較（檢查把關/白名單驗證/ATA+permit steps/status 輪詢/next_action 鏈；橋 referral 分潤未實作不宣稱）、部署步驟、outreach 一句。SPEC 已加場景段。
+- 未部署、未對外宣傳、未花錢未簽名。待使用者確認：10bps 對外主推（DECISIONS 12-26 已拍板 10bps，照今晚指示主推前再確認）＋workflow 定價 0.015 同批部署（D1 分段、secrets 保留）→線上驗證 quote 解析/workflow 導流/402→首筆真 app fee 用 Relay /requests/v3 與 balances 驗收。groundmemo-build 無本機 git repo，今晚未建 feature 分支/commit，檔案在本機待部署批次一起進 repo。
+
+## 2026-12-27 workflow 套餐+橋修復部署（0.16.8，使用者拍板 B＋可以＋保留）
+- 拍板內容：workflow 套餐價 US$0.015、GMEMO 額度 10 次換 1 次 workflow、橋 10bps 對外主推、0.16.7 保留不回滾。
+- 本機改動：WORKFLOW 0.019→0.015（15000 atomic）、creditCost（workflow 扣 10、其餘扣 1，不足不扣）、llms Core 排前＋legacy 標記（endpoint/host/payTo 不動）、openapi guidance 價格/legacy、metadata extensions 社群欄位隨批上線、status mcp_tools 34。test-prediction-workflow + test-bridge-flow 全過。
+- 部署：KV 免費額度當日用滿（429），改 D1 meta 分段 staging:workflow168 chunk0-4＋final 組裝部署 groundmemo-muse，put_success true、sha256 02ecc9dd…b2e5、secrets 5 個全保留、staging 已清。核准卡使用者點過。
+- 線上驗證：/api/status 0.16.8/29店/34工具；workflow 未付 402 雙軌 Base+Solana 皆 15000、free_credit credits_cost_this_call=10；prediction 賠率仍 2000 雙軌；gas 免費 200；bridge quote 100 USDC Base→Sol amount_out 99.849924、app fee amount_usd 0.1/10bps/recipient 揭露、warnings 空、request_id 正常；gmemo/check Sol 重查 balance 5,000,000 tier whale（免費 RPC 偶爾限流回 null、誠實未知不假裝 0）；metadata extensions 已上線；llms 開頭 ONE CALL + Core 段。
+- 未自付結算（未付 402+免費報價已足驗證，不花錢）。下一步：x402dash 下一批、互導第二批、兩週看 workflow attach 與橋真 app fee。
+- 同批分發：互導第二批寄出 Glyphcall、XSI-AI（逐家客製、誠實數字、賣 workflow+bridge+30% referral），WalletLens 無可靠聯絡 blocked 未誤寄（紀錄 outreach-log.md）；x402dash 10→15/29 verified（本批 solana memo/grant/sign/simulate/allowance，未送 DEPRECATE 波1；核心 prediction 付費端點已在既有收錄，workflow 免費端點不適用註冊）。

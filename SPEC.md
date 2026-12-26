@@ -74,7 +74,7 @@
 
 ## prediction 差異化升級第 1 層（2026-12-26，0.16.1，雙鏈同步）
 - 使用者拍板做最優解：原始賠率紅海（156 家、最低 US$0.001），賣交易前判斷。四店同店同價、402 同步 Base＋Solana USDC 雙軌（SOL_PILOT_KINDS 不變），GMEMO 額度仍 Base-only 誠實揭露。
-- 賠率店：每市場 quote_quality（tight_active/moderate/wide_thin/stale/unknown，價差+24h量+流動性+到期合成）；付費版每 outcome taker_fee_per_share + breakeven_probability。
+- 賠率店：每市場 quote_quality（tight_active/moderate/wide_thin/stale/unknown，價差+24h量+流動性+到期合成）；付費版每 outcome taker_fee_per_share + breakeven_probability。免費版 outcomes 只給 outcome/price/implied_probability_pct，不得帶 taker_fee_per_share_usd/breakeven_probability（2026-12-26 稽核發現免費版誤露、0.16.7 修復；其餘店免費切分變更屬改已公布條款，需使用者拍板後才動，見 reduce-zero-fee-audit-2026-12-26.md）。
 - 費用：Polymarket taker fee = shares*rate*p*(1-p)、maker 0；rate 讀 Gamma 每市場 feeSchedule 即時值不寫死類別表，feesEnabled=false 為 0，缺 schedule 為 unknown（null+degraded flag，不假裝 0）。
 - 異動店：movement_quality（confirmed/thin_noise/reversed/unconfirmed/no_material_move）= 24h 回吐比例 + 量窗確認（24h 量 vs 7d 日均）proxy，文案明說非逐筆成交確認。
 - 流動性店：出場滑點（同股數賣回 bids：avg_exit/exit_slippage/exit_verdict/round_trip_cost）、費用後 breakeven（可帶 probability 算 edge_after_fees_pp）、盤面失衡 imbalance/microprice/book_pressure；免費版露 exit_verdict/book_pressure/breakeven。
@@ -88,3 +88,18 @@
 - MCP 新增 groundmemo_bridge_quote / groundmemo_bridge_status（共 33 工具），llms/openapi/status 同步。報價免費、收入是 10bps；不保管、不代簽、不墊付、不承諾超過最低保證。
 - Solana 用戶同等待遇先通帳本：credit_ledger 以 `solana:<addr>` 記額度（大小寫敏感不 lower）、Sol payer 付 prediction/prediction_move 時額度自動套用（驗簽後、不結算、扣 1 次；SPL 未發行前以種子名單為準，發行後改查 SPL 餘額 >=10,000）、loyalty/airdrop_candidate 記 Sol payer、`GET /api/gmemo/check?address=<solana>` 回 Sol 版狀態（未發行明說、tiers 同 Base）。
 - SPL GMEMO 已發行（2026-12-26 使用者一鍵簽名鑄造、鏈上驗證）：official mint `7CKWFKcYvmT7iLNp5H8NRSQaXo2gbV67UpVQgSvsvznN`、classic SPL + Metaplex metadata（GroundMemo/GMEMO）、9 decimals、freeze authority 不設、mint authority 使用者 Solana 錢包、首批 supply 5,000,000 全在使用者錢包。等量 Base GMEMO 從空投池切分做跨鏈供應量對帳（對帳只是會計、不是資產背書，文案禁止稱背書；公開儲備地址鎖倉步驟待使用者另一次確認）、跨鏈總量不超過 10 億 cap；分發照 Base 規格 88,888/人＋20 次額度，官方 mint 公布在 llms/gmemo-check/openapi 防假幣，額度自動套用需持有 >=10,000 SPL GMEMO。無池不宣稱可換回/有市場，折扣同 Base 未啟用。
+
+## Prediction 一條龍 workflow 套餐（2026-12-27 拍板部署 0.16.8，套餐價 US$0.015）
+- 使用者方向：專精有真付費的客群（prediction），賣一條龍工作流/服務，不再只賣單次店；零收入店另案縮編。
+- 新端點：免費 `GET /api/prediction/workflow/check?slug=<slug>|q=<keyword>[&outcome=&amount_usd=100&probability=&bankroll_usd=1000&max_loss_pct=2&existing_exposure_usd=&single_limit_usd=]`＋付費 `/full`。一次並行跑賠率＋異動品質＋流動性/出場滑點＋倉位守門，回單一 `verdict`（proceed_with_caution/caution/avoid_thin/no_edge_after_fees，只講風險不給方向）＋單一 `next_action`＋四段證據；免費版給 verdict 與各段摘要＋報價，付費版給四段完整版。
+- probability 可選：未給時倉位段只給保守上限（cap），edge/Kelly 標 needs_probability 不假裝；給了才用流動性段的 fee_rate/滑點/end_date 自動補齊費用後 breakeven。
+- 單段失敗標 degraded_sections、其餘照回；市場查無 404、輸入錯 400、全段失敗付費版不結算。host/payTo 不變，Base＋Solana USDC 雙軌，referral 30% 沿用既有 ?ref= 記帳。
+- 定價（2026-12-27 使用者拍板 B）：套餐價 US$0.015（四步分開買總和 0.019、約 21% off，省 3 次往返），Base＋Solana 雙軌同價。
+- GMEMO 額度（2026-12-27 拍板）：1 次額度 = 一通 US$0.002 店，10 次額度 = 1 次 workflow，驗簽後自動扣、不足不扣改正常結算。持幣折扣仍未啟用（not_active_until_liquidity），文案不宣稱。
+- discovery：llms.txt/openapi x-guidance 開頭主推「one call before you trade」；MCP 新增免費工具 groundmemo_prediction_workflow_check＋full_check kind=prediction_workflow。
+
+## 橋/錢流變現場景（2026-12-26 晚，使用者澄清原意；本機修復+導流、未部署）
+- 原意：賺錢流過鏈的手續費（bps），檢查店是入口/信任漏斗（真錢證明 prediction 6 筆/0.012 USDC）。10bps 數學：$100→$0.10、$1,000→$1、$10,000→$10，對比檢查費 $0.002–0.019。場景與英文文案：bridge-flow-scenario-2026-12-26.md。
+- workflow 資金腿：可選 funds_chain/trade_chain/sender/recipient/bridge_amount_usd（all-or-none，partial/錯鏈地址/金額<1 回 400）；鏈不同且 verdict 非 avoid_thin/no_edge_after_fees 時 next_action=bridge_usdc_to_trade_chain（預填免費橋報價 URL、揭露 10bps+recipient、附 after_bridge）；被拒的 verdict 不推橋、只給 funding.bridge_note（信任設計）。MCP schema 同步。
+- 橋報價解析修復：Relay v3 fees 可能 amountUsd=null（用 amountFormatted fallback，修誤報 app_fee_not_collected）；v3 steps 為 flat step.check（連同 v2 items[] 一起掃，修 request_id=null）。線上實測 100 USDC Base→Sol：net 99.849961、app fee 0.1、total cost 0.150039；修復後本機 live quote app fee 0.09998/request_id 正常，test-bridge-flow.mjs 全過。
+- 已部署 0.16.8（2026-12-27 使用者確認 10bps 對外主推＋workflow 0.015 同批）；橋 referral 分潤未實作、不對外宣稱（現行 30% 只涵蓋付費檢查）。

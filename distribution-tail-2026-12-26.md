@@ -1,14 +1,23 @@
-# 分發尾巴狀態（2026-12-26 晚間實查）
+# 分發尾巴狀態（2026-12-27 清晨更新）
 
 ## 已完成（本輪）
-- x402dash 5→10/29 verified（本批 price/weather/seller/earn/base memo，逐間 201）。
-  證據：`GET https://api.x402dash.com/v1/providers?q=groundmemo` endpoint_count=10。
-  剩 19 間，免費額度 5/小時，隔 1 小時一批依序送 `POST https://api.x402dash.com/v1/register`
-  （url+name+description+category=finance+tags，格式照 channels-push §3）：
-  批次3 solana memo、package、sign、simulate、allowance；
-  批次4 portfolio、rebalance、guardrail、quote、tx；
-  批次5 bundle、momentum、dca、briefing、watchlist；
-  批次6 contract、counterparty、rewards、grant。
+- x402dash 10→15/29 verified（2026-12-27 清晨本批 solana memo、grant、sign、
+  simulate、allowance，逐間 201 verified=true；前批 5→10 為
+  price/weather/seller/earn/base memo）。
+  證據：`GET https://api.x402dash.com/v1/providers?q=groundmemo` endpoint_count=15
+  （查詢端點慢，約 23 秒才回；register POST 本身正常）。
+  選店理由（縮編計畫）：prediction move/liquidity/size 已在前 10 間內；
+  prediction workflow `/api/prediction/workflow/check/full` 線上實查 404
+  （本機已實作、未部署），不可註冊，部署後優先補送；bridge quote/status
+  為免費端點（非 x402 402），不適用 x402dash 註冊。本批因此取 KEEP-B 剩餘
+  solana memo、grant，加 DEPRECATE 波2 的 sign/simulate/allowance，
+  未送任何 DEPRECATE 波1 店（package 已跳過）。
+  剩 14 間未註冊：tx、bundle（波2）＋波1 12 間（package、portfolio、
+  rebalance、guardrail、quote、momentum、dca、briefing、watchlist、
+  contract、counterparty、rewards）。依縮編「波1 停推廣」，
+  下一批最多只送 tx、bundle（＋workflow 若已部署），其餘等決策，
+  不要照舊批次表全送。免費額度 5/小時，`POST https://api.x402dash.com/v1/register`
+  （url+name+description+category=finance+tags，格式照 channels-push §3）。
   付費 URL 皆在 worker `/.well-known/x402` resources 清單（29 條）。
 - MCP Registry 0.7.1 已發布（server.json 推 main 3ce8d72 → workflow OIDC 自動 publish，
   Registry 查 0.7.1 isLatest=true；icon 192/1024 皆 200）。
