@@ -18,4 +18,9 @@ id = "605e5468830f47a18e62469868edea89"
 # Names only, no values: Wrangler fails the deploy if any required secret is
 # missing on the Worker, instead of shipping a broken paid path.
 [secrets]
-required = ["CDP_API_KEY_ID", "CDP_API_KEY_SECRET", "ALCHEMY_API_KEY"]
+required = ["CDP_API_KEY_ID", "CDP_API_KEY_SECRET", "ALCHEMY_API_KEY", "TELEGRAM_BOT_TOKEN"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "groundmemo-muse-ledger"
+database_id = "5f2d907d-c146-4ba7-9f35-0cb9b17f2dc8"
