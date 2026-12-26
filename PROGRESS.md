@@ -1,6 +1,7 @@
 # 進度（PROGRESS）
 
 ## 現在在哪
+- /grant-gmemo 連接層修復已部署（2026-12-24）：查證管理員 0xc977…f8b 是智慧帳戶（鏈上有 proxy code），舊頁只靠 window.ethereum 在 Base App 按了沒反應。新版主按鈕 Connect to Base（Coinbase Wallet SDK 4.3.0，smartWalletOnly，appChainIds [8453]，esm.sh 主載＋jsdelivr 備援，頁面載入即預載保留點擊手勢），次按鈕 App 內錢包（EIP-6963＋window.ethereum）；診斷欄常駐顯示 SDK/App內錢包/路線/帳戶，每次點擊立即回饋、逾時明示；hasRole/模擬/receipt 改走公開 Base RPC。部署 groundmemo-muse（KV 分 4 段 staging:grantSdk20261224 組裝、chunk 已刪、sha256 49d43a0f…a3eb0c、ALCHEMY/CDP secrets 全保留、核准卡 5 張使用者點過）。線上驗證：/grant-gmemo 200 含 Connect to Base/smartWalletOnly、gas/earn/mint 200、supply 仍 0。待使用者用手機一般瀏覽器開頁按 Connect to Base（同 passkey）→確認授權；授權成功後代理代鑄 1 億到管理員、驗證、renounce 還權。未實測真機 passkey 連接，不宣稱已通；失敗一次就停、看診斷欄截圖。
 - 高頻資料三店＋gas 降價已上線（2026-12-23，二十五間）：需求實查（demand.md）後使用者核准補。新增 price（DexScreener 即時價，合約或 ETH/USDC/WETH/cbETH/cbBTC）、weather（Open-Meteo 免 key，city 或 lat/lon）、prediction（Polymarket Gamma 免 key，q 關鍵字或 24h 量排行），各免費＋付費 US$0.002（2000 atomic）；gas 由 US$0.01 降 US$0.002。部署 groundmemo-muse（KV 分段 staging 20261223d 三段組裝，sha256 eb292acc0796b4646a5078d14b6c79b833d62b5651c398eadaa745aba2fea17c 驗證通過，ALCHEMY/CDP secrets 全保留，staging 已清理；核准卡四張使用者點過）。線上驗證：三新店＋gas 免費 200、付費未付款 402 金額 2000/payTo 正確、假簽名 402 invalid_exact_evm_payload_signature 不結算無收據、Earn 免費 200、/earn 200（前端未動）、openapi 0.12.0（50 路徑）、well-known 25 資源、MCP 27 工具（本機驗證）。代理錢包自付各 US$0.002：price tx 0x1993f3d966fee1301cd20d7fd52ca2297e9eea672cc08ea17f946d8d68372a85、weather tx 0xd55d0c045d30de2300eeb1d88d1bacc0412923f2ba63081322069e7e3ae613e7、prediction tx 0x85e683c141baacc50b5a35c4c9ea5d9cb937eb89b5ab2e8b0d7e1a4c364cac42、gas（新價）tx 0x1ea3ed2a717ec089487f6b527d74f6aa535dc42640620e72df266868bb54f5ca。全自付、尚無外部付費。目錄索引待結算後同步再查，不宣稱已索引。
 - 後端 x402 一條龍整合（2026-12-23）：使用者指示前端停、交其他 AI 堪用即可，後端專攻 AI 市場。整合付款/錢包/CDP/Alchemy/Morpho/Onramp/限額/簽名/結算全部資料存 `backend-onestop.md`：十二間店＋x402 收款＋Alchemy RPC＋CDP facilitator 中段已通，缺口在 CDP 非託管錢包（卡 wallet secret）、Onramp 開通、Morpho key 核准、交易後驗證店、第一筆外部付費。下一步優先序：MCP `_meta` 協議對齊→目錄同步保活→交易後驗證店→打包檢查。未花錢、未動前端。
 - Alchemy x402 相容驗證 + MCP 唯讀 wrapper（2026-12-23，未花錢未 auth）：`@alchemy/cli` 0.31.0 `--estimate` 實測十二間店付費 URL 全 eligible=true（v2/exact/eip155:8453/USDC，direct exact 非 Gateway），買家用 Alchemy CLI 可直接買、不用改店。Alchemy MCP wrapper 裝在 `~/workspace/custom-connectors/custom.alchemy/`（唯讀白名單、封鎖管理/贊助/airdrop/get_app），OAuth 尚未連接、未登入探測 403，等使用者本人授權。Skills `--list` 實測共 6 個，全裝含 agentic-gateway 付費自動續購與 opensea 交易，建議只挑 alchemy-api（+alchemy-mcp）選擇性安裝。細節 `alchemy-x402.md`。
@@ -157,3 +158,390 @@
 - Bazaar 24 類查詢去重 317 資源：真需求在 US$0.001–0.002 高頻資料（天氣 23人/2384次、Gas 25人、網頁爬取 17人、代幣價格 12人、圖片 27人）；檢查類單家付款者多半 1–6 人。
 - 我們 22 間只有 4 間進 Bazaar 搜尋（Base/Solana memo、Earn、gas 新索引），沒被買主因是找不到+太貴（US$0.01 為高頻中位數 5 倍、memo US$0.05 為 25 倍）+低頻。
 - 缺口建議：gas 降 US$0.002、補代幣價格/天氣/預測市場高頻店（免費資料源），待使用者決策。尚無外部付費。
+
+## GMEMO B20 建幣包（2026-12-24）
+- 未簽名包備好存 gmemo-issue.md：B20 Asset、GroundMemo/GMEMO/18、cap 10億、admin 收款地址、MINT/PAUSE/UNPAUSE/METADATA 給 admin、不授權 SEIZE_ROLE、未 mint（supply 0）。
+- 模擬驗證：eth_call 成功預測地址 0xb200000000000000000000b9a231e6299d24b51c、estimateGas 311,805。未簽名未送出，待使用者自簽後回報 tx hash 再驗證。
+
+## 2026-12-24 GMEMO 一鍵簽名頁上線
+- `/issue-gmemo` 已部署 groundmemo-muse：https://groundmemo-muse.lovekry19950411.workers.dev/issue-gmemo （noindex）。連錢包（EIP-6963）→檢查帳戶=管理員 0xc977…f8b、Base 鏈（自動切換）→eth_call 模擬成功才開放「確認發行」→eth_sendTransaction（to B20 Factory、value 0、calldata 與 gmemo-issue.md 逐字一致，已驗證）→顯示 tx＋Basescan 連結並輪詢 receipt。帳戶/鏈/模擬任一不對都擋下不送。
+- 部署注意：worker 已 588KB，deploy.mjs 的 --arguments-json 超過參數長度上限（Argument list too long）。本次改 gzip+base64 分 3 段存 tracker KV（gmemo-deploy-chunk-*）再組裝部署，部署後已刪 chunk、secrets 三個都在（ALCHEMY/CDP×2）。之後部署都要用分段法或先瘦身。
+- 驗證：/issue-gmemo 200、health 200、/earn 200、gas 免費 200、price 付費未付 402。
+- 尚未發行：等使用者手機錢包（內建瀏覽器）開頁按確認；成功後驗證代幣地址 0xb200…4b51c、cap、角色、無 seizer、supply 0。
+
+## 2026-12-24 /issue-gmemo Base App 相容修復
+- window.ethereum（Coinbase/Base）優先、coinbaseWalletExtension、載入偵測輪詢提示、eth_accounts 先行、Coinbase Wallet SDK fallback。已部署驗證 200，secrets 保留。待使用者 Base App 重新整理再按連接。
+
+## 2026-12-24 代理發行 GMEMO 卡 gas
+- 使用者授權代理錢包發行、管理員/收款仍使用者地址。模擬 from 代理錢包成功，預測代幣地址改為 0xb200000000000000000000d4ed7f7c4ee59f9b7d（sender 不同），gas 311,293、估約 0.0000019 ETH。
+- 代理錢包 Base ETH 餘額 0（只有 USDC），無法付 gas，未送出、未發行。需使用者轉極小額 Base ETH（建議 0.0001 ETH）到代理錢包 0xF353ec94fA1d54B87df14D4F6b8767fD7Ae1D762 後再送。
+
+## 2026-12-24 GMEMO 已發行（代理錢包代送，使用者授權）
+- 使用者轉 0.0001 ETH 到代理錢包後送出，tx 0x9f1ceb411b0c4c979877d52435e8682e13bd1b845ed5bad8f22ab4027e485740，區塊 74269675，gasUsed 307,684，status success。
+- 代幣地址 0xb200000000000000000000d4ed7f7c4ee59f9b7d（sender 為代理錢包故與原預測不同），GroundMemo/GMEMO/18，totalSupply 0，supplyCap 10 億顆。
+- 角色驗證：管理員 0xc97785f7eeabaffde32436842ad4824cb4141f8b 持有 DEFAULT_ADMIN/MINT/PAUSE/UNPAUSE/METADATA；SEIZE_ROLE 管理員與代理錢包皆無；代理錢包無任何角色。
+- 下一步：mint 分配、流動性、空投、圖示上架，逐項決策；不承諾收益。
+
+## 2026-12-24 白皮書 0.2 補紕漏
+- whitepaper.md 更新：GMEMO 已發行地址/tx/supply0、mint 分配順序、持幣門票、裂變分潤 30%、流動性換回誠實揭露、admin 可調 cap/seizer 揭露。
+- 新增 whitepaper-en.md 英文版，數字一致。
+- PDF 以 artifact groundmemo-whitepaper 更新中。
+
+## 2026-12-24 /issue-gmemo 移除 Coinbase SDK fallback
+- 使用者按連接跳預設瀏覽器：移除 @coinbase/wallet-sdk smartWalletOnly fallback 與 EIP-6963/coinbaseWalletExtension 偵測，pickProvider 只回 window.ethereum，沒偵測到就提示留在 Base App 重新整理，不跳外部瀏覽器。
+- 已部署 groundmemo-muse（KV 分 5 段組裝、chunk 已刪、sha256 157dee4e…8803、ALCHEMY/CDP secrets 保留）。線上驗證：/issue-gmemo 200、gas 免費 200、線上 worker 無 sdkFallback/wallet-sdk。
+- 待使用者 Base App 重新整理再按連接；若仍沒偵測到錢包，截圖頁面訊息回報（代表 Base App 未注入 window.ethereum，需換開法）。
+
+## 2026-12-24 GMEMO referral 30% + 持幣折扣 + AI 搜尋優化上線
+- referral 記帳實作：付費端點加 ?ref=<推薦錢包>，結算成功後記 30% 到 tracker KV 帳本（ref:<addr>），自薦/自付錢包/失敗/replay 不記；免費查 GET /api/referral/check?address=。撥付批次 USDC/GMEMO，只分真外部付費。
+- 持幣查詢 GET /api/gmemo/check?address=（餘額/supply/級距 10k=10%、100k=30%、1M=50% off）；折扣啟用條件 mint+流動性後，文案誠實標示，USDC 按次永遠開放。
+- llms.txt 新增 flywheel 段（Discover→Hold→Pay→Refer）；openapi 0.13.0 description/x-guidance 加 GMEMO+referral 關鍵字。
+- mint 分配準備存 gmemo-mint-referral-plan.md（50/30/10/5/5，建議首批只鑄空投+流動性 1 億）；mint 角色在管理員，尚未執行、supply 仍 0。
+- 部署 groundmemo-muse（KV 分 3 段組裝、chunk 已刪、secrets 三個保留、sha256 075654c9…）。線上驗證：gmemo/referral/gas/earn 200、付費未付 402、llms flywheel 段在、openapi 0.13.0（快取傳播後）。
+- X 英文飛輪推文草稿+配圖備好在 gmemo-mint-referral-plan.md，待瀏覽器任務用 @OpenBotHQ 發（generic subagent 不能開瀏覽器）。
+
+## 2026-12-24 /mint-gmemo 一鍵鑄造頁（本機完成、部署卡核准逾時）
+- 新增 `/mint-gmemo`：連錢包（只用 window.ethereum，不跳瀏覽器）→檢查帳戶=管理員 0xc977…f8b、Base 鏈、totalSupply 仍 0（非 0 擋下防重複）→eth_call 模擬 mint 成功才開放「確認鑄造 1 億 GMEMO」→eth_sendTransaction 到代幣 0xb200000000000000000000d4ed7f7c4ee59f9b7d、value 0、mint(管理員, 1億顆) calldata 0x40c10f19…，顯示 tx+Basescan 並輪詢 receipt。
+- 模擬驗證（公開 Base RPC）：supply 0、eth_call mint 成功、estimateGas 0x12cd7（77,015）。node --check 通過，worker sha256 9db07feaf97ca17150ae011cdcc085b71b9b26718a3f48329cedf25e0e7fd6fa（605,260 bytes）。
+- 部署未完成：KV 分段上傳第 0 段核准卡逾時（approval_expired，未執行），依指示不自行重試。待使用者在場核准後：續傳 4 段（/tmp/chunk*.json + /tmp/final.json，sha 驗證、secrets 檢查、chunk 清理）→線上驗證 /mint-gmemo 200。網址（部署後）：https://groundmemo-muse.lovekry19950411.workers.dev/mint-gmemo ，部署前不要給使用者開（會 404）。
+
+## 2026-12-24 /mint-gmemo 部署完成（續傳）
+- 使用者在場核准，KV 分 4 段（staging:mint20261224）組裝部署 groundmemo-muse，sha256 9db07fea…d6fa 驗證通過，ALCHEMY/CDP secrets 部署前後全保留，chunk 已刪。
+- 線上驗證：/mint-gmemo 200（含「確認鑄造 1 億 GMEMO」、window.ethereum）、gas 免費 200、/earn 200。
+- 網址：https://groundmemo-muse.lovekry19950411.workers.dev/mint-gmemo ，待使用者 Base App 開頁連錢包按確認鑄造 1 億（空投 5,000 萬＋流動性 5,000 萬，mint 到管理員地址）。尚未 mint、supply 仍 0。
+
+## 2026-12-24 /grant-gmemo 授權頁上線
+- 使用者 /mint-gmemo 按了沒反應，改授權代理暫時當管理代鑄、鑄完還權。新增 `/grant-gmemo`：連錢包（只用 window.ethereum）→檢查帳戶=管理員 0xc977…f8b、Base 鏈、代理尚無 MINT_ROLE（hasRole 已有就擋）→eth_call 模擬 grantRole 成功才開放「確認授權代理鑄造」→eth_sendTransaction 到代幣 0xb200000000000000000000d4ed7f7c4ee59f9b7d、value 0、grantRole(MINT_ROLE 0x154c…3686, 代理 0xF353…1D762) calldata 0x2f2ff15d…，顯示 tx+Basescan 並輪詢 receipt。頁面明示授權期間代理可鑄（cap 10 億內）、鑄 1 億到管理員地址後放棄權限、管理員隨時可收回、不承諾收益，noindex。
+- 鏈上驗證（公開 Base RPC）：管理員持有 MINT_ROLE、代理尚無；grantRole eth_call 模擬成功、estimateGas 0xcf7c（53,116）。node --check 通過，本機 handler /grant-gmemo 200。
+- 部署 groundmemo-muse（KV 分 4 段 staging:grant20261224 組裝，使用者在場核准 5 張卡全 approved，sha256 07ff3dc8…9f7 驗證通過，ALCHEMY/CDP secrets 部署前後全保留，chunk 已刪）。
+- 線上驗證：/grant-gmemo 200（含「確認授權代理鑄造」與 grant calldata）、/mint-gmemo 200、gas 免費 200、/earn 200。
+- 網址：https://groundmemo-muse.lovekry19950411.workers.dev/grant-gmemo ，待使用者 Base App 開頁連錢包按確認授權；授權成功回報 tx 後，代理代鑄 1 億到管理員地址、驗證 supply/餘額、再 renounceRole 還權並驗證代理無 MINT_ROLE。尚未授權、supply 仍 0。
+
+## 2026-12-24 Bazaar 索引實查（5/25）
+- 公開免 key API 交叉核對：discovery search `query=GroundMemo&limit=20`（partialResults=false）與 merchant `payTo=0xc97785f7eeabaffde32436842ad4824cb4141f8b`（pagination total=5）回同一集合，25 間中已索引 5 間：prediction（US$0.002，近30天 2 呼叫／2 付款者）、gas（US$0.002，2／1）、Earn（US$0.01，1／1）、Base 代幣（US$0.05，1／1）、Solana 代幣（US$0.05，1／1）。其餘 20 間（seller/package/sign/simulate/allowance/portfolio/rebalance/guardrail/quote/tx/bundle/momentum/dca/briefing/watchlist/contract/counterparty/rewards/price/weather）未出現在本次結果，不宣稱已索引。細節存 `bazaar-index-2026-12-24.md`，未花錢。
+- 注意：prediction 顯示 2 位付款者，與只記代理錢包自付 1 筆不一致；未核對收款地址轉入紀錄前，不宣稱已有外部付費收入，待查第二位付款者。
+
+## 2026-12-24 GMEMO 首批 mint 完成 + 代理還權
+- 使用者經 /grant-gmemo（Coinbase Wallet SDK Connect to Base 修復版）授權代理 MINT_ROLE；鏈上實查 hasRole 代理=true、管理員=true、supply 0。
+- 代理代鑄 1 億 GMEMO（空投 5,000 萬＋流動性 5,000 萬份額）到管理員 0xc97785f7eeabaffde32436842ad4824cb4141f8b：tx 0x20f0d57fe98a418a31e5a68fbd5b1672f181ab86f53083b8febd4589b9549aff，block 74414995，gasUsed 76,130，status success。腳本 ~/workspace/agent-wallet/mint-gmemo.mjs（模擬先行、supply 非 0 擋下）。
+- 代理隨即 renounceRole 還權：tx 0xbf073725b1406c1aa412d684d2fbb3979829c49e7847546df2faefeb7d16a164，block 74415000，gasUsed 24,125，status success。
+- 驗證：totalSupply=100,000,000 GMEMO、管理員餘額=100,000,000、hasRole 代理=false、管理員=true；/api/gmemo/check 回 balance/supply 1 億、status live、whale 50% 級距。尚無流動性池、不可宣稱可換回；折扣實際啟用仍待流動性。
+
+## 2026-12-24 第 26 間小白一鍵授權助手（本機完成、部署卡核准逾時）
+- 使用者拍板先發 X 鑄造公告、接著開第 26 間。賣 GMEMO 實證痛點：Base 智慧帳戶 admin 暫時授權 agent 角色（B20 MINT_ROLE）時 Basescan Write 組不出 calldata、裸 window.ethereum 靜默沒反應、智慧帳戶進不了 MetaMask。
+- 端點：免費 `GET /api/grant/check?admin=&token=&agent=[&role=MINT_ROLE|DEFAULT_ADMIN_ROLE|0x<64hex>]` 診斷 admin 智慧帳戶/EOA、角色持有者、role-admin、admin 能否授權、agent 是否已授權、B20 precompile 偵測、verdict+白話下一步；付費 `/full` US$0.01（KIND_001、Builder Code、payment-identifier、bazaar Use this when…）給 eth_call 模擬+gas 估算、未簽名 grant/revoke/renounce 交易包、Connect to Base smartWalletOnly 一鍵頁配方+診斷欄、小白死路警告、GMEMO 實證 tx。不保管、不代簽，admin 只確認一次、可隨時 revoke。
+- discovery 同步：openapi 0.14.0（52 路徑）、well-known 26 資源/52 endpoints、llms 26 間+GMEMO supply 改 100M 已鑄、root 清單、MCP 28 工具（新增 groundmemo_grant_check 免費工具，full_check kind=grant、paid info enum 同步，serverInfo 0.14.0）。
+- 本機驗證（node 直接呼叫 handler，鏈上真值 GMEMO）：免費 200 verdict=ready_one_confirmation、admin_type=smart_account_or_contract、agent_has_role=false（已還權）、admin_has_role=true、admin_can_grant=true、likely_b20=true、simulation_ok=true、supply 1 億；壞輸入/壞 role 400；未付 402 金額 10000/payTo/Builder Code/bazaar/payment-identifier 齊全；假簽名本機無 CDP secret 回 502 facilitator_unavailable 未結算（線上應回 402 invalid signature）；openapi/well-known/llms/root/既有 gas 免費/price 未付 402//earn 全正常；MCP tools/list 28、免費 grant 工具 verdict 正確、付費 kind=grant 挑戰金額 10000。worker sha256 7f88029219b6dac6b06e0b70e59bcd4b6a6639c3be9464d38dc9d9d94dd11fb5（654,117 bytes），node --check 通過。
+- 部署未完成：KV 分 4 段 staging:grant26-20261224，chunk 0/1/2 已核准上傳成功，chunk 3 核准卡逾時未執行，依規則不自行重試。線上仍是 25 間版本，/api/grant/check 尚未上線、未做代理自付結算。待使用者在場核准後：續傳 chunk 3（/tmp/chunk3.json）→final 組裝部署（/tmp/final.json，sha256 驗證、secrets 前後檢查、chunk 清理）→線上驗證（免費 200 verdict、未付 402、假簽名 402 不結算、discovery/MCP 計數、既有店抽查、/earn 200）→首筆自付結算 US$0.01（目錄索引需結算觸發，代理錢包餘額先查）。
+
+## 2026-12-24 第 26 間部署完成（續傳 chunk 2/3/final）
+- 使用者在場核准 3 張卡（chunk 2、chunk 3 上傳＋final 組裝部署）全 approved；/tmp 分段檔已不在，重新產生（gzip+base64 213,436 字元分 4 段、每段 53,359，與先前一致）。
+- 部署 groundmemo-muse，sha256 7f88029219b6dac6b06e0b70e59bcd4b6a6639c3be9464d38dc9d9d94dd11fb5 組裝驗證通過，ALCHEMY/CDP 三個 secrets 部署前後全保留（未讀值），staging chunk 已刪。
+- 線上驗證：免費 /api/grant/check 200 verdict=ready_one_confirmation、admin 智慧帳戶、agent_has_role=false、admin_can_grant=true、simulation_ok=true；付費 /full 未付 402 金額 10000/payTo 正確/bazaar+builder-code+payment-identifier 齊全；openapi 0.14.0（52 路徑）、well-known 26 資源/52 endpoints、MCP 28 工具含 groundmemo_grant_check；gas 免費 200、/earn 200，舊服務沒壞。現在共二十六間店。
+- 尚未做首筆代理自付結算 US$0.01（目錄索引需結算觸發）；尚無外部付費，不可宣稱已索引。
+
+## 2026-12-24 GMEMO 空投 opt-in 表單上線
+- Google Forms 未連接，改自家 Worker 免費表單：https://groundmemo-muse.lovekry19950411.workers.dev/airdrop（英文，追蹤/點讚/轉發後填信箱+X+Base錢包+身分+轉發證明，開發者選填 endpoint，知情同意必填，不收私鑰/助記詞）。
+- POST /api/airdrop/apply 存 TRACKER KV（airdrop:entry:<wallet>，wallet/email/X 三重去重 409），不直接送 69 個 Bazaar 錢包，有來要才給。
+- 部署 groundmemo-muse sha256 dbc1828fa8963745db24441ec31a64ce587f205bb5461ec2401bd38ae336ec95，核准卡 5 張全 approved，secrets 保留，staging 已刪。本機 page 200/apply 201/duplicate 409；線上 /airdrop?v=1 200、壞輸入 400、gas/earn/grant 200。裸 /airdrop 可能短暫吃到部署前 404 快取（max-age=300），立即發 X 用 /airdrop?v=1。
+- X 英文空投文尚未發（子代理無瀏覽器），文案在 gmemo-x-airdrop-campaign.md，父代理填表單連結後用 @OpenBotHQ 發。尚未送任何幣。
+
+## 2026-12-24 首批外部用戶空投 88,888（待部署核准＋使用者一次確認）
+- 使用者拍板：今天 3 個外部付費地址各發 88,888 GMEMO 附 memo，發 X 宣傳。地址鏈上實查：0xc9c7…1670（02:02）、0x35fe…c030（17:21）、0xa1d1…1978（21:20），各付 0.002 USDC。明細與 X 英文文案在 gmemo-first-airdrop-88888.md。
+- 授權頁 /airdrop-88888 本機完成：Connect to Base smartWalletOnly＋診斷欄＋餘額/防重送檢查＋三筆 transferWithMemo（memo `GMEMO-airdrop:refer30%`）模擬全成功（gas ~57,536/筆，收款方餘額皆 0，管理員 1 億），一次 wallet_sendCalls 原子批量確認。node --check 通過，worker sha256 33f8fa3f…91b7。
+- 部署卡 Cloudflare 核准逾時（chunk 0 未執行），線上 /airdrop-88888 仍 404，尚未送幣、尚未發 X。使用者在場核准 5 張卡（4 chunk＋final，.scratch/ 已備）部署驗證後，給他網址一次確認；送出驗證後才發 X。
+
+## 2026-12-24 首批空投 88,888 授權頁部署完成
+- 使用者在場核准，4 chunk 上傳＋final 組裝部署 groundmemo-muse，sha256 33f8fa3f…91b7 驗證通過，ALCHEMY/CDP 三 secrets 保留，staging chunk 已刪。（final 腳本 KEY/SHA 字串替換 bug 已修：ALCHEMY_API_KEY、digest SHA-256。）
+- 線上驗證：/airdrop-88888 200（含 88,888、Connect to Base、smartWalletOnly、wallet_sendCalls、memo）、gas/earn/airdrop 200，舊服務沒壞。
+- 待使用者開 https://groundmemo-muse.lovekry19950411.workers.dev/airdrop-88888 一次確認送 3×88,888 GMEMO 附 memo；送出驗證到帳後才發 X。尚未送幣、尚未發 X。
+
+## 2026-12-24 首批空投 88,888 已送出並驗證到帳
+- 使用者一次確認送出，tx 0xb7dc15eab2095ea94d80b6963d03490ca15c3b30f84e6f4a0677baaa14764774，block 74687643，status success。
+- 鏈上驗證：3 筆 Transfer 各 88,888 GMEMO 到 0xc9c7…1670、0x35fe…c030、0xa1d1…1978，各附 Memo 事件 `GMEMO-airdrop:refer30%`；三地址餘額各 88,888，管理員餘額 99,733,336（共送 266,664）。
+- X 英文宣傳文待父代理瀏覽器發布（文案 gmemo-first-airdrop-88888.md，加 tx 連結）。誠實 no pool／不承諾收益。
+
+## 2026-12-24 第 27-29 間 prediction 流程店上線 + 空投申請檢查
+- 使用者拍板照 prediction-axis 報告開流程: 第27間賠率異動 `GET /api/prediction/move/check?slug=`(或?q=) 免費現價/24h變化pp/方向/spike分級, 付費/full US$0.002 給1h/6h/24h/7d變化+最大單步+序列摘要; 第28間流動性滑點 `/api/prediction/liquidity/check?slug=&amount_usd=100` 免費best bid/ask+spread+verdict, 付費 US$0.005 給深度分層+走ask book估計成交均價/滑點+薄市場旗標; 第29間倉位守門 `/api/prediction/size/check?probability=&price=&bankroll_usd=&max_loss_pct=2` 免費保守上限/最大虧損/verdict, 付費 US$0.01 給分數Kelly情境(guardrail封頂)+曝險headroom+連敗情境。純計算/公開資料, 不給方向、不下單、不保管, 附非投資建議聲明。
+- 資料源: Polymarket Gamma + CLOB book 免key; CLOB prices-history 已退役(410), 改 Data API v2 `data-api.polymarket.com/v2/prices-history?token_id=&interval=1w&bucketSeconds=3600` 實測通。prediction 免費/付費回應加 machine-readable next_actions 指向三間新店(帶slug)。
+- discovery同步: openapi 0.15.0(58路徑)、well-known 29資源/58 endpoints、llms 29間、root清單、MCP 31工具(新增3免費工具, full_check kind=prediction_move/liquidity/size)。referral 30% 與 GMEMO 折扣文案照舊適用付費端點。
+- 本機驗證: move真值(BTC dip市場24h -11.95pp spike)、liquidity thin verdict、size cap $20 pass、未付402金額2000/5000/10000+Builder Code/bazaar/payment-identifier、壞輸入400、不存在市場404、假簽名402不結算、MCP工具與付費挑戰、既有gas/grant正常。worker sha256 f2fafbe8…a4f。
+- 部署 groundmemo-muse(KV分4段 staging:pred27-20261224, 使用者在場核准; final模板KEY/SHA誤替換修復後組裝部署成功, secrets三個保留, chunk已刪)。注意同時間另一路部署了 /airdrop-88888(0.14版), 本版含空投頁+三間新店為超集, 線上驗證 openapi 0.15.0、三間免費200/未付402、/airdrop-88888 200、gas 200。
+- 代理自付首筆結算(非收入): move US$0.002 tx 0x2352734d…c85、liquidity US$0.005 tx 0x36293275…e13、size US$0.01 tx 0xda9e82cd…a5da, 共US$0.017, 腳本 ~/workspace/agent-wallet/pay-pred27.mjs。Bazaar merchant API實查仍5資源(prediction 3付款者/3呼叫), 新三間尚未索引, 不宣稱已索引, 待同步再查。
+- 空投申請: 部署final順讀 tracker KV `airdrop:entry:*` count=0, X空投文發出至今尚無人填表; 88,888首批空投頁 /airdrop-88888 已上線200, 待使用者一次確認送幣(尚未送、X宣傳未發)。
+
+## 2026-12-25 HIVE402 上架嘗試（卡 403，未上架）
+- 使用者拍板做 HIVE402（免費、0% 抽成、直結算 payTo）。實查申請頁規則：貼付費 URL、未付款呼叫須回 x402 v2 challenge、live probe 通過才顯示可付、預設 direct 0%（勿選 OMNIGATE routing）。
+- 程式呼叫其 MCP（list_endpoint 路徑）被 Cloudflare 403 error 1010 browser_signature_banned 明示 Do not retry，依規則停手未繞。尚未上架、未送出任何申請。
+- 上架清單備好 hive402-listing.md：優先 10 間（prediction 四間流程店先行，prediction 付費 URL 2026-12-25 實查未付款回 402），其餘 19 間首批通過後補。下一步：父代理真人瀏覽器開 /apply 逐間貼 URL 送出，驗證 listing/probe/payTo/direct 0% 後才宣稱上架。
+
+## 2026-12-25 雙 schema + GMEMO 免費額度上線 + AI 分享報告
+- 使用者拍板把融合報告的東西都做完、給一份 AI 看得懂的分享報告出去討意見；借貸確認是整合第三方抽過路費（origination fee），流量先行暫不接。
+- 402 雙 schema：v2 extensions.bazaar（CDP）+ v1 accepts[].outputSchema.input（PayAI）同源衍生、全店適用，MCP 付費挑戰同步；seller 檢查新增 dual_discovery_schema 旗標。線上實查 prediction 付費未付 402 雙 schema 齊全。
+- GMEMO 免費額度帳本：首批 3 位外部付款者（各已領 88,888 GMEMO）各 20 次 US$0.002 高頻店（gas/price/weather/prediction/move）免費完整版，`?credit_wallet=<錢包>` + 持幣 >=10,000 才兌換；額度綁領取錢包不可轉移、不燒幣、不保管，資料失敗不扣額度。v1 未做簽名驗證（最壞被惡意燒掉試用額度上限 US$0.04，不涉資金），v2 待簽名兌換。/api/gmemo/check 新增 free_credits + how_to_use，llms.txt 新增免費額度段。
+- 本機驗證：402 雙 schema、gmemo 餘額 88,888/額度 20/how_to_use、免費額度兌換 200 扣 1 剩 19、不符合錢包回 402。部署 groundmemo-muse sha256 6e2d2947…d7（KV 分 4 段 staging:credit-dual-20261225，核准全 approved，三 secrets 保留，chunk 已刪）。線上驗證：gmemo 200 額度 20、prediction 402 雙 schema、llms 含免費額度、gas 免費 200。未在線上實際兌換收款者額度（不燒別人的）。
+- AI 分享報告（英文、自包含、附 JSON 事實塊與 7 個討意見問題）：share-report-for-ai-2026-12-25.md。誠實邊界照舊：外部付費 0.006 USDC、Bazaar 索引 5/29、GMEMO 無池、表單 0 人。
+
+## 2026-12-25 402 雙 schema 升級（PayAI + CDP Bazaar）
+- 使用者拍板升級：402 同時帶 v2 `extensions.bazaar`（CDP 讀）＋ v1 `accepts[].outputSchema.input`（PayAI/v1 讀，discoverable:true、queryParams 帶 schema+example+required、output example），由同一份 bazaar 宣告衍生（`v1OutputSchema()`），29 間付費端點＋MCP 付費挑戰（mcp 形 outputSchema）全覆蓋；結算前 accepted 正規化為 canonical 條款，避免 facilitator 被 discovery 欄位絆倒。賣家檢查店新增 has_v1_output_schema/dual_discovery_schema 欄位與 no_v1_output_schema info 旗標。openapi/MCP 0.15.2。
+- 關鍵根因（實查 PayAI listing-status）：目錄 probe 會剝掉 query string 裸打付費路徑，原本缺參數回 400 被判 resource_not_x402 拒收——這正是兩邊目錄都只收 5 間（裸打能 402 的 memo/base/earn/gas/prediction）的原因。修法：付費路徑未付款先回 402（PAID_PATH_KIND 攔截），帶付款 header 才進輸入驗證，壞輸入仍在結算前擋下不收費。免費版壞輸入仍 400。
+- 部署 groundmemo-muse 兩次（0.15.1 雙 schema sha e32855da…、0.15.2 裸路徑 402 sha 28226659…，KV 分段組裝、secrets 三個保留、chunk 已刪、使用者核准）。線上驗證：裸付費路徑全 402 雙 schema、免費 gas/prediction 200、/earn 與 /airdrop-88888 200、假簽名 402 invalid signature 不結算。
+- PayAI 上架（官方文件：facilitator 在 /verify 就 catalog、不動資金，GET 資源 probe 裸路徑須回 402）：代理錢包簽授權逐間 verify-only（腳本 ~/workspace/agent-wallet/payai-verify-catalog.mjs，永不 settle），29/29 isValid + bazaar processing；PayAI discovery resources payTo 實查 total=29 全收錄（升級前 0）。注意 PayAI 目錄 resource 以裸路徑為 key（不帶 query），買家靠 outputSchema/bazaar 的 queryParams 組參數。
+- CDP 結算證明：代理自付 prediction US$0.002（tx 0x6691bb4c…，非收入）200、bazaar processing，CDP 條目已刷新帶 outputSchema；另自付 price/weather/prediction_move 各 US$0.002 測索引（tx 0x4f7bd72b…/0x7e88b96a…/0x746b28c7…，皆 processing），約 75 秒後 CDP merchant total 仍 5，CDP 收錄較慢/較嚴，不宣稱已擴增，待同步再查。其餘 21 間下次真結算時以新形狀刷新。
+
+## 2026-12-25 MCP 0.7.0 自動發布（進行中，卡 workflow 權限）
+- 官方 Registry 實查仍 0.6.1（2026-12-23 發布）；本地 mcp/server.json 0.7.0 validate 通過，已推到 repo 根目錄 `server.json`（commit 8b6f64b）。
+- 自動發布 workflow 已備好（push main 改 server.json 或手動觸發 → mcp-publisher login github-oidc → publish，不用授權碼），但 PAT 與 GitHub App 都無 Workflows 權限，推 `.github/workflows/publish-mcp.yml` 皆 403。需使用者到 GitHub fine-grained token 設定加 Workflows: Read and write，之後推 workflow 檔即自動觸發 0.7.0 上架（或手動 workflow_dispatch）。
+- Glama 實查：connector 頁 200、Healthy、工具清單已 31 個（含 prediction move/liquidity/size，與線上一致，比 Registry 描述新）。Claim 連結：https://glama.ai/mcp/connectors/io.github.lovekry19950411-wu/groundmemo ，需本人登入連結 GitHub 按 Claim ownership。
+
+## 2026-12-25 MCP 0.7.0 自動發布完成
+- 使用者已把 fine-grained token 加 Workflows: Read and write。推 `.github/workflows/publish-mcp.yml` 成功（commit ca2931304dc6a5a6475261d76b83de6483cffd77，push main 改 server.json 或 workflow 檔、或手動 workflow_dispatch 觸發 → mcp-publisher login github-oidc → publish）。
+- GitHub Actions run 51689383757 completed/success：https://github.com/lovekry19950411-wu/groundmemo/actions/runs/51689383757
+- 官方 Registry 驗證：`io.github.lovekry19950411-wu/groundmemo` latest = 0.7.0、isLatest=true、publishedAt 2026-12-24T23:51:58Z。之後改 server.json 版本推 main 即自動上架，不用授權碼。
+- Glama 專頁 200（工具 31 個先前已查證同步）；claim 仍需本人登入：https://glama.ai/mcp/connectors/io.github.lovekry19950411-wu/groundmemo
+
+## 2026-12-25 agent-tools.cloud 上架查證（已收錄，未重複送）
+- x402 目錄已收錄：slug `groundmemo-muse-lovekry19950411-workers-dev-bazaar`，health ok、resource_count 74、price US$0.002–0.05、chains eip155:8453、well-known x402 已記錄；名稱仍為 hostname、category general、mcp_url/openapi_url 為 null（描述取 prediction 店文案）。
+- MCP 目錄已收錄：slug `groundmemo-groundmemo-muse-lovekry19950411-workers-dev`，name GroundMemo、endpoint `https://groundmemo-muse.lovekry19950411.workers.dev/mcp`、health ok、open access。
+- 因同 origin dedup 規則，未再送 register/submit，避免重複與不必要提供 contact email。下一步若要改名/補 mcp_url/category，走 claim_service_url 認領後 edit_owned_listing。
+
+## 2026-12-25 買家代理付款決策研究（Pakt 糾正後）
+- 使用者糾正：不要自己寫死上限，要摸透對手方怎麼想、怎樣掏錢，再引導付費。
+- 報告 buyer-agent-payment-decision-2026-12-25.md：三道門（主人政策 allowlist/上限/確認、模型選店、付款客戶端硬檢查）。實查預設：Pakt US$0.50/筆+US$5/週+只放行3家；x402-bridge US$0.10/筆+US$1/session、Bazaar 描述消毒截300字；thebuyside US$0.05/筆+US$1/日+seed allowlist+確認門檻。
+- 結論：US$0.002 已過所有價格門；卡的是 allowlist 名單與「資料免費為何付費」——賣省步驟不賣原始數字。待做：描述前300字瘦身、免費回應加 paid_unlocks/paid_price_usd、流程總價欄位、memo 降價決策（過政策門）、進更多名單、免費計數器量測。
+
+## 2026-12-25 買家引導實作（本機完成，部署卡核准逾時）
+- 使用者說「好 做」後實作四件（worker.js sha256 d8d2153c…e1e1e、739,982 bytes，openapi/MCP 0.15.3）：1) 29 間店描述全瘦身 ≤300 字（最長 298），公式 Use when 情境＋One call 省步驟＋US$價格＋free preview＋failed calls not charged，referral/GMEMO 移出描述；2) 免費回應（HTTP 29 店＋MCP 免費工具）與 402 paid_full_memo 加 paid_unlocks 陣列＋paid_price_usd 數字，頂層同欄位，買家在同一包算完付費決策；3) prediction 四店 free＋full 加 prediction_flow＋flow_total_usd=0.019（0.002+0.002+0.005+0.01，每步可停、免費預覽先行），llms.txt 加 Buyer guidance 段；4) 免費漏斗計數器：per 店 per 日（Asia/Taipei）free 200／quote 402／settled（有 PAYMENT-RESPONSE）／credit（免費額度 full）寫既有 TRACKER KV `funnel:<日>:<stage>:<kind>`，GET /api/track 讀今昨兩日，匿名不存 IP/UA/錢包/query，best-effort 約略值、quote 含目錄 probe，MCP 結算不計。memo 降價未拍板、未改價。
+- 本機驗證全過：size/guardrail/gas/prediction/price/weather/earn/move 免費 200 帶新欄位；29 付費裸路徑 402 描述 ≤300＋雙 schema＋paid_unlocks；假簽名不結算（本機無 CDP secret 回 502 facilitator_unavailable，無收據）；KV mock 計數 free/quote 正確、無 settled 誤計；MCP 免費工具帶欄位；/earn、/airdrop 200。
+- 部署未完成：KV staging 分段包在 .scratch/buyer-guide/（chunk0–3.json、final.json，key staging:buyer-guide-20261225）。chunk0、chunk1 已上傳成功（使用者核准），chunk2 核准卡逾時未執行，chunk3 與 final 未送。線上仍為 0.15.2 舊版。下一步：使用者在場時重送 chunk2、chunk3、final（核准卡跳立刻喊點允許），部署後線上驗證免費欄位／402 描述／計數器讀數，再刪 staging chunk（final 內含刪除）並同步 README。
+
+## 2026-12-25 免費額度未被使用診斷
+- 回購者 0x35fe…c030 未用 20 次免費額度：額度 12-25 05:38 才上線、空投 memo 未提、說明只在 gmemo/check 與 llms.txt、兌換需改呼叫加 credit_wallet、schema/MCP 無此參數、x402 自動付費客戶端不讀 402 文字。
+- 改法：額度自動套用（驗證簽名不結算、扣額度回完整版，買家零改變）＋付費回應 loyalty 區塊＋402/schema 補 credit_wallet＋額度改總值池＋折扣說法統一。報告：free-credit-why-unused-2026-12-25.md。尚未實作，部署需核准。
+
+## 2026-12-25 新客可空投名單查核（11:54 台北）
+- 外部付款者仍 3 位（0xc9c7…1670、0x35fe…c030、0xa1d1…1978），共 4 筆 0.008 USDC；第 4 筆為 0x35fe…c030 於 10:37 回購，非新客。三位皆已領 88,888 GMEMO＋20 次免費額度。
+- 11:32/11:35 兩筆批次轉帳（0.017886/0.023673 USDC）金額對不上店價、非 x402 結算形狀，標無法判定，不列空投對象。
+- CDP Bazaar merchant 實查仍 8 資源、prediction 5 calls/4 payers（未反映回購）；空投表單先前查核 0 人（KV 未即時重查）。目前可空投新客 = 0。
+- 下一位新外部付款者出現時：每日 external-payment-watch 會通知，備 88,888 一鍵頁待使用者一次確認；69 個 Bazaar 商家錢包維持 opt-in、不直接送。
+
+## 2026-12-25 獲客更多方向研究
+- 使用者問獲客有沒有更好想法/更多方向。報告 acquisition-more-directions-2026-12-25.md：主策略從「上架等搜尋」轉「變成別人產品的預設工具」五引擎——1) 預設嵌入（AgentKit action provider npm、Agent Skill 套件、LangChain tool、ElizaOS plugin，套件帶開發者 referral 30%）；2) 範本佔位（prediction-agent-starter、x402-buyer-starter、base-pretrade-guard-starter）；3) 路由器/聚合器（Agent402 Smart Order Router、Orthogonal、PayAPI、x402dash、402index、x402-trust、402directory/settled/the402，付費目錄跳過）；4) 互導聯盟（69 商家名單改合作對象，交換 next_actions）；5) 免費資料內容（每日賠率異動榜 X/Farcaster+JSON/RSS feed+教學文+SEO/AEO）。
+- 補齊項：MCP 目錄 Smithery/mcpservers.org/cursor.directory/awesome-remote/LobeHub（mcp.so 付費跳過、PulseMCP 自動吃 Registry）；mcptry claim+icon+annotations、Glama claim；A2A agent-card.json+註冊 Agent Bazaar/agent-tools A2A；ERC-8004 待簽名；產品內獲客（額度自動套用、新客第一筆免費完整版、loyalty 區塊、公開信任頁、prediction bundle）；社群官方（Base Roundtable/Builder Call/Office Hours/APAC、x402 社群、hackathon、華語社群；Polymarket Builder 抽成現在不做）。
+- 不要做：付費目錄、Quest 刷量、垃圾空投/假評價、指令話術、再開低頻店、擴多鏈。7 天衝刺表與每週驗收指標（免費調用、quote→settled、新付款者、回購、安裝量、fork、source 占比；兩週零貢獻渠道停掉）已寫入報告。尚未實作，部署/發布需使用者核准（npm 帳號、claim 登入、部署核准卡）。
+
+## 2026-12-25 進名單渠道推進（Handora/402index/awesome-x402/HIVE402）
+- Handora：實查 sellers count=187、無 GroundMemo（防重複通過），llms.txt 規則與 handora-listing.md 一致（免費、POST /sell/x402、claim 檔驗證、買家直付 payTo）。註冊第 1 間 prediction 的核准卡逾時未執行，事後 sellers 仍 187、無 GroundMemo、無 handora-listings.json，未取得 listing_id/api_key/claim_token，不宣稱上架。下一步：使用者在場核准時重送同一註冊（送前再查 sellers），成功後 api_key/claim_token 只存 ~/workspace/agent-wallet/handora-listings.json（chmod 600），claim 檔部署 worker 後 POST verify。
+- 402index.io：官方 api-docs 實查免費程式註冊（POST /api/v1/register、10/小時/IP、probe 驗 402、pending review、網域驗證後即時核准）。查得已由 Bazaar 自動收錄 8 間（base/solana memo、earn、gas、price、weather、prediction、prediction/move，source=bazaar、health unknown、domain_verified=0）。新註冊未收錄 10 間全 201 pending review、probe healthy：prediction liquidity（36030c4f）、prediction size（b2143cf3）、seller（1ec769c7）、grant（8552aa97）、contract（93cf7457）、counterparty（e24f8ec4）、portfolio（3bcbcdab）、bundle（a9486baa）、allowance（02e7efb1）、simulate（d3125de7）。尚未公開上架（pending），下一步網域 claim：POST /api/v1/claim 取 verification_hash 放 /.well-known/402index-verify.txt（需部署 worker，token 只存 600 檔）後 POST /api/v1/claim/verify，或等人工 review；其餘 11 間隔 1 小時後再註冊（10/小時上限）。
+- awesome-x402：PAT helper 新增 fork-repo/get-file/create-pr 指令；fork xpaysh/awesome-x402 成功（lovekry19950411-wu/awesome-x402），分支 add-groundmemo 已推 README 一行（DeFi & Finance 尾端，29 間/外部付費 0.008/PayAI 29/29 誠實文案，commit ea0475b1）。建立 PR 被 PAT 擋 403 Resource not accessible by personal access token（fine-grained token 無 upstream pulls 權限），依指示不重試。下一步：瀏覽器登入 GitHub 開 compare 頁送 PR（main...lovekry19950411-wu:add-groundmemo），PR 內文備在 awesome-x402-submission.md。
+- HIVE402：prediction 已上（父代理背景），其餘 9 間未上；MCP 曾 403 browser_signature_banned 明示 Do not retry，未走 MCP、未繞。清單在 hive402-listing.md 第 2–10 間，下一步父代理真人瀏覽器開 https://hive402.scriptmasterlabs.com/apply 逐間貼付費 URL（勿勾 OMNIGATE、維持 direct 0%），驗證 listing/probe/payTo 後才宣稱。
+- 未花錢；未宣稱任何未驗證上架。
+
+## 2026-12-25 自動套用額度實作（本機完成，部署卡核准逾時）+ 進名單
+- 使用者拍板「做」自動套用＋進名單。worker 0.15.4（sha256 234bc013…c141a，含先前買家引導 0.15.3 描述瘦身/paid_unlocks/流程總價/漏斗計數器，一次部署超集）：executePaid 在 facilitator verify 通過、資料建好後、settle 前檢查 payer（驗證過的授權身分，冒用不了）——額度名單內＋剩餘>0＋持幣>=10,000＋US$0.002 五間（gas/price/weather/prediction/prediction_move）就扣 1 次額度、不結算不收費、回完整版，payment.method=gmemo_free_credit、settled:false、相容收據形狀＋X-GMEMO-CREDIT header（漏斗計 credit 不計 settled），payid 快取防重扣。買家行為零改變。
+- 付費/額度回應加 loyalty 區塊：剩餘次數、自動套用說明、?ref=<payer> 30% 轉介連結與查帳網址。402 加機器可讀 free_credit（auto_apply/條件/查剩餘/opt-in）；雙 schema queryParams 補選填 credit_wallet（legacy 手動路徑保留）+ref。gmemo/check 加 discount_status=not_active_until_liquidity 統一說法（折扣未真扣、現行好處是免費額度），how_to_use/llms 改自動套用說明。
+- 新客自動進名單：首次外部結算付款者（非自付、非首批 3 人）自動寫 KV airdrop_candidate:<wallet>（first_seen/kind/tx，pending_airdrop_review），loyalty 回 recorded；之後空投審核不用手撈鏈上紀錄。市場 claim 檔路由 /.well-known/402index-verify.txt 與 /.well-known/a2a-marketplace-claim.txt 改讀 KV（claim:402index/claim:handora），放 token 不用重新部署。
+- 本機 mock 驗證全過：未付 402 帶 free_credit+schema；合格 payer 簽名回 200 扣額度 20→19→18、settle 呼叫 0 次；新 payer 照常 settle 1 次＋candidate 入 KV；假簽名 402 不扣額度；gmemo/check discount_status/剩餘正確；openapi 0.15.4；free gas 200；llms 含 auto-applied。
+- 部署未完成：分段包 .scratch/auto-credit/（chunk0-3+final，key staging:auto-credit-20261225，final 含 secrets 前後檢查+sha 驗證+刪 staging 與舊 buyer-guide chunk）。chunk0 核准卡逾時未執行，依規則未自行重試。線上仍 0.15.2。下一步：使用者在場盯卡時依序送 chunk0→1→2→3→final（5 張卡），部署後線上驗證 openapi 0.15.4、402 free_credit、假簽名不結算、gmemo/check、claim 檔 404、gas/earn/airdrop 200；真自動套用驗收等三位持有者下一筆（不燒他們額度做測試）。
+- 進名單（子代理，詳見其回報）：402index.io 已自動收錄 8 間＋新註冊 10 間 pending review（probe healthy，公開搜尋未公開、不宣稱上架；claim 網域驗證可即時核准，token 放 KV claim:402index 後 verify；其餘 11 間隔 1 小時再註冊）。awesome-x402 fork+分支 add-groundmemo commit ea0475b1 完成，PR 卡 PAT 403，待瀏覽器開 compare 連結送出。Handora sellers 187 無 GroundMemo，註冊核准逾時未上架，待在場重送。HIVE402 其餘 9 間待瀏覽器逐間貼（MCP 403 不重試）。
+
+- 2026-12-25 14:57 技能套件公開上架：GitHub 公開 repo lovekry19950411-wu/groundmemo-prediction-skill（README＋skills/groundmemo-prediction/SKILL.md＋MIT LICENSE，3 commits，private=false 已驗證）。技能目錄尚未爬到，不宣稱已收錄；兩週看安裝量／調用。
+
+## 2026-12-25 升級三步：部署＋嵌入＋範本完成
+- 部署：使用者在場核准 5 張卡（chunk0-3+final），groundmemo-muse 0.15.4 上線（sha256 234bc013…c141a，三 secrets 保留）。線上驗證：openapi 0.15.4、gas/prediction 免費 200（paid_price_usd 0.002、flow_total_usd 0.019）、prediction 付費裸路徑 402 帶 free_credit auto_apply、gmemo/check 餘額 88,888/額度 remaining 20、/earn 200、/api/track 漏斗計數已啟動（gas free 1、prediction free 1/quote 1）。真自動套用驗收等三位持有者下一筆，不燒額度測試。
+- 嵌入：公開 repo lovekry19950411-wu/groundmemo-agentkit-provider（README+package.json+src/index.js+MIT，4 commits，private=false 驗證）。6 個 AgentKit-style actions（prediction odds/move/liquidity/size、gas、seller check），免費預覽免錢包、付費需買家自帶 x402 fetch、ref 抽 30%。本機實測 actions 清單、gas free、odds 5 markets/paid 0.002/flow 0.019。npm 發布需使用者 npm 帳號，尚未上 npm，不宣稱。
+- 範本：公開 repo lovekry19950411-wu/prediction-agent-starter（README+package.json+src/agent.js+MIT，4 commits）。零依賴 `npm start` 跑 odds→move→liquidity→size 免費流程，本機實測 bitcoin 5 markets、liquidity thin、size pass、成本表總 US$0.019。
+- 誠實邊界：做好/公開不等於有人裝或 fork；兩週看安裝/fork/免費調用/新付款者，沒動靜換入口。
+
+## 2026-12-25 技能多市場發布
+- 自家 repo lovekry19950411-wu/groundmemo-prediction-skill 新增 .claude-plugin/marketplace.json（marketplace 名 groundmemo，plugin groundmemo-prediction@groundmemo，strict:false+skills 陣列，照 anthropics/skills 形狀；commit c543346）＋ README 安裝指令（npx skills add / plugin marketplace add；commit f17face）。公開驗證 private=false、marketplace.json 讀回正常。skills.sh 無投稿表單、靠安裝 telemetry 收錄，搜尋尚未見到，不宣稱已收錄。
+- ComposioHQ/awesome-claude-skills：照 CONTRIBUTING.md 備好 groundmemo-prediction/SKILL.md（模板版：When to Use/範例/Tips，免費先行、付費選配揭露、無 referral 推銷）＋ README Data & Analysis 字母序一行。fork lovekry19950411-wu/awesome-claude-skills、分支 add-groundmemo-prediction 兩 commit（f7297ca、226d741）完成；create_pull_request 被 GitHub App 403 Resource not accessible by integration 擋下，PR 未建立、未重試。待使用者瀏覽器開 compare 連結送出（標題 Add GroundMemo Prediction skill，內文 groundmemo-build/skill-multi-publish/composio-pr-body.md）。
+- ClawHub：需本人 GitHub 帳號 clawhub login 後 publish（slug groundmemo-prediction、v1.0.0），本環境無 CLI/登入，未發布；BytesAgain 搜尋未見，待 ClawHub/GitHub 索引後再查。anthropics/skills（官方範例無投稿流程）、daymade（CONTRIBUTING 明說不收新技能）、obra（策展無投稿流程）、travisvn（非推廣+約10 stars+AI 投稿過濾）皆查證後跳過，不亂送 PR。明細：skill-multi-publish/README.md。
+
+## 2026-12-25 Bazaar 逐間檢查清單
+- CDP merchant total=8/29（prediction 7呼叫/5付款者，已反映回購）；29/29 裸路徑 402＋雙 schema＋描述198–298字。未索引21間待結算核准，總成本 US$0.225 自付，尚未執行。清單 bazaar-index-checklist-2026-12-25.md。
+
+## 2026-12-25 Bazaar 未索引 21 間結算完成（使用者核准 US$0.225）
+- 代理錢包自付 21/21 全結算（非收入），總額 US$0.225，餘額 0.647→0.422 USDC，每筆 bazaar processing。momentum/watchlist 首試 DexScreener 429 回 502 未收費、重試成功。tx 全表與腳本 settle21.mjs 見 bazaar-index-checklist-2026-12-25.md。
+- CDP merchant 結算後約 8 分鐘內仍 total=8/29，未擴增，不宣稱已索引；隔日再查同步（PayAI 已 29/29）。
+
+## 2026-12-25 買家教學舊錢包入口檢查
+- 查證：worker/llms/openapi、技能/AgentKit/範本/主 repo README 皆無 Payments MCP/awal/Agentic Wallet 舊入口（grep 命中皆 withdrawal 子字串）；教學原本只有通用 x402 簽名流程、沒寫錢包入口。
+- 官方文件（docs.cdp.coinbase.com Wallet MCP，2026-12-25 查）：舊 Agentic Wallet/Payments MCP 與 awal CLI 退場，2027-01-15 前提走資金；Wallet MCP（wallet-mcp.coinbase.com）是不同錢包、資金不自動搬、舊限額不沿用。
+- 本機改好 0.15.5（sha256 c6f09619…fdd66，748,395 bytes，node --check 過）：llms.txt How to pay 後加 Buyer wallet entry 段（新入口＋退場警告＋任何 x402 Base USDC 錢包皆可）。部署包 .scratch/wallet-mcp/（chunk0-3+final，key staging:wallet-mcp-20261225）。線上仍 0.15.4，待使用者在場核准 5 張卡部署後驗證 llms/openapi 0.15.5。
+
+## 2026-12-25 Polymarket Builder 抽成評估
+- 官方規則查證（docs.polymarket.com，fees 頁 Updated 2026-11-12）：builder code 帶進簽名訂單、成交才抽，taker 上限 1%、maker 0.5%，疊加平台費；每日撥付、最低 US$0.10；Polymarket 可撤銷 automated/self-referred 等非真實交易抽成。geoblock 文件（Updated 2026-11-24）Taiwan 為 close-only（網站+API）。
+- 結論：有條件做「檢查→未簽名訂單參數包（帶 builderCode+費用揭露）→用戶自簽」過路費形狀，建議起步 taker 0.30%/maker 0% 不收滿；但先過資格門檻——使用者本人到 polymarket.com Settings→Builders 看能否建 profile 取得 code，不用 VPN 繞。資格不過就停、維持賣檢查。評估全文 polymarket-builder-fee-eval-2026-12-25.md。未註冊、未下單、未花錢。
+- 部署進度更新（2026-12-25 晚）：chunk0、chunk1、chunk2 已核准上傳成功；chunk3 核准逾時未執行，final 未送。線上仍 0.15.4。使用者在場說重送後，只送 chunk3＋final 兩張卡，部署後驗證 llms 含 wallet-mcp、openapi 0.15.5、gas 免費 200、付費裸路徑 402。
+- 2026-12-25 22:08 重送 chunk3：核准已通過，但 Cloudflare KV PUT 回 429 code 10048（free usage limit for today），chunk3 未上傳、final 未送，線上仍 0.15.4。依 429 規則本輪停手不重試；待額度重置後只送 chunk3＋final，再驗證 llms wallet-mcp／openapi 0.15.5／gas 200／付費裸路徑 402。
+
+## 2026-12-25 免費擴大配套研究（取代沒額度、不重複）
+- 使用者問免費擴大機會：取代現有沒額度、不用重複、接下去配套。報告 free-expansion-no-quota-2026-12-25.md。
+- 根因：KV 免費寫入 1,000/日（台灣早上8點重置），部署 staging＋漏斗計數器＋帳本＋tracker 共搶額度。
+- 配套優先序：1) GitHub Actions+Wrangler 部署（公開repo免費，不吃KV、免核准卡；需使用者一次把最小權限 Cloudflare token 放 GitHub Secrets，不進聊天）或 Workers Builds 二選一；2) 新管道部署 0.15.5；3) 計數器/帳本/airdrop/referral/額度搬 D1（寫100,000/日，100倍，搬完逐筆對帳3人各20次），KV只留claim/設定；4) GitHub Pages 靜態門面（llms/openapi/agent-card/信任頁，付費仍只主店）+jsDelivr鏡像；5) Actions 每日賠率異動榜+Bazaar/健康檢查；6) Deno/Vercel 唯讀備援鏡像可選（不上架第二付費host，避免分散allowlist）。
+- 不做：第二payTo分店、付費端點複製多host、付費升級、多帳號輪替額度。尚未實作，等使用者拍板（尤其 token 一步）。
+
+## 2026-12-25 免費配套第3件：計數器/帳本搬 D1 程式備好（未部署）
+- 盤點 TRACKER KV 全部用途：funnel 計數、tracker count/since、credit 額度、ref referral、airdrop entry+3 索引 key、airdrop_candidate、payid 快取（TTL900）搬 D1；claim:402index/handora 留 KV；staging 部署 chunk 由 GitHub Actions 取代不搬。
+- 新增 d1/schema.sql（counters/tracker_events/meta/referral_ledger/credit_ledger/airdrop_entries/airdrop_candidates/payid_cache；帳本 typed 欄位+data 原 JSON 形狀、airdrop UNIQUE 去重、payid expires_at 明確過期），真 SQLite 驗 schema/UPSERT/UNIQUE 過。
+- worker.js 0.15.5→0.15.6（sha256 2abfef5e…e641，756,328 bytes，含未上線的 wallet 入口+D1；原檔備份 .scratch/worker-before-d1-0.15.5.js）：加 storage adapter，env.DB 存在走 D1、否則全 fallback 原 KV 行為（部署後沒綁 DB 也不壞、拿掉綁定即回滾）；計數器/tracker 改 D1 原子 UPSERT 解 RMW race；帳本/payid/airdrop 改 D1 讀寫保留 JSON 形狀；claim 維持 KV；綁 DB 不雙寫 KV（DB 失敗 best-effort 降級，故先套 schema 再綁）。
+- 本機 mock 驗證 d1/test-adapter.mjs 41 項全過（假 D1+假 KV）：funnel 計數加總、tracker、credit 20→19（D1 與 KV fallback 皆）、referral 記帳累計+自推排除、payid 回播+過期刪除、airdrop 去重 409（wallet/email）、candidate 只記一次、fallback 時 KV key/JSON/TTL 形狀不變；node --check 過。實測 KV 同 tick 計數 race 只進 1（舊行為），D1 正確。
+- 搬移對帳方案 d1/migration-plan.md：先部署 0.15.6 不綁 DB → wrangler d1 create groundmemo-ledger → 套 schema → 一次性搬移（credit/ref/airdrop/funnel/count/since，不搬 payid/claim/staging）+逐筆對帳（3 人額度以搬移當下 KV 實讀為準、總 remaining=60−總 used）→ 綁 DB（binding 名 DB）翻轉 → 驗 /api/track storage=d1+gmemo/check → 補查 delta。選短停機窗不雙寫（雙寫吃 KV 額度+split-brain）；回滾=拿掉 DB 綁定，但翻轉後 D1 新帳本須先反向匯回 KV。
+- 誠實邊界：未部署、未建 D1、未讀寫線上 KV（額度已爆）；線上仍 0.15.4+KV。下一步等 GitHub Actions 管道+使用者 token 後照 migration-plan 執行。附帶發現（未改，超出本件範圍）：referral 公式 Math.round(price*30)/100 對 US$0.002 店 accrued=0，低價店轉介實際不累計，待另行拍板修。
+
+## 2026-12-25 免費配套第4+5件：GitHub Pages 門面 + Actions 每日異動榜（地基不動）
+- 使用者拍板做 free-expansion 報告第4+5件。主店 Worker/29間/payTo/allowlist 全不動；付費入口仍只有 workers.dev 一個，Pages 只做靜態門面、連結全指回主店。
+- 重要實查：CDP Bazaar merchant total 已從 8 同步到 **29/29**（2026-12-25 晚實查 pagination.total=29；21間首筆結算後隔數小時同步）。PayAI 29/29 照舊。門面/README 誠實數字已用新值，並註明當天稍早是 8/29。
+- 門面檔推上主 repo main/docs/（repo 原無 docs/、Pages 未啟用，選 main/docs 最不打擾）：index.html（29店清單/價格/免費先試/x402怎麼付/Wallet MCP 新入口+舊 Agentic Wallet/Payments MCP/awal 2027-01-15 退場警告/MCP 31工具+Registry 0.7.0/技能/AgentKit/範本連結/誠實小數字：外部付費4筆0.008、PayAI 29/29、CDP 29/29、GMEMO 已鑄1億無池不承諾收益）、llms.txt 鏡像（0.15.4，附鏡像註記）、openapi.json 鏡像（線上現行版155,223 bytes）、agent-card.json（A2A形狀，29 skills 輸入格式寫死：free/paid endpoint+價格+付款方式）、.nojekyll。本地副本 pages-site/。逐檔小步 commit（index 6d7d98c 起至 README fa85443）。
+- Pages 啟用卡 PAT 權限：helper 新增 get-pages/enable-pages 指令，GET 回404（未啟用）、POST enable 回403 Resource not accessible by personal access token（fine-grained token 無 Pages 權限），依規則不重試。待使用者一步：https://github.com/lovekry19950411-wu/groundmemo/settings/pages → Branch 選 main、資料夾選 /docs → Save。啟用前 https://lovekry19950411-wu.github.io/groundmemo/ 為404，啟用後應200（門面/daily/feed 全在 docs/ 下）。
+- 每日榜：scripts/daily-board.mjs（Node零依賴）+ .github/workflows/daily-board.yml（cron 01:17 UTC=09:17台北 + workflow_dispatch，permissions contents:write，concurrency 防重疊，只打免費端點、間隔500ms、板子<3筆就 exit 1 不寫檔不 commit）。產出 docs/daily.json + docs/daily/index.html + docs/feed.xml（RSS），有變更才 commit 回 main。
+- 本機實跑驗證（2026-12-25晚）：異動榜14筆真數字（榜首 will-trump-veto-the-chip-export-bill 24h -59.5pp、implied 9%；variational -37.8pp；bitcoin-above-48k +30.25pp）、Bazaar total=29、29店免費端點健康 29/29 全200。首份產出已 commit 進 docs/。
+- workflow 手動觸發驗證卡 PAT（dispatch 回403，無 Actions 權限，不重試）；排程本身不受 PAT 影響，明早09:17台北首跑。使用者也可在 Actions 頁手動 Run workflow 先驗一次。
+- jsDelivr 鏡像已寫進門面與 README 並實查200：cdn.jsdelivr.net/gh/lovekry19950411-wu/groundmemo@main/docs/{openapi.json,llms.txt,agent-card.json,daily.json,index.html}。
+- README 小步同步：25→29間（補26-29列）、誠實狀態改4筆0.008+雙目錄29/29、GMEMO 改已鑄1億無池、Discovery 加 Pages/每日榜/jsDelivr 連結。
+- 誠實邊界：門面/每日榜是發現面與內容配套，不保證帶來買家；Pages 未啟用前門面網址404（jsDelivr 與 GitHub repo 內檔案已可讀）；每日榜首跑排程未驗證（本機同腳本已驗證真資料）；鏡像檔需隨主店版本手動同步（llms/openapi/agent-card），每日榜三檔由 Actions 自動更新。
+
+## 2026-12-25 免費配套第1件：GitHub Actions+Wrangler 部署管道備好（卡使用者 token 一步）
+- repo 實查：main 原有 worker/worker.js 是舊版 0.12.0、無 wrangler.toml、workflow 只有 publish-mcp（後另有 daily-board）。Cloudflare 唯讀查 groundmemo-muse：compatibility_date 2026-01-01、無 flags、綁定 TRACKER KV（groundmemo-muse-tracker，id 605e5468830f47a18e62469868edea89）＋三 secret 名稱 CDP_API_KEY_ID/CDP_API_KEY_SECRET/ALCHEMY_API_KEY（只看名稱未讀值）、無 plain_text vars。
+- 小步推 main 三 commit：3b0b034 同步 worker/worker.js 至本機現行版（任務原定 0.15.5，執行時本機已被第3件 D1 工作升到 0.15.6，sha256 2abfef5e…e641、756,328 bytes，含 wallet 入口＋D1 adapter 未綁 DB 時 fallback KV；不降版）；059daf9 新增 worker/wrangler.toml（name=groundmemo-muse、main=worker.js、compat 2026-01-01、workers_dev=true、keep_vars=true、TRACKER 綁定真 id、[secrets] required 只寫三名稱不寫值，Wrangler 部署不刪 secret、缺 secret 會擋部署）；3b16a59 新增 .github/workflows/deploy-worker.yml。
+- workflow 設計：push main 且 worker/worker.js、worker/wrangler.toml 或 workflow 本身變更，或 workflow_dispatch 手動觸發；無 pull_request 觸發（fork PR 不部署、不碰 secrets），job 再加 repo+main 雙重條件，permissions contents:read，concurrency 防同時部署。Secrets（CLOUDFLARE_API_TOKEN＋CLOUDFLARE_ACCOUNT_ID）未設定時 gate 步驟綠燈跳過部署並留 notice、不報紅；設定後 cloudflare/wrangler-action@v4 deploy --config worker/wrangler.toml，部署後 curl 驗證線上 openapi 版本＝worker.js 版本（錨定 title GroundMemo 下一行擷取，已修正初版誤抓範例版本號）＋免費 gas 200，不過 run 變紅。
+- 驗證：本機 TOML/YAML 解析、workflow 內 bash -n、gate 空 secrets 乾跑、node --check 全過；repo 三檔讀回與本機一致（worker sha 相符）。推 workflow 觸發的 run 51800613866 已完成 success：gate 與 syntax-check 成功、Deploy 與 Verify 兩步 skipped，證明未放 token 前不部署不報紅。
+- 使用者一步說明：deploy-github-actions-setup.md（中文白話、各格分開）：Cloudflare 建 token 定位網址 https://dash.cloudflare.com/?to=/:account/api-tokens 選 Edit Cloudflare Workers 模板、Account resources 只選自己帳號；GitHub Secrets 定位網址 https://github.com/lovekry19950411-wu/groundmemo/settings/secrets/actions 填 CLOUDFLARE_API_TOKEN 與 CLOUDFLARE_ACCOUNT_ID（Account ID 在 Workers & Pages 頁右欄）；token 不進聊天。
+- 誠實邊界：尚未真部署，線上仍 0.15.4；使用者放好兩格 Secrets 後觸發首次部署，驗證 openapi 0.15.6＋gas 200＋三 secret 保留，才算管道打通。地基未動：只動 groundmemo-muse 相關 repo 檔，Cloudflare 其他資源未碰、未花錢。
+
+## 2026-12-26 Grok Bot 新增內容審閱、合併與備份
+- 使用者指示看其他 AI 在 Git 新增的內容、與現有版本合併、有問題提出、其他存檔備份。找到 groundmemo repo 兩條 Grok Bot 分支（皆從 main 3b16a59 開出、無衝突）：grok-bot/viral-growth-spec（e1d2d3d，只新增 grok-bot/ 三份文件：HANDOFF、GMEMO_VIRAL_SPEC、X_GROWTH_PACK_2026-12-25）與 grok-bot/ui-redesign（58af322，只改 docs/index.html 紫金多代理 pipeline 門面 v2，模擬標示清楚、Live Free Check 打真 worker）。
+- 合併：兩分支已 merge 進 main（4616093、2ab5dc5），分支保留不刪＋備份 tag backup/grok-viral-2026-12-26、backup/grok-ui-2026-12-26；本機備份 groundmemo-build/grok-bot-review-2026-12-26/（backup 原檔＋merged 修正版＋MANIFEST sha256）。審閱報告 grok-bot/REVIEW-2026-12-26.md 已推 main（afe0077）。Pages build success（run 51831592322），新門面發布中（CDN 可能延遲數分鐘）；Deploy Worker run success 為 Secrets 未放的綠燈跳過，線上仍 0.15.4。
+- 門面合併修正（8a744a4）：推薦試算預設 500→10 次/日（與外部付費總共 4 筆的現況對齊）、移除 Google Fonts 外部依賴改系統字體、補回 GMEMO 查幣/opt-in 空投/jsDelivr 鏡像連結。JS 語法檢查通過。
+- 真 bug 已修（29726ed，worker 0.15.7，未部署）：推薦 30% 公式 Math.round(price*30)/100 把 US$0.002/0.01/0.005 店累計成 0、US$0.05 店累計 0.02（40% 非 30%）。改 Math.round(price*30*10000)/1e6（0.002→0.0006、0.05→0.015），D1 mock 42 項全過（含新增低價累計檢查，舊測試期望已更正）。部署前對外推廣 30% 仍是舊行為，先部署再推廣；部署等使用者放 GitHub Secrets Cloudflare token 或 KV 額度台北早上 8 點重置。
+- 規格問題（存檔未實作，詳見 REVIEW）：40% 升級/被推薦者 5 次額度/holder 優惠待使用者拍板；next_step_chain 接 Base gas/simulate 與 Polymarket 路徑不一致不建議；推薦 metadata 不要塞滿 31 工具描述與每個免費回應（精簡版：initialize 一句＋full_check ref＋402 精簡物件）；starter 每小時 setInterval 範例不照抄；規格 §0 prediction 最後付費時間 07:17 UTC 與第 4 筆外部付款（台北 10:37）對不上、回購店名未定案，待查 Bazaar/鏈上；X 手冊可用、發布前換當天榜單與重查數字。
+
+## 2026-12-26 互導聯盟 10 家提案包（未寄送）
+- 依 acquisition 方向6，從 69 商家名單挑 10 家互補（排除 gas/token-risk 直接競品）：AgentSearch（17/185）、CyberWareX（13/79）、Agent402（2/58，router）、Glyphcall/Agent Data Tools（19/2384）、XSI-AI（2/34）、WalletLens（4/6）、Solana Wallet Intel（4/5）、APEX market-search（3/11）、Library MCP（5/8）、SiteCheck swap-to-usdc（4/8）。備選 price-watch/anywaypossible/agentsvc。
+- 公開聯絡方式實查：前 5 家有 email（AgentSearchhq@gmail.com、x402@cyberwarex.com、help@agent402.tools、support@glyphcall.com、bilal@xsi-ai.com）＋GitHub/X；WalletLens/Solana/APEX 只有 GitHub/Glama/A2A 部分聯絡；Library（repo 據目錄回報已刪除/轉私人）與 SiteCheck 查無可靠聯絡，擱置不猜。
+- 每家英文短提案存 mutual-referral-10-2026-12-26.md：互導流程、我們給的 next_action 位置、對方給什麼、免費試連結；誠實寫 referral 30% 累計修復在 0.15.7 未部署、線上 0.15.4 低價店累計 0，先只做 next_actions、部署驗證後才啟用 ?ref= 累計；外部付費 4 筆 0.008 USDC 照實寫。
+- 我們端規格（未部署 worker）：partner entry 只放回應 next_actions 尾端、最多 1 個、context-gated、third_party 標示、不擠 description 300 字、不帶使用者資料、source=partner:<slug> 計漏斗、兩週無成效下架；附範例 JSON 與放置對照表。
+- 未寄信/未發文/未花錢。下一步：先部署 0.15.7 再寄最佳；寄送需父代理/使用者核准後用 @OpenBotHQ 或正式信箱逐家寄（一天 2-3 家不群發），順序照文件；同意一家照規格加一家 entry。
+
+## 2026-12-26 渠道推進（channels-push-2026-12-26.md）
+- 唯讀實查新發現（免重送）：Agent402 已自動收錄且 routable（health 1、toolCount 82、paid 53，Bazaar 自動發現）；402index 公開面已擴到 21/29 間（source=bazaar，原「其餘 11 間再註冊」不需再送），公開缺 8 間＝seller/grant/contract/counterparty/portfolio/bundle/allowance/simulate（2026-12-25 自註冊 pending 中，等 review 或網域 claim 加速，claim 檔路由讀 KV claim:402index）；x402-trust 已有 24/29 間（grade C 60.7、未 verified），缺 seller/package/sign/simulate/allowance 5 間可免費表單補送（勿按 removal，會永久 blocklist）。
+- 本輪寫入：Agent402 重新註冊 POST 核准卡逾時未執行、未重試（已 routable，非必要）。其餘對外寫入未逐一觸發逾時卡，文案全備在 channels-push-2026-12-26.md，等使用者在場一次送。
+- 還沒進：PayAPI Market（search count 0；免費 0% 抽成、POST /api/agent/submit-listing、canary 自費 ≤US$0.05、workers.dev 可接受；需確認 contact email 後送前 10 間）；x402dash 免費查詢 504/空、收錄狀態未驗證（註冊免費 5/小時，先查再送）；Orthogonal 模式不合（代呼叫+API key+Stripe 撥款，非 x402 直結算，需使用者決策，子代理不代建帳號）；MCP 目錄 Smithery/mcpservers.org（Free 版，Premium US$39 跳過）/cursor.directory/LobeHub 皆需本人登入，awesome-remote-mcp-servers 需先在門面放 Glama 連結+star+PR（PAT 預期 403 走瀏覽器 compare），逐欄文案已備。
+- 未花錢、未動 Cloudflare、Handora/HIVE402 未重試。
+
+## 2026-12-26 GMEMO 發放加速方案（表單實查 0 人）
+- 實查：/airdrop 200；TRACKER KV 唯讀計數 airdrop:entry=0 人、airdrop_candidate=0 人（只數 key 未讀內容）。已發 266,664（池 0.53%），慢因沒人進門：金額未寫、七步摩擦、填完無即時回報、曝光只有一則 X 文、無批次截止。
+- 方案 gmemo-distribution-accelerate-2026-12-26.md 三層：1) 免部署——門面首屏 claim 區塊（現只頁尾）、主 repo+skill/AgentKit/starter README 入口、每日榜 daily.json/feed 尾帶 claim、X 日更固定一行、69 商家主動邀請 opt-in（不送幣）；推薦 30% 主推等 0.15.7 部署（線上低價店累計仍 0）。2) 需部署打包——表單簡化（錢包+身分必填、信箱/轉發證明選填）、即時資格檢查/公開計數、付款者快速通道一鍵批次頁通用化、傳下去解鎖、額度改總值池、D1 先行。3) 待拍板——分級金額（建議開發者 88,888/用戶 28,888/社群 8,888）、付費者自動排入下一批（保留一次確認）、自付刷緩解、開發者 endpoint 自動 probe、額度總值池 US$0.10、Grok 5 次額度先做（40%/holder 優惠後議）、每週一批。
+- 英文 X 推文 2 版備好（金額欄待拍板填、no pool/no return、折扣未啟用照實寫），未發，父代理瀏覽器發。未送幣、未花錢。
+
+## 2026-12-26 前端門面免費曝光清單（frontend-exposure-2026-12-26.md）
+- 結論：先補門面素材包（OG/canonical/favicon/JSON-LD、logo 192/240/250、截圖 1270×760、ToS/Privacy、sitemap、Glama 連結、空投分級上首屏）一次解鎖多渠道；再做 Product Hunt（個人帳號滿 1 週）＋Peerlist/DevHunt 人類展示日；Base Ecosystem 目錄等 2027-01-21 滿 30 天＋素材齊才送（落地頁勿以 airdrop 為主軸，該目錄拒 claim 類），Regional Amplification 等大更新，Office Hours 現在可約。
+- 新渠道：x402.eco 目錄 PR（services-endpoints JSON+logo）、Future Tools/Launching Next 免費表單、Fazier 免費需回鏈（待決策）、AlternativeTo 免費但佇列長、DappRadar 免費（含 AI 類）、dev.to 教學文、CDP/Base Discord build log。Show HN 2026-03 起禁 LLM 代寫，須使用者手寫。
+- 卡點：Pages 專案站子路徑放不了根目錄 robots/farcaster.json；Pages 條款定位 showcase，勿在 Pages 加結帳/簽名；SaaSHub 拒免費子網域等自有網域；Uneed 免費佇列到 2027-11、TAAFT/Futurepedia/Toolify/BetaList 付費跳過；Farcaster Mini App 等自有網域；DefiLlama 無 TVL 不符合。
+- 未送出任何申請/發文、未花錢；文案（tagline/Base 200 字/DappRadar 160/PH 500）已備在報告。
+
+## 2026-12-26 未申請補助盤點
+- 報告 grants-unapplied-2026-12-26.md：現在可送＝16VC（最高 US$10k 現金、2027-01-04 截止剩約 9 天可能提早關）、CDP Paymaster（最高 US$15k 額度、卡 Project ID）、Sentient 開源 AI 補助【新】（rolling、申請 US$10k 檔）、Regional Amplification/曝光；差一步＝Base Builder Grant Round 3 仍未開（備 Loom+GTM）、Office Hours 卡 Loom、Ecosystem 目錄等 2027-01-21+ToS/Privacy/logo、Solana convertible rolling、Circle Arc 補助【新】US$10k–100k 需先做 Arc 整合且與專注 Base 衝突待拍板、Colosseum Eternal【新】US$25k（2027-03-20 前開 sprint）、SparkLabs Taiwan【新】US$100k/7% 股權、AWS/Cloudflare/Google 卡帳號或網域信箱；現在不符合＝Prezenti Celo（12/29 截止但要 Celo 部署）、Gitcoin/Optimism/Octant/ESP/x402 Foundation 無開放輪次、Microsoft/NVIDIA/GitHub/Vercel/OpenAI/Anthropic 卡公司或 VC、SIIR（2027-01-27 截止）/SBIR 卡設立公司。未送出任何申請、未花錢。
+
+## 2026-12-26 補助申請包備好（未送出）
+- 產出 grants-submit-pack-2026-12-26.md：四件逐欄英文照貼文案——1)16VC Tally 申請 US$5,000（預算明細加總 5,000、90 天可量測目標、2027-01-04 截止最急）；2)Sentient US$10k grant track（官方入口 sentient.foundation/grants、Typeform form.typeform.com/to/IRj7WaKH 送前須從官方頁確認落點、三開源 repo 清單）；3)CDP Paymaster 逐欄（embedded wallets No、Base Accounts Yes、誠實揭露已申請 Founders Fuel＋Paymaster 尚未整合）；4)Regional Amplification APAC 表單＋Baseposting/Builder Call 文案。
+- 誠實數字全件一致：29 店、CDP+PayAI 29/29、外部付費 4 筆 0.008 USDC、3 人 1 回購；未編造電話/LinkedIn/學歷。
+- 卡點：16VC/Sentient 卡使用者姓名英文拼法確認（及表單必填個資）；CDP 卡使用者給 Project ID（portal.cdp.coinbase.com 專案設定頁，只給 ID 不給 secret）；Regional 卡使用者確認 @OpenBotHQ 發文（每月一次）。未送出任何外部表單、未花錢，父代理用瀏覽器送。
+
+## 2026-12-26 免費曝光送件包（exposure-submit-pack-2026-12-26.md）
+- 逐渠道送件包備好：x402.eco PR、Future Tools、Launching Next、DevHunt、AlternativeTo、DappRadar、dev.to 教學文大綱、X 門面帖（tag @baseposting @buildonbase @CoinbaseDev）、CDP/Base Discord build log、Product Hunt/Peerlist 養號與文案、Fazier 回鏈待決策。每渠道含送出 URL、逐欄英文文案（誠實 29 店/雙 Bazaar 29/29/外部 4 筆 0.008/GMEMO 無池）、本人登入標記與建議順序。
+- x402.eco 已用 GitHub helper 完成 fork（lovekry19950411-wu/x402eco-website）＋分支 add-groundmemo＋groundmemo.json（c23a3cf，讀回一致）＋public/logos/groundmemo.png（616f124，gmemo-256）；PR 未開，父代理瀏覽器開 compare 連結送出（連結在送件包 §1）。
+- 其餘渠道未送出任何表單/發文、未花錢。卡點：截圖 1270×760/OG 圖素材包未備（PH/Peerlist launch 前置）；DevHunt/AlternativeTo/DappRadar/dev.to/Discord/PH/Peerlist 需使用者本人帳號；Fazier 回鏈待決策。
+
+## 2026-12-26 前端門面素材包完成並上線（main/docs）
+- 依 frontend-exposure-2026-12-26.md A1–A6，使用者授權免費工作執行。改前先從 repo 拉 docs/index.html 與本機 pages-site 比對 sha256 一致（Grok 紫金 UI 已同步），只加素材不覆蓋 UI，Builder Code bc_avoov9dz、payTo、空投連結保留。
+- index.html head 新增 canonical、favicon（64px）+apple-touch-icon（logo-192）、OG/Twitter summary_large_image 卡、JSON-LD SoftwareApplication（免費預覽 US$0＋全檢 US$0.002 起、sameAs GitHub/Glama/X）；OG 描述誠實數字：29 店、CDP/PayAI Bazaar 29/29、外部付費 4 筆共 0.008 USDC、非投資建議。
+- docs/og.png 1200×630 品牌圖（紫金門面風格＋GMEMO 金 G 圖示，圖上標示 Brand image · not a screenshot，未冒充截圖）；logo-192/240/250/1024.png 由 gmemo-listing/gmemo-1024.png 縮放（250 版 48.7KB，DappRadar ≤150KB 內）；favicon.png。
+- docs/terms.html＋docs/privacy.html 英文上線：非投資建議、不保管資金/私鑰、不代簽使用者自簽、資料來源降級標明、GMEMO 無池不承諾收益、空投 opt-in 資料用途（只用於資格審核/發放/防重複、可要求刪除）、聯絡 lovekry19950411@gmail.com。
+- docs/sitemap.xml（首頁/daily/terms/privacy）；頁尾加 Glama 連結（https://glama.ai/mcp/connectors/io.github.lovekry19950411-wu/groundmemo，解 awesome-remote-mcp-servers 前置）＋Terms/Privacy 連結。
+- 空投分級上首屏 hero claim 區塊：開發者 88,888／agent 用戶 28,888／社群 8,888 GMEMO，opt-in only、no liquidity pool yet、no promised return，連結主店 /airdrop。
+- 小步 commit 推 main 共 10 個：og 4cb68de、logo192 3e213d6、logo240 769870a、logo250 89f201f、logo1024 4037f0c、favicon 8169576、terms c6162d7、privacy 9f57d62、sitemap 72737f9、index df1917e。
+- 驗證：repo 讀回 6 檔 sha256 與本機一致；Pages build and deployment 對 df1917e success（中間 commit 的 build 被後續取消屬正常）；線上門面與 og/logo×4/favicon/terms/privacy/sitemap 全 200，live HTML 含新 OG/canonical/JSON-LD/分級金額/Glama/Builder Code。
+- 未做：1270×760 真截圖組（Product Hunt gallery）無法真截圖、未假造，待瀏覽器截圖；素材包解鎖的送件（Base 目錄等 2027-01-21 滿 30 天、PH/Peerlist 需本人帳號、x402.eco PR）照 frontend-exposure 清單後續推進。本機副本 pages-site/docs 已同步。
+
+## 2026-12-26 補助送件前置資料已齊（待瀏覽器送出）
+- 使用者已確認英文姓名拼法照護照、並提供 CDP Project ID（值不寫入文件/commit，父代理送表單時填入）。16VC、CDP Paymaster、Sentient 三件逐欄文案在 grants-submit-pack-2026-12-26.md，送出順序 16VC → CDP → Sentient；表單若必填電話/LinkedIn 由使用者本人填，選填留空，不編造。
+- 本子代理無瀏覽器操作權限，未送出任何表單、未花錢；需父代理派瀏覽器任務逐件填送並截成功頁，送出後回填本檔日期與確認畫面。
+
+## Telegram 客服傳呼機器人（2026-12-26，本機完成未上線）
+- 使用者指示 TG 做客服機器人當傳呼機：Muse 在線可代答、訪客找真人就傳呼老闆回應。程式在 `telegram-bot/`（telegram-bot.mjs 零依賴、setup-webhook.mjs、README 中文步驟），測試 6/6 過（FAQ 中英自動答、找真人建工單傳呼、老闆回覆轉發、/online /offline 在線狀態、/close、/announce 發頻道、Muse 管理 API 讀工單代答標 AI assistant、webhook secret 驗證）。
+- 設計：掛現有 Worker `groundmemo-muse` 的 `/telegram/*` 路由，免費；工單存現有 KV `tg:*`（FAQ 不寫入省額度，之後搬 D1）；不問助記詞/私鑰，空投回答揭露無池不承諾收益。
+- 卡老闆本人一步：@BotFather /newbot 建機器人（建議 GroundMemoHQBot），token 直接放 Cloudflare Worker Secret（TELEGRAM_BOT_TOKEN 等 5 個，名稱與位置在 telegram-bot/README.md），不進聊天/repo。放好後 Muse 併入 worker.js 跟 0.15.7 一起部署、跑 setup-webhook、實測傳呼全流程才宣稱上線。未建機器人、未部署、未宣稱上線。
+
+## Telegram 機器人頻道上線（2026-12-26 06:49，部署包備好卡 KV 額度）
+- 使用者已建機器人、token 放 Cloudflare（實查只有 TELEGRAM_BOT_TOKEN）、邀進頻道升管理員，要求名稱/介面/圖像全部上。程式改只靠 token：bootstrap 一次性設 webhook/名稱/簡介/指令/選單、/claim 認領老闆、頻道自動記住+/setchannel、/channelinfo 套頻道名稱簡介頭像、/postwelcome 開台文置頂；測試 7/7。已併入 worker.js 跟 0.15.7 一起（sha256 270c145f…854f）。
+- chunk0 部署回 KV 429 code 10048（免費寫入額度未重置），台北 08:00 後送 .scratch/telegram/ chunk0-3+final＋bootstrap＋health/傳呼實測。機器人頭像需 BotFather /setuserpic 上傳 telegram-bot/bot-profile-logo-1024.png。未上線不宣稱。
+
+## 2026-12-26 部署 0.15.7 + TG 上線
+- KV 寫入額度仍爆（429），改 D1 分段暫存部署；建 D1 `groundmemo-muse-ledger`，套 schema，搬 credit 帳本 2 筆（各剩 20，used 0），無 ref/airdrop 列。
+- TG 狀態改走 D1 meta；部署綁 DB+TRACKER，secrets 保留。線上 openapi 0.15.7、gas 200、付費裸路徑 402、/api/track storage d1。
+- TG bootstrap 成功 bot @groundmemo_bot，health bootstrapped true；owner 未 claim、channel 未知，待使用者 /claim + /setchannel。
+- GitHub main commit 747b26c（worker.js）。
+
+## 2026-12-26 TG 頻道綁定修復（@Memo 綁錯）
+- 根因：使用者頻道「Memo」是私人頻道、沒有公開 @名稱；`/setchannel @Memo` 綁到別人的公開頻道（機器人非管理員），所以 /channelinfo、/postwelcome 全失敗。且機器人是在 webhook bootstrap 前被邀進頻道，my_chat_member 事件被 drop_pending_updates 丟掉，自動記住沒發生。先前叫使用者改頻道名是錯的，不用改。
+- 修復（telegram-bot.mjs + worker.js 同步，測試 8/8）：只用數字頻道 ID 綁定；新增 channel_post/edited_channel_post 捕捉、老闆轉發頻道文捕捉、my_chat_member 只認 administrator；捕捉時驗證機器人是管理員、自動套名稱/簡介/頭像、發開台文置頂、通知老闆；綁定鎖定，別的頻道不能劫持；/setchannel 驗證 type=channel＋機器人管理員才綁、失敗不覆蓋；新增 /fixchannel；失敗訊息帶 Telegram 原始錯誤；health 加 channel_bound_numeric/channel_setup_done。deploy.mjs 補 DB 綁定（舊版部署會弄丟 D1 綁定）。
+- 部署：KV 寫入額度仍 429，改 D1 分段暫存（.scratch/tgfix/）部署成功，secrets 4 個保留，線上 gas 免費 200、付費裸路徑 402。POST /telegram/repair-channel 一次性修復已執行：cleared_bad_channel=true（清掉 @Memo）、webhook 更新含 channel_post、已傳訊息給老闆。
+- 待使用者一步（無法代做：Bot API 沒有列出機器人所在頻道的接口，私人頻道 ID 只能由事件取得）：到 Memo 頻道隨便發一句話，機器人自動綁定＋套設定＋開台文。之後 health channel_bound_numeric=true 才算完成；/announce 即可發頻道。
+
+## 2026-12-26 快速擴散執行（使用者授權，每 25% 回報）
+- 25%：aiagents.org POST /api/submit 送 GroundMemo tool listing，HTTP 202 queued for editorial review（未上線，不宣稱）。
+- 50%：新渠道 YourAITools（youraitools.co/for-agents，免費 0%）送 x402 listing；首送 prediction 路徑少 /check 被 health check 拒（404），以 openapi 實查正確路徑 prediction/{move,liquidity,size}/check/full（裸打皆 402）修正重送 sub_tkuniba2qw，checks passed → pending_review（人工審核，未上線）。
+- 75%：YourAITools 再送 GroundMemo MCP（/mcp，31 tools）sub_tzejm5pbem screening；x402-list.com 實查未收錄，但 workers.dev 送件收 US$1，依不花錢原則跳過。
+- 100%：互導 5 家 email 因 Gmail 未連線未寄；awesome-x402 / x402.eco PR 待瀏覽器 compare 送出（PAT 403 不重試）；PayAPI/x402-trust/x402dash 待父代理在場核准後送（本輪未送）。補助等結果。
+
+## 2026-12-26 上架尾巴免費送件（子代理）
+- x402-trust：唯讀實查 total=31（含 base/solana memo 範例地址重複 2 筆），原缺 seller/package/sign/simulate/allowance 5 間已全數自動收錄，即 29/29，不重送、不按 removal。
+- x402dash：送前 providers?q=groundmemo count=0；免費 POST /v1/register 送 5 間（prediction、prediction/move、prediction/liquidity、prediction/size、gas，皆 /check/full 正確路徑），逐間 HTTP 201 registered+verified=true；送後 providers 實查 endpoint_count=5。免費額度 5/小時已用滿本輪，其餘 24 間隔 1 小時後可再分批送（未送）。
+- PayAPI Market：search count=0（catalogue partial 註記）；官方 llms 明寫 submit-listing 必填 contact_email，屬把個人信箱給第三方，依既有紀錄「未放私人信箱、待使用者決定」未送，標需核准（確認用哪個信箱後一次送前 10 間/urls 批次，文案在 channels-push-2026-12-26.md §1）。
+- Regional Amplification：文案已備（grants-submit-pack-2026-12-26.md §4，數字 29 店/雙目錄 29/29/4 筆 0.008/3 人 1 回購仍一致）；每月限送一次＋需使用者確認 @OpenBotHQ 發文與門面截圖，未送，標需核准/瀏覽器送 Google 表單 https://forms.gle/q852YTA83eUTFyz37 。
+- 402index 公開面仍 21/29（缺 8 pending review）；claim 需寫 KV 驗證檔，標需核准，未動。
+- 付費一律跳過：mcpservers Premium US$39、x402-list workers.dev US$1、Launching Next US$99、DevHunt US$49、Fazier US$29 等皆不選。MCP 目錄（Smithery/cursor/LobeHub/mcpservers）與 awesome-x402/x402.eco PR、Handora/HIVE402 其餘、Orthogonal 模式決策，皆需登入/核准/決策，未送，文案已備在 channels-push/exposure-submit-pack。
+- 未花錢；未動 Cloudflare；未給第三方個人信箱。
+
+- 2026-12-26 mcptry（89/100，Crypto #487/3164，信 12/25 08:28）：server.json 加 icon（Pages logo-192/1024，實查 200）＋描述更新 31 工具/29 店、版號 0.7.1；worker MCP_TOOLS 全加 annotations（免費 readOnlyHint=true，付費 full_check=false），node --check 過。未部署、未 push registry、未 claim：claim 需本人 GitHub 登入 https://mcptry.com/claim/io.github.lovekry19950411-wu/groundmemo （+5），icon +4 需 push server.json 觸發 registry publish，annotations +2 需部署 worker 後 mcptry 重查。預估全做 89→100 上限內（claim/icon/annotations 合計 +11）。
+
+## 2026-12-26 狀態視窗 + Solana 擴鏈 pilot（本機完成、未部署）
+- 使用者給 Solana 收款公開地址 9EsvfmCkDDq3XYbx7D4oxmRDiM7UcH8qkJgnYRUQe2e3（BTC/World 地址先存檔未接，順序 Sol→Polygon→TON）。東西不變、多一條收款軌：同 Worker/同店/同價，402 accepts 第二項 Solana USDC。
+- worker 0.16.0：SOL_PILOT_KINDS=prediction 四店+Solana 代幣店；feePayer 由 CDP /supported（JWT）取得、isolate 快取 10 分鐘，抓不到 402 只回 Base 不掛；executePaid rail-aware（Sol 保留買家簽名 accepted/feePayer、strip outputSchema、Builder Code 只掛 Base、receipt/body rail+asset/pay_to 用實際 rail、payment-identifier 指紋含 Sol transaction）；GMEMO 免費額度仍 Base-only（Sol payer 不自動套，文案誠實）；referral 仍 ?ref=Base 錢包記帳。
+- 狀態視窗：worker 新增 GET /status（繁中頁：進行中/等結果/下一步+即時載入）與 GET /api/status（version/shops/rails/fee_payer_ready/外部收入/補助清單）。本機副本 status-window.html。
+- 本機驗證：node --check 過；/api/status 200（0.16.0、fee_payer_ready=false 因本機無 CDP secret）、/status 200、prediction 未付 402 Base-only（無 secret 時正確降級）、Sol 條款正確 fake payload 進到 facilitator 階段回 502 facilitator_unavailable（本機無 creds、未結算）、Sol 錯 payTo 回 402、gas 非 pilot 402 單軌。
+- 未部署：單參數部署 Argument list too long；KV 寫入額度今日已爆（使用者收到超額信、12/27 台北 08:00 重置）。部署需使用者在場核准分段法（D1 staging chunk0-4+final 共約 6 張卡）或等 KV 重置。線上仍 0.15.7，/status 線上尚不存在，不宣稱 Sol 已上線。
+- 未驗：Solana 收款 ATA 是否存在（公開 RPC 查詢逾時未重試）、CDP /supported 線上 feePayer、首筆 Sol 自付結算（需代理 Sol USDC float+使用者核准金額，pilot US$0.002，管線測試非收入）、Bazaar Sol 收錄。Git 同步待部署驗證後推 main（main 只放已驗證版）。
+
+## 2026-12-26 Sol pilot 部署上線（0.16.0）
+- 使用者同意後 D1 分段部署（chunk0-4+final，使用者在場點核准；final 前兩次因 digest 算法/字串長度驗證失敗未部署，修正後成功）。put_success true，secrets 4 個保留（CDP_API_KEY_ID/CDP_API_KEY_SECRET/ALCHEMY_API_KEY/TELEGRAM_BOT_TOKEN，只看名稱）。
+- 線上驗證：openapi 0.16.0、/status 200、/api/status 200（fee_payer_ready=true，CDP /supported 線上取得）、gas 免費 200、TG health 全 true。
+- 402 雙軌實查：prediction full 未付 402，accepts 兩項同價 2000（US$0.002）——Base eip155:8453 payTo 0xc977…f8b ＋ Solana solana:5eykt… payTo 9EsvfmCkDDq3XYbx7D4oxmRDiM7UcH8qkJgnYRUQe2e3、asset EPjFWdd5…、extra.feePayer 有值；gas full 非 pilot 仍單軌 Base 402。
+- Solana 收款 ATA 實查（公開 RPC getTokenAccountsByOwner，USDC mint）：value=[]，ATA 不存在。首筆 Sol 付款前須先建 ATA（需小額 SOL rent 押金，使用者錢包操作或先收極小 USDC 觸發建立，待使用者一步）；ATA 建好前不宣稱 Sol 可收款、不做首筆自付結算。
+- 未驗：首筆 Sol 自付結算 US$0.002（需 ATA＋代理 Sol USDC float＋使用者核准，管線測試非收入）、Bazaar Sol 收錄。GMEMO 額度仍 Base-only。
+- Git 同步：worker/worker.js 已推 main commit 0885adb09b714502944c7f19376c62212079c8f3（Sol pilot 0.16.0 已驗證版）。
+
+## 2026-12-26 prediction 一條龍方案 + 空投第二批準備 + X 週報草稿
+- 使用者問 prediction 功能/一條龍機會、發代幣給 2 位新客並讓他們知道一條龍、發 X 一週週報（今天星期六，明天星期日，文案寫 Week 1）。
+- 報告 prediction-onestop-plan-2026-12-26.md：外部 6 筆 0.012 USDC 5 人全買 prediction；一條龍 4 步已上線（賠率 0.002→異動 0.002→流動性 0.005→倉位 0.01，全走 0.019，單客 9.5 倍），next_actions/flow_total 已內建，4 步皆 Sol pilot 雙軌。方案三件：1) 機器可讀通知現有客人（空投 memo+loyalty+gmemo/check+X，無聯絡方式無法私訊錢包）2) 第 30 間 resolution 結算驗證 0.002 補閉環 3) 一鍵 flow bundle 建議 0.015。兩週驗收 attach rate/回購/額度使用，停損條件已寫。
+- 空投第二批準備 gmemo-airdrop-batch2-prep-2026-12-26.md：2 位新客 0x8ec9…9d15（12/25 15:17）、0x73cc…b1ea4（12/26 06:21）實查 GMEMO 餘額 0、額度 eligible=false；各 88,888 共 177,776，memo `GMEMO:prediction-flow+refer30`，transferWithMemo 打包一次確認，發後管理員應剩 99,555,560。關鍵前置：額度名單只種首批 3 人，須先/同時寫 D1 credit_ledger 兩列各 20 次（建議）並對帳首批 3 人額度列（搬 D1 時只見 2 筆），gmemo/check remaining=20 才算完成。未送出，需使用者一次確認。
+- X 週報草稿 x-week1-2026-12-26.md：英文單則+串文 4 則，誠實數字（29 店/雙 Bazaar 29/29/外部 6 筆 0.012/5 人/GMEMO 首批空投/Sol pilot/補助 6 件 in review），附發文前檢查（空投未發不寫、Sol 不寫已有客人、補助不寫核准、配真圖）。未發，父代理瀏覽器發。
+- 未送幣、未發文、未部署、未花錢。
+
+## 2026-12-26 prediction 差異化升級研究
+- 使用者問一條龍內容後要求專研更專業差異化升級。報告 prediction-differentiation-upgrade-2026-12-26.md。
+- 競品實查：PayAPI prediction x402 清單 156 家、最低 US$0.001，原始賠率紅海；判斷/風險型競品 US$0.005–0.03。結論不拚資料廣度（16 平台/歷史簿），定位交易前檢查。
+- 升級三層（全免費源）：1) 現有四步做深——費用後 breakeven（Polymarket 拋物線 taker 費 c·p·(1-p)）、出場滑點、盤面失衡/microprice、異動品質分級、賠率可信度標籤；2) 補缺口——resolution 結算/UMA 爭議風險 US$0.002（第 30 間）＋事件組合相關風險 US$0.01 新店（NegRisk 完整集只當風險旗標不賣套利訊號）；3) bundle 升級下單前體檢 US$0.015 總 verdict。校準 Brier 資料資產列第二階段。
+- 不做：套利/方向訊號、Kalshi 轉售、歷史簿廣度、賠率降價、跟單敘事。單客全走完 0.031（15.5 倍）為情境數學非預測；兩週 attach rate 驗收、停損條件已寫。
+- 未部署、未開新店、未花錢；下一步待使用者拍板先做第 1 層 1–3 項。
+
+## 2026-12-26 prediction 差異化升級第 1 層部署（0.16.1，雙鏈同步）
+- 使用者拍板「做~同步兩條鏈」：照 prediction-differentiation-upgrade-2026-12-26.md 第 1 層全做（1–5 項），不開新店、不降價、不賣套利/方向訊號。四店同店同價，402 同步 Base＋Solana USDC 雙軌；GMEMO 免費額度仍 Base-only。
+- 內容：賠率店 quote_quality（tight_active/moderate/wide_thin/stale）＋付費版每 outcome taker_fee_per_share/breakeven_probability；異動店 movement_quality（confirmed/thin_noise/reversed/unconfirmed/no_material_move，24h 回吐＋量窗 proxy 明說）；流動性店出場滑點（exit_estimate/exit_verdict/round_trip_cost）＋費用後 breakeven（帶 probability 算 edge_after_fees_pp）＋盤面失衡/microprice/book_pressure；倉位店 fee_rate/entry_slippage_bps/days_to_resolution，breakeven/edge/Kelly 全費用後，未給 fee_rate 給 0/0.01/0.05 情境、Kelly 用最差 0.05 旗標。
+- 費用公式 taker = shares*rate*p*(1-p)、maker 0；rate 讀 Gamma 每市場 feeSchedule 即時值，feesEnabled=false 為 0，缺 schedule 為 unknown（null＋degraded，不假裝 0）。描述前段/MCP/llms guidance 同步寫 fee-adjusted breakeven、exit slippage、Base or Solana USDC。
+- 本機驗證 test-prediction-upgrade.mjs 全過（size 手算 p=0.6/price=0.5/fee=0.05 → breakeven 0.5125、edge_after 8.75pp；四店免費 200 新欄位；未付 402 金額正確；假簽名不結算；gas 非 pilot 單軌）。
+- 部署：D1 分段 staging:predup chunk0-4＋final（使用者在場核准），put_success true，secrets 4 個保留，sha256 aaf7476c…f022，staging 已清。final 首送因 JS 字串長度（UTF-16）驗證失敗未部署，修正後成功。
+- 線上驗證全過：/api/status 0.16.1 fee_payer_ready=true、openapi 0.16.1、四店免費新欄位（quote_quality=tight_active、movement_quality=confirmed、liquidity exit_ok/balanced/breakeven 0.180341、size breakeven 0.5125）、四店未付 402 雙軌同價（Base eip155:8453＋Solana solana:5eykt…、feePayer 有值、金額 2000/2000/5000/10000）、gas 單軌、TG health 全 true、假簽名 402 invalid_exact_evm_payload_signature 不結算。
+- 未做/未驗：Sol 首筆自付結算照使用者拍板先不結算（ATA 已建可收款、等外部 Sol 客或 Bazaar 需要）；Bazaar Sol 收錄未驗；resolution 第 30 間/bundle 體檢/事件組合風險照順序下一步；兩週看 attach rate（賠率買家買第 2 步、liquidity/size/bundle 首筆外部付費）停損。
