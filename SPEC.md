@@ -80,3 +80,11 @@
 - 流動性店：出場滑點（同股數賣回 bids：avg_exit/exit_slippage/exit_verdict/round_trip_cost）、費用後 breakeven（可帶 probability 算 edge_after_fees_pp）、盤面失衡 imbalance/microprice/book_pressure；免費版露 exit_verdict/book_pressure/breakeven。
 - 倉位店：可選 fee_rate（市場 feeSchedule 係數）/entry_slippage_bps/days_to_resolution；breakeven/edge_after_fees/Kelly 全改費用後，未給 fee_rate 給 0/0.01/0.05 情境且 Kelly 用最差 0.05 並旗標；年化為簡單年化 EV 情境非預測。
 - 不做：套利/方向訊號、Kalshi 轉售、歷史簿廣度、賠率降價。下一步照報告：resolution 第 30 間 → bundle 體檢 0.015 → 事件組合風險 0.01；兩週看 attach rate 停損。
+
+## 跨鏈橋工具 + Solana GMEMO（2026-12-26，0.16.2）
+- 使用者拍板做 bridge，並問 SOL 幣製作方案：帳本額度跟真幣不一樣、AI 要能收到幣持有使用。結論：橋整合別人（Relay appFees 10bps）現在做；SPL GMEMO 是發行步驟，需使用者 Solana 錢包簽名＋小額 SOL 租金（收款錢包目前 0 SOL），方案與成本見 sol-gmemo-token-plan-2026-12-26.md，未發行前不宣稱有 Sol 版幣。
+- bridge_quote：免費 `GET /api/bridge/quote?from=base|solana&to=solana|base&amount_usd=&sender=&recipient=`，只開 USDC Base↔Solana 白名單（假幣/錯鏈地址擋下），Worker 向 Relay `/quote/v2` 帶 `appFees:[{recipient:PAY_TO,fee:10}]`，回淨到帳/最低保證、費用拆解（Relay 費＋我們 10bps＋recipient 全揭露）、未簽名 steps（買家自簽）、request_id、next_actions（status＋prediction 一條龍）。金額 <US$5 警告固定費不划算、recommended_minimum=5；不逐筆橋 0.002。
+- bridge_status：免費 `GET /api/bridge/status?request_id=0x<64hex>`，查 Relay `/intents/status/v3` 回原始狀態＋白話判讀＋next_actions。per-tx app fee actual 需 Relay API key 查 `/requests/v3`，未設 key 前誠實標明未驗，不假裝已收到抽成；累積餘額查 `/app-fees/<PAY_TO>/balances`（公開）。
+- MCP 新增 groundmemo_bridge_quote / groundmemo_bridge_status（共 33 工具），llms/openapi/status 同步。報價免費、收入是 10bps；不保管、不代簽、不墊付、不承諾超過最低保證。
+- Solana 用戶同等待遇先通帳本：credit_ledger 以 `solana:<addr>` 記額度（大小寫敏感不 lower）、Sol payer 付 prediction/prediction_move 時額度自動套用（驗簽後、不結算、扣 1 次；SPL 未發行前以種子名單為準，發行後改查 SPL 餘額 >=10,000）、loyalty/airdrop_candidate 記 Sol payer、`GET /api/gmemo/check?address=<solana>` 回 Sol 版狀態（未發行明說、tiers 同 Base）。
+- SPL GMEMO 發行規格（待使用者簽名那一步）：classic SPL（相容最廣）+ Metaplex metadata、9 decimals、名稱 GroundMemo 符號 GMEMO、freeze authority 不設、mint authority 使用者 Solana 錢包；首批鑄造量從 Base 空投池 5,000 萬切分、等量 Base GMEMO 鎖入公開儲備地址 1:1 背書、跨鏈總量不超過 10 億 cap；分發照 Base 規格 88,888/人＋20 次額度，官方 mint 公布在 llms/gmemo-check 防假幣。無池不宣稱可換回/有市場，折扣同 Base 未啟用。

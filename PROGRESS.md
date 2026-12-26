@@ -545,3 +545,20 @@
 - 部署：D1 分段 staging:predup chunk0-4＋final（使用者在場核准），put_success true，secrets 4 個保留，sha256 aaf7476c…f022，staging 已清。final 首送因 JS 字串長度（UTF-16）驗證失敗未部署，修正後成功。
 - 線上驗證全過：/api/status 0.16.1 fee_payer_ready=true、openapi 0.16.1、四店免費新欄位（quote_quality=tight_active、movement_quality=confirmed、liquidity exit_ok/balanced/breakeven 0.180341、size breakeven 0.5125）、四店未付 402 雙軌同價（Base eip155:8453＋Solana solana:5eykt…、feePayer 有值、金額 2000/2000/5000/10000）、gas 單軌、TG health 全 true、假簽名 402 invalid_exact_evm_payload_signature 不結算。
 - 未做/未驗：Sol 首筆自付結算照使用者拍板先不結算（ATA 已建可收款、等外部 Sol 客或 Bazaar 需要）；Bazaar Sol 收錄未驗；resolution 第 30 間/bundle 體檢/事件組合風險照順序下一步；兩週看 attach rate（賠率買家買第 2 步、liquidity/size/bundle 首筆外部付費）停損。
+
+## 2026-12-26 跨鏈橋整合研究
+- 使用者問整合誰的橋、具體怎麼做、成為一條龍優勢；Sol 用戶 GMEMO 怎麼發。
+- 報告 crosschain-bridge-integration-2026-12-26.md（延伸 bridge-fee-plan-2026-12-26.md）：分清用戶資金跨鏈（整合別人抽過路費）vs GMEMO 代幣跨鏈（發行問題）。
+- 主整合 Relay appFees（已實證 0.10 Base→Sol 到帳 0.022246 ATA 自動建、100 USDC 報價 25bps app fee 0.25）；起步 10bps、報價免費、recipient 用使用者 Base 收款地址（智慧錢包 EIP-1271 claim）；LI.FI 備援比價（portal 先設、另收 service fee）；deBridge 固定費高/Across 要申請/CCTP 無抽成要自己當橋/Squid Sol closed beta，皆不選。
+- 產品：bridge_quote+bridge_status 只開 USDC Base↔Sol，gasless permit+ATA 自動建+地址/假幣檢查+到帳驗證，next_actions 串 prediction 一條龍；小額警告不逐筆 0.002 橋、定位 top-up $5–100。
+- GMEMO 給 Sol 用戶：現在帳本額度 solana:<addr> 自動套用+簽名證明領 Base 真幣；SPL 版（鎖倉背書）等 Sol 外部客 10+ 再提案；Wormhole NTT/OFT 長期，B20 相容性未驗、現在過度工程。
+- 未部署、未送錢；下一步待使用者拍板做 bridge_quote 本機+報價實測。
+
+## 2026-12-26 跨鏈橋工具上線 + SOL GMEMO 製作方案（0.16.2）
+- 使用者拍板「做」bridge，並質疑帳本額度兩邊不一樣、AI 沒幣可持有使用。回應分兩件：橋現在做、SPL 幣給正式製作方案（帳本只當發行前過渡）。
+- bridge_quote/bridge_status 部署上線（D1 分段、使用者在場核准，put_success true、secrets 4 個保留、sha256 2b8383fa…b97f）：免費報價 USDC Base↔Solana 白名單、Relay appFees 10bps recipient=PAY_TO 全揭露、未簽名 steps 買家自簽、小額 <US$5 警告、next_actions 串 prediction 一條龍；MCP 新增 2 工具共 33、llms/openapi/status 同步。
+- 實測：本機雙向 $10 報價 app fee 各約 $0.01、status waiting、錯輸入 400、MCP 33、prediction 402 回歸、假簽名不結算全過（test-bridge-sol.mjs）。線上 /api/status 0.16.2/33/bridge、gmemo Sol check not_issued、TG health 全 true、prediction 402 雙軌。
+- 卡點：Relay 無 API key 報價被節流（quote/v2 無 key 自 12/11 節流、v3 需 key），線上 bridge_quote 間歇 429→502，後又實查成功（Sol→Base $100 到帳 99.856865、app fee $0.099986、總成本 14bps）。程式已支援 RELAY_API_KEY secret 走 quote/v3＋requests/v3 查 app fee actual；待使用者在 Relay Dashboard 免費建 API key 放 Worker Secret（名稱 RELAY_API_KEY，不進聊天/repo），放好前不宣稱橋報價穩定可用、不宣稱已收到 app fee。
+- Sol 用戶同等待遇先通：credit_ledger `solana:<addr>`、Sol payer prediction/prediction_move 額度自動套用（驗簽後不結算）、loyalty/airdrop_candidate 記 Sol payer、gmemo/check 支援 Sol 地址誠實 not_issued、SPL 餘額查詢預埋（填 mint 生效）、credit receipt 改 rail-aware。
+- SPL GMEMO 方案 sol-gmemo-token-plan-2026-12-26.md＋sol-gmemo/metadata.json＋發行指令包：classic SPL+Metaplex、9 decimals、freeze 不設、mint authority 使用者 Sol 錢包、首批鑄 500 萬從 Base 空投池切分等量鎖倉 1:1 背書、88,888+20 次同 Base、官方 mint 公布防假幣。成本約 0.0132 SOL（主網租金實查：mint 0.00054+ATA 0.00075+metadata 0.00189+Metaplex 費 0.01）。
+- 未發行卡點：使用者 Sol 收款錢包 0 SOL（USDC ATA 已建、0.022246 USDC）。需先進約 0.02 SOL（交易所提領/bridge USDC→SOL/等收入，使用者拍板）＋錢包簽名才鑄；不自己橋錢、Sol 首筆結算先不結算拍板不變。未宣稱 Sol 版幣已發行/有池/可換回。
