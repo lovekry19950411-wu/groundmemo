@@ -48,7 +48,19 @@ a{color:#2456c9}footer{color:#8b97bd;font-size:12px;line-height:1.9;text-align:c
 </div>
 <script>
 var OWNER="9EsvfmCkDDq3XYbx7D4oxmRDiM7UcH8qkJgnYRUQe2e3";
-var RPC="https://api.mainnet-beta.solana.com";
+var RPCS=["https://solana-rpc.publicnode.com","https://api.mainnet-beta.solana.com"];
+var rpcIdx=0;
+// Public mainnet-beta RPC returns 403 to browser calls (hit 2026-12-26);
+// try the next free endpoint on 403/429/network errors. Checks unchanged.
+async function rpcCall(fn){
+  var lastErr=null;
+  for(var i=0;i<RPCS.length;i++){
+    var idx=(rpcIdx+i)%RPCS.length;
+    try{var out=await fn(new w3.Connection(RPCS[idx],"confirmed"));rpcIdx=idx;return out;}
+    catch(e){lastErr=e;if(!/403|429|forbidden|rate|fetch|network|timeout|failed/i.test(String((e&&e.message)||e)))throw e;}
+  }
+  throw lastErr;
+}
 var URI="https://groundmemo-muse.lovekry19950411.workers.dev/gmemo-sol-metadata.json";
 var provider=null,standardWallet=null,standardAccount=null,account=null,w3=null,mintKp=null,prepared=null,sent=false;
 var route="未連接",sdkState="載入中",sdkKeys="",walletRegistry=null,coinbaseSdk=null;
@@ -155,20 +167,19 @@ function buildTx(owner,mint,rentLamports){
 }
 async function checkAll(){
   mintBtn.disabled=true;
-  var conn=new w3.Connection(RPC,"confirmed");
   var check=await fetch("/api/gmemo/check?address="+OWNER).then(function(r){return r.json()}).catch(function(){return null});
   if(check&&check.mint){setStep(2,"bad","Sol GMEMO 已經鑄過了（mint "+check.mint+"），不要再鑄");setMsg("已經鑄過了，不要重按。截圖回報我驗證。","ok");return;}
-  var bal=await conn.getBalance(new w3.PublicKey(OWNER));
+  var bal=await rpcCall(function(c){return c.getBalance(new w3.PublicKey(OWNER));});
   if(bal<20000000){setStep(2,"bad","SOL 餘額不足："+(bal/1e9)+" SOL，需要至少 0.02");setMsg("餘額不足，已擋下，不會送出。","err");return;}
   setStep(2,"done","帳戶正確、餘額 "+(bal/1e9).toFixed(4)+" SOL、還沒鑄過 ✓");
   setStep(3,"","模擬中…");
   mintKp=w3.Keypair.generate();
-  var rent=await conn.getMinimumBalanceForRentExemption(82);
+  var rent=await rpcCall(function(c){return c.getMinimumBalanceForRentExemption(82);});
   var tx=buildTx(new w3.PublicKey(OWNER),mintKp.publicKey,rent);
   tx.feePayer=new w3.PublicKey(OWNER);
-  tx.recentBlockhash=(await conn.getLatestBlockhash()).blockhash;
+  tx.recentBlockhash=(await rpcCall(function(c){return c.getLatestBlockhash();})).blockhash;
   tx.partialSign(mintKp);
-  var sim=await conn.simulateTransaction(tx,undefined,false);
+  var sim=await rpcCall(function(c){return c.simulateTransaction(tx,undefined,false);});
   if(sim.value.err){setStep(3,"bad","模擬失敗，先不要簽，截圖回報");setMsg("模擬失敗："+JSON.stringify(sim.value.err)+"。已擋下，不會送出。","err");return;}
   prepared={rent:rent};
   setStep(3,"done","模擬成功 ✓（新幣地址 "+mintKp.publicKey.toBase58()+"）");
@@ -306,7 +317,7 @@ async function signAndBroadcast(conn,tx){
       var signedTx=w3.Transaction.from(signedBytes);
       if(!bytesEqual(signedTx.serializeMessage(),message))throw new Error("錢包改了交易內容，已擋下不送出。截圖回報");
       if(!signedTx.verifySignatures())throw new Error("簽名驗證不過，已擋下不送出。截圖回報");
-      return await conn.sendRawTransaction(signedBytes,{skipPreflight:false,preflightCommitment:"confirmed",maxRetries:3});
+      return await rpcCall(function(c){return c.sendRawTransaction(signedBytes,{skipPreflight:false,preflightCommitment:"confirmed",maxRetries:3});});
     }
     var sendFeature=standardWallet.features["solana:signAndSendTransaction"];
     if(sendFeature&&typeof sendFeature.signAndSendTransaction==="function"){
@@ -321,7 +332,7 @@ async function signAndBroadcast(conn,tx){
     var legacySigned=await provider.signTransaction(tx);
     if(!bytesEqual(legacySigned.serializeMessage(),message))throw new Error("錢包改了交易內容，已擋下不送出。截圖回報");
     if(!legacySigned.verifySignatures())throw new Error("簽名驗證不過，已擋下不送出。截圖回報");
-    return await conn.sendRawTransaction(legacySigned.serialize(),{skipPreflight:false,preflightCommitment:"confirmed",maxRetries:3});
+    return await rpcCall(function(c){return c.sendRawTransaction(legacySigned.serialize(),{skipPreflight:false,preflightCommitment:"confirmed",maxRetries:3});});
   }
   if(provider&&typeof provider.signAndSendTransaction==="function"){
     var legacyResult=await provider.signAndSendTransaction(tx);
@@ -333,19 +344,18 @@ mintBtn.onclick=async function(){
   if(sent)return;
   mintBtn.disabled=true;setConnectDisabled(true);
   try{
-    var conn=new w3.Connection(RPC,"confirmed");
     var tx=buildTx(new w3.PublicKey(OWNER),mintKp.publicKey,prepared.rent);
     tx.feePayer=new w3.PublicKey(OWNER);
-    tx.recentBlockhash=(await conn.getLatestBlockhash()).blockhash;
+    tx.recentBlockhash=(await rpcCall(function(c){return c.getLatestBlockhash();})).blockhash;
     tx.partialSign(mintKp);
     setMsg("錢包跳出來請核對：鑄造 GMEMO、花費約 0.0132 SOL，然後按確認。");
-    var sig=await signAndBroadcast(conn,tx);
+    var sig=await signAndBroadcast(null,tx);
     sent=true;
     msg.className="ok";
     msg.innerHTML="已送出！交易：<a href='https://solscan.io/tx/"+sig+"' target='_blank' rel='noopener'>"+sig+"</a><br>新幣地址（mint）："+mintKp.publicKey.toBase58()+"<br>等確認中，不要重按…";
     for(var i=0;i<40;i++){
       await new Promise(function(r){setTimeout(r,3000)});
-      var st=await conn.getSignatureStatuses([sig]).catch(function(){return null});
+      var st=await rpcCall(function(c){return c.getSignatureStatuses([sig]);}).catch(function(){return null});
       var v=st&&st.value&&st.value[0];
       if(v&&(v.confirmationStatus==="confirmed"||v.confirmationStatus==="finalized")){
         if(v.err){msg.className="err";msg.innerHTML="交易失敗："+JSON.stringify(v.err)+"<br>截圖回報，不要自己重試。";}

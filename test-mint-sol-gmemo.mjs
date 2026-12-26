@@ -17,11 +17,13 @@ ok("page Base App primary route", page.text.includes("用 Base App 連接 Solana
 ok("page not smartWalletOnly (EVM-only)", !page.text.includes("smartWalletOnly\")") && page.text.includes('preference:{options:"all"}'));
 ok("page Wallet Standard discovery", page.text.includes("@wallet-standard/app@1.1.1") && page.text.includes('features["standard:connect"]'));
 ok("page signTransaction message guard", page.text.includes('features["solana:signTransaction"]') && page.text.includes("錢包改了交易內容"));
+ok("page RPC fallback publicnode first", page.text.includes('var RPCS=["https://solana-rpc.publicnode.com","https://api.mainnet-beta.solana.com"]'));
+ok("page balance via fallback", page.text.includes("rpcCall(function(c){return c.getBalance"));
 const meta = await get("/gmemo-sol-metadata.json");
 const mj = JSON.parse(meta.text);
 ok("metadata 200 name/symbol", meta.status === 200 && mj.name === "GroundMemo" && mj.symbol === "GMEMO");
 const status = JSON.parse((await get("/api/status")).text);
-ok("status 0.16.4", status.version === "0.16.4");
+ok("status 0.16.5", status.version === "0.16.5");
 ok("status mint still null (not issued)", status.rails.solana.gmemo_spl_mint === null);
 const check = JSON.parse((await get("/api/gmemo/check?address=9EsvfmCkDDq3XYbx7D4oxmRDiM7UcH8qkJgnYRUQe2e3")).text);
 ok("gmemo check not_issued", String(check.status).startsWith("not_issued_yet"));

@@ -590,3 +590,15 @@
 - 本機 test-mint-sol-gmemo.mjs 全過（Base App 路線/SDK/Wallet Standard/message guard/status 0.16.4/mint null/prediction 402）。D1 分段 staging:baseapp164 chunk0-4+final 部署 groundmemo-muse（使用者在場核准），put_success true，sha256 9e88683f…ae7，secrets 5 個全保留（ALCHEMY/CDP×2/RELAY_API_KEY/TELEGRAM_BOT_TOKEN，只看名稱），staging 已清。
 - 線上驗證：/api/status 0.16.4/29店/33工具/fee_payer_ready=true/gmemo_spl_mint=null；/mint-sol-gmemo 200（24,754 bytes，含 Base App 按鈕+SDK 4.4.0+Wallet Standard）；/gmemo-sol-metadata.json 200；gmemo/check Sol not_issued_yet；gas 免費 200；prediction 免費 200、未付 402；TG health 全 true。尚未鑄造，不宣稱 Sol GMEMO 已發行。
 - 下一步：使用者手機一般瀏覽器開 https://groundmemo-muse.lovekry19950411.workers.dev/mint-sol-gmemo →按「用 Base App 連接 Solana」同帳號登入（選 Coinbase Wallet/Base App，不選 Smart Wallet）→連到 9Esv…Qe2e3 且模擬成功→確認鑄造一次（約 0.0132 SOL）。失敗一次就停、截圖含診斷欄，不要反覆試。
+
+## 2026-12-26 一鍵發幣排入一條龍 + 60 秒開發者推廣影片
+- 使用者拍板：發幣頁變成一條龍服務的一環、用 AI 視角安排、做約一分鐘影片推廣給開發者。定位文件 agent-ready-launch-onestop-2026-12-26.md：不單賣發幣（免費競品多），賣小白一鍵確認＋簽名前檢查＋MCP/x402 AI 入口＋官方 mint 登記/跨鏈供應量對帳＋發完後檢查/空投/推薦/bridge/prediction 一條龍；prediction 仍是專精主軸，發幣是帶客入口。鎖倉只稱供應量對帳、不稱資產背書。
+- 誠實狀態：現行 /mint-sol-gmemo 是 GMEMO 專用頁（參數寫死）、Sol GMEMO 尚未鑄造（線上 0.16.4、gmemo_spl_mint=null 實查）；通用可賣版需先鑄完自己的、再參數化頁面＋launch_preflight 工具＋登記格式，未部署新服務、未花錢。
+- 影片：~/workspace/video-projects/groundmemo-agent-ready-launch-2026-12-26/groundmemo-agent-ready-launch.mp4，60.0 秒、1280x720、621KB、英文燒錄字幕、操作演示動畫（游標移動、節點依序亮、打字效果），非靜態圖、非真錄屏、片尾明示 animated demo/pilot。腳本 video-script-en.md、產生器 make_video.py、檢查幀 check-*.png 已目視驗證。
+
+## 2026-12-26 Sol 鑄造頁 RPC 403 修復部署（0.16.5）
+- 使用者手機實測：Base App 連接成功、帳戶 9Esv…Qe2e3 正確，但查 SOL 餘額被公開 RPC api.mainnet-beta.solana.com 回 403 Access forbidden，鑄造按鈕未開放、未送出任何交易。
+- 根因：公開 mainnet-beta RPC 擋瀏覽器呼叫（帶 Origin 實測同樣 403）。候選節點實測：solana-rpc.publicnode.com 200（餘額 116,049,600 lamports＝0.1160496 SOL）；drpc 免費方案不含 Solana、ankr 403、1rpc unknown network、Alchemy demo 429，皆不選。
+- 修復：鑄造頁（worker.js＋sol-gmemo/mint-sol-gmemo.html 同步）改 RPCS 備援清單 publicnode 優先、mainnet-beta 備援，403/429/網路錯誤自動換下一個；餘額/租金/blockhash/模擬/送出/確認查詢全走備援。安全檢查不變：帳戶必須等於收款錢包、餘額>=0.02、未鑄過、模擬成功才開放按鈕。伺服器端 SPL 餘額查詢同步改備援，RPC 全失敗回 null 不假裝 0。
+- 驗證：test-mint-sol-gmemo.mjs 全過（含 RPC 備援斷言、status 0.16.5、mint 仍 null、prediction 未付 402）。D1 分段 staging:rpc165 chunk0-4+final 部署 groundmemo-muse（使用者在場核准），put_success true，sha256 94576481…6d2，secrets 5 個全保留，staging 已清。線上 /mint-sol-gmemo 200 含新 RPCS、/api/status 0.16.5、gas 200、prediction 未付 402。
+- 下一步：使用者重新整理 https://groundmemo-muse.lovekry19950411.workers.dev/mint-sol-gmemo →按「用 Base App 連接 Solana」→檢查與模擬通過後確認鑄造一次（約 0.0132 SOL）。失敗一次就停、截圖診斷欄，不要連續重按。鑄成前不宣稱 Sol GMEMO 已發行。
