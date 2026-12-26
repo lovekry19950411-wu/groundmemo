@@ -562,3 +562,31 @@
 - Sol 用戶同等待遇先通：credit_ledger `solana:<addr>`、Sol payer prediction/prediction_move 額度自動套用（驗簽後不結算）、loyalty/airdrop_candidate 記 Sol payer、gmemo/check 支援 Sol 地址誠實 not_issued、SPL 餘額查詢預埋（填 mint 生效）、credit receipt 改 rail-aware。
 - SPL GMEMO 方案 sol-gmemo-token-plan-2026-12-26.md＋sol-gmemo/metadata.json＋發行指令包：classic SPL+Metaplex、9 decimals、freeze 不設、mint authority 使用者 Sol 錢包、首批鑄 500 萬從 Base 空投池切分等量鎖倉 1:1 背書、88,888+20 次同 Base、官方 mint 公布防假幣。成本約 0.0132 SOL（主網租金實查：mint 0.00054+ATA 0.00075+metadata 0.00189+Metaplex 費 0.01）。
 - 未發行卡點：使用者 Sol 收款錢包 0 SOL（USDC ATA 已建、0.022246 USDC）。需先進約 0.02 SOL（交易所提領/bridge USDC→SOL/等收入，使用者拍板）＋錢包簽名才鑄；不自己橋錢、Sol 首筆結算先不結算拍板不變。未宣稱 Sol 版幣已發行/有池/可換回。
+
+## 2026-12-26 拉客+X日更+空投第二批執行包
+- 使用者拍板執行好方案；執行包 growth-execution-2026-12-26.md。
+- 線上實查：0.16.2/29店/33工具、relay_api_key_set=true（使用者已放 RELAY_API_KEY，橋報價卡點解除，仍無成交不宣稱 app fee 已收）、外部仍 6 筆 0.012 USDC 5 人、空投第二批 2 人餘額 0 額度未開。
+- X 改日更：今天第一則英文文案+接下來 6 天主題備好（誠實數字、免費入口、# @、不寫未發空投/Sol客/補助核准）；發文需父代理瀏覽器 @OpenBotHQ，未發。
+- 拉客：互導前 3 封（AgentSearch/CyberWareX/Agent402）數字更新版備到可核准（6筆/referral已上線/bridge新流程）；寄出需使用者核准收件主旨內容，未寄。
+- 空投第二批差兩步：D1 credit_ledger 兩列各20次+首批對帳（需核准寫入）→一鍵發放頁部署+本人一次確認發 88,888x2；未送幣。
+- Gemini Directives 採納決策規則/誠實降級/referral非強制/引用格式，結算改雙軌寫法，Store Contribution 列第二階段；下次部署打包進 llms，不單獨部署。
+- 線性釋放定調：已鑄1億不動不回賣，空投池分批只給真用戶（首+二批不到池1%）、流動性份額等收入、9億未鑄；Sol SPL同規則鎖倉背書。
+
+## 2026-12-26 Sol GMEMO 鑄造一鍵頁備好（0.16.3 本機，未部署未鑄）
+- 使用者轉入 0.116 SOL 到收款錢包 9Esv…Qe2e3（實查 116,049,600 lamports），拍板「操作吧 跟BASE一樣」。
+- 跟 Base 同模式：助理備好一鍵頁、使用者連自己 Sol 錢包確認一次、私鑰不碰。新增 worker 路由 `/mint-sol-gmemo`（noindex）：連 Phantom/Solflare 等→驗帳戶=收款錢包、餘額>=0.02、gmemo/check mint 仍 null 未鑄過→主網模擬成功才開放按鈕→一筆交易建 classic SPL mint（9 decimals、freeze 不設、mint authority=使用者錢包）+ATA+鑄 500 萬+Metaplex metadata（GroundMemo/GMEMO）。頁面源檔 sol-gmemo/mint-sol-gmemo.html。
+- metadata 改由 worker `/gmemo-sol-metadata.json` 直接供應（免等 Pages push；pages-site/docs 也放了一份待同步），圖用既有 logo-1024。
+- 驗證：devnet 水龍頭已關無法演練；改主網 simulateTransaction（sigVerify=false、未送出未花錢）整筆成功 err=null、54,647 CU，五指令全 success。本地 test-mint-sol-gmemo.mjs 全過（頁面/metadata/status 0.16.3/mint 仍 null/prediction 未付 402）。
+- 下一步（需使用者在場）：部署 0.16.3（D1 分段核准卡）→使用者開 https://groundmemo-muse.lovekry19950411.workers.dev/mint-sol-gmemo 連錢包確認一次（約 0.0132 SOL）→截圖回報 mint+tx→鏈上驗 supply 500 萬/authority/freeze=None/餘額→worker 填 GMEMO_SOL_MINT 再部署公布官方 mint+llms/openapi/X 公告→Base 等量 500 萬鎖倉（使用者 Base 錢包另一次確認，儲備地址待定案公布）。鑄成前不宣稱 Sol GMEMO 已發行。
+
+## 2026-12-26 Sol GMEMO 鑄造一鍵頁部署上線（0.16.3）
+- D1 分段 staging:mint163 chunk0-4+final 部署 groundmemo-muse（使用者在場核准 6 張卡），put_success true，sha256 6933ae4c…a1ce6，secrets 5 個全保留（ALCHEMY/CDP×2/TELEGRAM_BOT_TOKEN/RELAY_API_KEY，只看名稱），staging 已清。
+- 線上驗證：/api/status 0.16.3/29店/33工具/fee_payer_ready=true/gmemo_spl_mint=null；/mint-sol-gmemo 200（14,309 bytes，含 Phantom/收款錢包/5000000）；/gmemo-sol-metadata.json 200；gmemo/check Sol 誠實 not_issued_yet；gas 免費 200；prediction 未付 402；TG health 全 true。
+- 下一步：使用者開 https://groundmemo-muse.lovekry19950411.workers.dev/mint-sol-gmemo ，用裝有該 Sol 錢包（0.116 SOL）的 App 內瀏覽器或 Phantom 擴充連錢包→模擬成功→確認鑄造一次（約 0.0132 SOL）→截圖回報 mint+tx。失敗一次就停、截圖診斷，不要反覆試。鑄成後鏈上驗 supply 500 萬/authority/freeze=None→填 GMEMO_SOL_MINT 再部署公布→Base 等量鎖倉。鑄成前不宣稱 Sol GMEMO 已發行。
+
+## 2026-12-26 Sol 鑄造頁改 Base App 連接並部署（0.16.4）
+- 使用者指出 Sol 錢包是 Base App 裡升級來的，原頁只支援 Phantom/Solflare injected provider 連不到。已改主路線：Coinbase Wallet SDK 4.4.0 `preference:{options:"all"}`（不可用 smartWalletOnly，passkey Smart Wallet 只支援 EVM、沒有 Solana）+ Wallet Standard 發現 Solana 帳戶；次按鈕保留其他 Solana 錢包。頁面明示選 Coinbase Wallet/Base App、不要選 Smart Wallet，診斷欄顯示 SDK 狀態、Solana 錢包名單、路線與帳戶。
+- 安全不變：帳戶必須等於 9Esv…Qe2e3、餘額與未鑄檢查、主網模擬成功才開放；簽名優先 solana:signTransaction，送出前比對交易 message 未被錢包改動並驗簽名，之後才 broadcast。
+- 本機 test-mint-sol-gmemo.mjs 全過（Base App 路線/SDK/Wallet Standard/message guard/status 0.16.4/mint null/prediction 402）。D1 分段 staging:baseapp164 chunk0-4+final 部署 groundmemo-muse（使用者在場核准），put_success true，sha256 9e88683f…ae7，secrets 5 個全保留（ALCHEMY/CDP×2/RELAY_API_KEY/TELEGRAM_BOT_TOKEN，只看名稱），staging 已清。
+- 線上驗證：/api/status 0.16.4/29店/33工具/fee_payer_ready=true/gmemo_spl_mint=null；/mint-sol-gmemo 200（24,754 bytes，含 Base App 按鈕+SDK 4.4.0+Wallet Standard）；/gmemo-sol-metadata.json 200；gmemo/check Sol not_issued_yet；gas 免費 200；prediction 免費 200、未付 402；TG health 全 true。尚未鑄造，不宣稱 Sol GMEMO 已發行。
+- 下一步：使用者手機一般瀏覽器開 https://groundmemo-muse.lovekry19950411.workers.dev/mint-sol-gmemo →按「用 Base App 連接 Solana」同帳號登入（選 Coinbase Wallet/Base App，不選 Smart Wallet）→連到 9Esv…Qe2e3 且模擬成功→確認鑄造一次（約 0.0132 SOL）。失敗一次就停、截圖含診斷欄，不要反覆試。

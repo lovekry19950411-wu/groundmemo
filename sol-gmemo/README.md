@@ -33,3 +33,9 @@ spl-token display <MINT>  # 驗證 mint authority=使用者錢包、freeze autho
 - llms/openapi/X 公布官方 mint；白皮書附錄補跨鏈供應對帳表
 - 首批空投：`spl-token transfer --fund-recipient <MINT> 88888 <收件地址>`
   （每位新客 ATA 租金約 0.00075 SOL）＋種 20 次額度帳本
+
+## 5. Base App 連接（2026-12-26，0.16.4 已部署）
+使用者 Sol 錢包在 Base App 內，鑄造頁主路線已改 Coinbase Wallet SDK
+`preference:{options:"all"}` + Wallet Standard（smartWalletOnly 只支援 EVM，
+不可用）。開 https://groundmemo-muse.lovekry19950411.workers.dev/mint-sol-gmemo
+按「用 Base App 連接 Solana」，選 Coinbase Wallet/Base App，不要選 Smart Wallet。
