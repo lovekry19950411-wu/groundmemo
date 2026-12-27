@@ -14,7 +14,7 @@ const PAY_TO = "0xc97785f7eeabaffde32436842ad4824cb4141f8b";
 const SOL_PAY_TO = "9EsvfmCkDDq3XYbx7D4oxmRDiM7UcH8qkJgnYRUQe2e3";
 const SOL_NETWORK = "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp";
 const SOL_USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
-const SOL_PILOT_KINDS = new Set(["prediction","prediction_move","prediction_liquidity","prediction_size","prediction_workflow","prediction_monitor","solana"]);
+const SOL_PILOT_KINDS = new Set(["prediction","prediction_move","prediction_liquidity","prediction_size","prediction_workflow","prediction_monitor","earn_compare","solana"]);
 // Polygon rail (2026-12-27): Polymarket settles on Polygon, so prediction
 // buyers already hold Polygon USDC. Same CDP facilitator (supports
 // eip155:137 exact), same EVM payTo as Base - no new wallet, no OMS/KYC.
@@ -22,7 +22,7 @@ const SOL_PILOT_KINDS = new Set(["prediction","prediction_move","prediction_liqu
 // Polygon; credits/referral key on the same EVM address via Base GMEMO.
 const POL_NETWORK = "eip155:137";
 const POL_USDC = "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359";
-const POL_PILOT_KINDS = new Set(["prediction","prediction_move","prediction_liquidity","prediction_size","prediction_workflow","prediction_monitor"]);
+const POL_PILOT_KINDS = new Set(["prediction","prediction_move","prediction_liquidity","prediction_size","prediction_workflow","prediction_monitor","earn_compare"]);
 // Arbitrum + World Chain rails (2026-12-27): lay the roads first, no new
 // token on either chain (GMEMO issued only if real demand shows up).
 // Same CDP facilitator (eip155:42161 / eip155:480 exact), native USDC only
@@ -58,7 +58,7 @@ const BRIDGE_USDC = { base: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", solana
 // that is accounting, not asset backing, and must never be sold as backing.
 const GMEMO_SOL_MINT = "7CKWFKcYvmT7iLNp5H8NRSQaXo2gbV67UpVQgSvsvznN";
 const SOL_ADDR_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
-const WORKER_VERSION = "0.20.0";
+const WORKER_VERSION = "0.21.0";
 const PRICE_USD = "0.05";
 
 // x402 v2 / Base mainnet USDC
@@ -435,7 +435,7 @@ const PRICE_001 = "0.01";
 const AMOUNT_001 = "10000"; // 0.01 USDC, 6 decimals
 const PRICE_0002 = "0.002";
 const AMOUNT_0002 = "2000"; // 0.002 USDC, 6 decimals (high-frequency data shops + gas, 2026-12-23)
-const KIND_001 = new Set(["seller","package","earn","sign","simulate","allowance","portfolio","rebalance","guardrail","quote","tx","momentum","dca","briefing","watchlist","contract","counterparty","rewards","grant","prediction_size"]);
+const KIND_001 = new Set(["seller","package","earn","sign","simulate","allowance","portfolio","rebalance","guardrail","quote","tx","momentum","dca","briefing","watchlist","contract","counterparty","rewards","grant","prediction_size","earn_compare"]);
 const PRICE_0005 = "0.005";
 const AMOUNT_0005 = "5000"; // 0.005 USDC (prediction liquidity check, 2026-12-24)
 const KIND_0005 = new Set(["prediction_liquidity","prediction_monitor"]);
@@ -648,6 +648,7 @@ const kindDescription = (kind) =>
   kind === "seller" ? SELLER_RESOURCE_DESCRIPTION :
   kind === "package" ? PACKAGE_RESOURCE_DESCRIPTION :
   kind === "earn" ? EARN_RESOURCE_DESCRIPTION :
+  kind === "earn_compare" ? EARN_COMPARE_RESOURCE_DESCRIPTION :
   kind === "sign" ? SIGN_RESOURCE_DESCRIPTION :
   kind === "simulate" ? SIM_RESOURCE_DESCRIPTION :
   kind === "allowance" ? ALLOWANCE_RESOURCE_DESCRIPTION :
@@ -679,6 +680,7 @@ const kindBazaar = (kind) =>
   kind === "seller" ? sellerBazaarExtension() :
   kind === "package" ? packageBazaarExtension() :
   kind === "earn" ? earnBazaarExtension() :
+  kind === "earn_compare" ? earnCompareBazaarExtension() :
   kind === "sign" ? signBazaarExtension() :
   kind === "simulate" ? simBazaarExtension() :
   kind === "allowance" ? allowanceBazaarExtension() :
@@ -710,6 +712,7 @@ const kindPaidInfoRaw = (kind) =>
   kind === "seller" ? sellerPaidInfo() :
   kind === "package" ? packagePaidInfo() :
   kind === "earn" ? earnPaidInfo() :
+  kind === "earn_compare" ? earnComparePaidInfo() :
   kind === "sign" ? signPaidInfo() :
   kind === "simulate" ? simPaidInfo() :
   kind === "allowance" ? allowancePaidInfo() :
@@ -740,7 +743,7 @@ const kindPaidInfo = (kind) => enrichPaidInfo(kindPaidInfoRaw(kind));
 const kindDisclaimer = (kind) =>
   kind === "seller" ? SELLER_DISCLAIMER :
   kind === "package" ? PACKAGE_DISCLAIMER :
-  kind === "earn" ? EARN_DISCLAIMER :
+  (kind === "earn" || kind === "earn_compare") ? EARN_DISCLAIMER :
   (kind === "sign" || kind === "simulate" || kind === "allowance" || kind === "portfolio" || kind === "rebalance" || kind === "guardrail" || kind === "quote" || kind === "tx" || kind === "bundle" || kind === "momentum" || kind === "dca" || kind === "briefing" || kind === "watchlist" || kind === "gas" || kind === "contract" || kind === "counterparty" || kind === "rewards" || kind === "price" || kind === "weather" || kind === "prediction" || kind === "prediction_move" || kind === "prediction_liquidity" || kind === "prediction_size" || kind === "prediction_workflow" || kind === "prediction_monitor" || kind === "grant") ? TX_DISCLAIMER : DISCLAIMER;
 
 // Dual discovery schema (2026-12-25): CDP Bazaar reads the v2 bazaar extension;
@@ -819,7 +822,7 @@ function paymentRequired(resourceUrl, error, kind, solFeePayer = null) {
 const PAID_PATH_KIND = {
   "/api/memo/full": "solana", "/api/base/memo/full": "base",
   "/api/seller/check/full": "seller", "/api/package/check/full": "package",
-  "/api/earn/check/full": "earn", "/api/sign/check/full": "sign",
+  "/api/earn/check/full": "earn", "/api/earn/compare/check/full": "earn_compare", "/api/sign/check/full": "sign",
   "/api/simulate/check/full": "simulate", "/api/allowance/check/full": "allowance",
   "/api/portfolio/check/full": "portfolio", "/api/rebalance/check/full": "rebalance",
   "/api/guardrail/check/full": "guardrail", "/api/quote/check/full": "quote",
@@ -1154,6 +1157,7 @@ async function buildKindData(kind, mint) {
     : kind === "seller" ? await sellerCheckData(mint)
     : kind === "package" ? await packageCheckData(mint.name, mint.ecosystem, mint.version)
     : kind === "earn" ? await earnCheckData(mint, true)
+    : kind === "earn_compare" ? await earnCompareCheckData(mint)
     : kind === "sign" ? await signCheckData(mint)
     : kind === "simulate" ? await simulateCheckData(mint)
     : kind === "allowance" ? await allowanceCheckData(mint)
@@ -2377,7 +2381,7 @@ const EARN_API = "https://api.base.org/earn/v1";
 const EARN_DISCLAIMER =
   "Informational vault risk signals only. Not investment advice and not a safety guarantee. APY is variable and not guaranteed; yield comes with protocol, liquidity and smart-contract risk, and withdrawals depend on available liquidity and the vault's withdrawal mode. Merkl reward APR and claimable figures are variable, cover direct vault campaigns only, and can end or change without notice. GroundMemo never holds your funds or keys and never signs for you; any deposit plan returned is unsigned and must be reviewed and signed by your own wallet.";
 const EARN_RESOURCE_DESCRIPTION =
-  "Use when depositing into a Base Earn yield vault. One call returns APY windows, TVL, withdrawal/fees, Merkl 24h-average rewards, risk flags and an unsigned deposit plan you sign - no vault hunting. US$0.01/call, free preview, failed calls not charged. APY variable, not advice.";
+  "Legacy (folded into /api/earn/compare/check multi-platform comparison): use when depositing into a Base Earn yield vault. One call returns APY windows, TVL, withdrawal/fees, Merkl 24h-average rewards, risk flags and an unsigned deposit plan you sign - no vault hunting. US$0.01/call, free preview, failed calls not charged. APY variable, not advice.";
 const EARN_AMOUNT_MAX = 1000000; // whole asset units per deposit-plan request
 const EARN_ASSET_RE = /^[A-Za-z][A-Za-z0-9]{0,15}$/;
 const EARN_AMOUNT_RE = /^(?:0|[1-9]\d*)(?:\.\d{1,6})?$/;
@@ -6042,6 +6046,145 @@ async function predictionWorkflowCheckData(input) {
   return { free, full, sources: { ...(odds?.sources || {}), ...(move?.sources || {}), ...(liq?.sources || {}) } };
 }
 
+// ---------- Earn/deposit compare branch (2026-12-27, owner approved) ----------
+// Multi-platform best-rate check: never only one platform (one platform is
+// an ad, not a check). Ranking is by risk-adjusted score, NEVER by referral
+// fee: APY vs 30d mean, TVL depth, amount-vs-TVL exit share, reward-share
+// inflation. Utilization is not in the free DefiLlama tier -> labelled
+// unknown, never guessed. Deposit routing via LI.FI Composer integrator fee
+// needs the Partner Portal key + fee wallet; until then next_action is an
+// honest placeholder (no fake route, no fee claimed). Legacy Base Earn
+// shop (/api/earn/check) stays live, folded into this branch.
+const EARN_COMPARE_RESOURCE_DESCRIPTION =
+  "Use when an agent has idle USDC to deposit: one call compares deposit APY across lending platforms (Aave, Morpho, Compound, Euler, Fluid, Yearn, Kamino, Jupiter and more) with TVL, 30-day mean APY, reward-inflation and exit-depth flags, one ranked verdict and next action. Ranking never by referral fee. Pay USDC on Base/Solana/Polygon/Arbitrum/World/Monad. APY variable, not advice. Free preview, failed calls not charged.";
+const earnComparePaidInfo = () => shopPaidInfo("earn_compare",
+  "GET /api/earn/compare/check/full?asset=USDC&amount_usd=10000&chain=base",
+  "GET /api/earn/compare/check?asset=USDC&amount_usd=10000&chain=base",
+  "full multi-platform deposit comparison: ranked table across whitelisted lending platforms (APY now vs 30-day mean, base vs reward APY split, TVL, your amount as share of pool TVL, estimated yearly yield at current APY, per-platform risk flags with reasons and score), verdict (compare_ok/caution_thin/no_clear_winner) + next_action deposit routing status (LI.FI Composer integrator route pending Partner Portal key; no referral fee charged or claimed until live and disclosed gross/net), degraded sources marked, source trace; payable in USDC on Base/Solana/Polygon/Arbitrum/World/Monad; append ?ref=<your Base wallet> to accrue 30% referral on settled calls you bring");
+const earnCompareBazaarExtension = () => shopBazaar(
+  { input: { asset: "USDC", amount_usd: "10000", chain: "base" },
+    output: { service: "groundmemo", check: "earn_compare", tier: "full", verdict: "compare_ok", disclaimer: EARN_DISCLAIMER } },
+  { asset: { type: "string", pattern: "^[A-Za-z][A-Za-z0-9]{0,15}$", description: "Deposit asset symbol, default USDC." },
+    amount_usd: { type: "string", description: "Deposit amount in USD (default 10000); used for exit-share and yield estimate." },
+    chain: { type: "string", enum: ["base", "solana", "polygon", "arbitrum", "world", "monad", "all"], description: "Chain to compare on (default base); all = six chains together." } },
+  []);
+const EARN_COMPARE_CHAINS = { base: "Base", solana: "Solana", polygon: "Polygon", arbitrum: "Arbitrum", world: "World Chain", monad: "Monad" };
+// Whitelisted lending/vault platforms only: RWA funds, DEX LPs and CeDeFi
+// points vaults are excluded so the ranking compares like with like.
+const EARN_COMPARE_PROJECTS = new Set(["aave-v3", "aave-v4", "morpho-blue", "morpho-midnight", "compound-v3", "euler-v2", "fluid-lending", "spark", "yearn-finance", "beefy", "kamino-lend", "jupiter-lend", "save", "dolomite", "neverland"]);
+function validateEarnCompareInput(q) {
+  const assetRaw = q.get("asset");
+  const asset = assetRaw === null || assetRaw === "" ? "USDC" : String(assetRaw).toUpperCase();
+  if (!EARN_ASSET_RE.test(asset))
+    return { error: "invalid_asset", message: "asset must be a symbol like USDC (letters/digits, max 16 chars), default USDC." };
+  const amtRaw = q.get("amount_usd");
+  const amountUsd = amtRaw === null || amtRaw === "" ? 10000 : Number(amtRaw);
+  if (!Number.isFinite(amountUsd) || amountUsd <= 0 || amountUsd > 100000000)
+    return { error: "invalid_amount_usd", message: "amount_usd must be >0 and <=100000000 (default 10000)." };
+  const chain = (q.get("chain") || "base").toLowerCase();
+  if (chain !== "all" && !(chain in EARN_COMPARE_CHAINS))
+    return { error: "invalid_chain", message: "chain must be one of base, solana, polygon, arbitrum, world, monad, all (default base)." };
+  return { asset, amount_usd: amountUsd, chain };
+}
+let LLAMA_POOLS_CACHE = { at: 0, rows: null };
+async function llamaPools() {
+  if (LLAMA_POOLS_CACHE.rows && Date.now() - LLAMA_POOLS_CACHE.at < 600000) return LLAMA_POOLS_CACHE.rows;
+  const r = await fetch("https://yields.llama.fi/pools", { headers: { accept: "application/json", "user-agent": "groundmemo-muse earn-compare" } });
+  if (!r.ok) throw new Error("defillama_http_" + r.status);
+  const d = await r.json();
+  const rows = Array.isArray(d?.data) ? d.data : null;
+  if (!rows) throw new Error("defillama_bad_shape");
+  LLAMA_POOLS_CACHE = { at: Date.now(), rows };
+  return rows;
+}
+const r2 = (x) => x === null || x === undefined || !Number.isFinite(x) ? null : Math.round(x * 100) / 100;
+async function earnCompareCheckData(input) {
+  const t0 = Date.now();
+  const trace = [], sources = {};
+  const base = { service: "groundmemo", check: "earn_compare", generated_at: new Date().toISOString(),
+    input: { asset: input.asset, amount_usd: input.amount_usd, chain: input.chain }, disclaimer: EARN_DISCLAIMER };
+  let pools = null;
+  try {
+    pools = await llamaPools();
+    sources.defillama_yields = "ok";
+    trace.push({ source: "defillama_yields", endpoint: "GET https://yields.llama.fi/pools", status: "ok",
+      note: "Free tier; utilization/borrow data is paid-tier only and reported unknown." });
+  } catch (e) {
+    sources.defillama_yields = "unavailable";
+    trace.push({ source: "defillama_yields", endpoint: "GET https://yields.llama.fi/pools", status: "unavailable", note: String(e?.message || e) });
+    return { error: true, error_code: "all_sources_unavailable", sources,
+      free: { ...base, tier: "free", verdict: "unknown_source_unavailable", ranking: [], sources,
+        note: "Yield data source unavailable; rates unknown, not zero. No fee charged on failure.",
+        paid_full_check: earnComparePaidInfo() } };
+  }
+  const wantChains = input.chain === "all" ? Object.values(EARN_COMPARE_CHAINS) : [EARN_COMPARE_CHAINS[input.chain]];
+  const rows = pools.filter((p) => {
+    if (!wantChains.includes(p.chain) || p.symbol !== input.asset ||
+      !EARN_COMPARE_PROJECTS.has(p.project) || (p.tvlUsd || 0) < 100000 ||
+      p.apy === null || p.apy === undefined) return false;
+    // Fixed-term pools past maturity are not depositable at the quoted APY.
+    const m = /Maturing On (\d{4}-\d{2}-\d{2})/.exec(p.poolMeta || "");
+    if (m && Date.parse(m[1] + "T00:00:00Z") < Date.now()) return false;
+    return true;
+  });
+  const scored = rows.map((p) => {
+    const apy = earnNum(p.apy), apyBase = earnNum(p.apyBase), apyReward = earnNum(p.apyReward);
+    const mean30 = earnNum(p.apyMean30d), tvl = earnNum(p.tvlUsd);
+    const flags = [];
+    let risk = 0;
+    const rewardShare = apy > 0 && apyReward !== null ? apyReward / apy : null;
+    if (rewardShare !== null && rewardShare > 0.5) { risk += 20; flags.push({ flag: "reward_dominated_apy", level: "warn", detail: `Over half the APY is reward yield (${r2(apyReward)}% of ${r2(apy)}%); incentives can end and APY can drop sharply.` }); }
+    if (apy !== null && apy > 15) { risk += 30; flags.push({ flag: "very_high_apy", level: "danger", detail: `APY ${r2(apy)}% is far above typical lending yields; treat as unsustainable until proven otherwise.` }); }
+    else if (apy !== null && apy > 10) { risk += 15; flags.push({ flag: "high_apy", level: "warn", detail: `APY ${r2(apy)}% is well above typical lending yields; check sustainability.` }); }
+    if (tvl !== null && tvl < 1000000) { risk += 20; flags.push({ flag: "small_tvl", level: "warn", detail: `Pool TVL about US$${Math.round(tvl)}; exits can be constrained by available liquidity.` }); }
+    else if (tvl !== null && tvl < 5000000) { risk += 8; flags.push({ flag: "modest_tvl", level: "info", detail: `Pool TVL about US$${Math.round(tvl)}.` }); }
+    const sharePct = tvl > 0 ? (input.amount_usd / tvl) * 100 : null;
+    if (sharePct !== null && sharePct > 5) { risk += 25; flags.push({ flag: "large_share_of_pool", level: "warn", detail: `Your US$${input.amount_usd} is ${r2(sharePct)}% of pool TVL; depositing moves the rate and exiting depends on other depositors' liquidity.` }); }
+    else if (sharePct !== null && sharePct > 1) { risk += 10; flags.push({ flag: "noticeable_share_of_pool", level: "info", detail: `Your amount is ${r2(sharePct)}% of pool TVL.` }); }
+    if (mean30 !== null && apy !== null && mean30 > 0 && apy > mean30 * 1.5) { risk += 15; flags.push({ flag: "apy_spike_vs_30d", level: "warn", detail: `Current APY ${r2(apy)}% is over 1.5x the 30-day mean ${r2(mean30)}%; likely a spike, not the steady rate.` }); }
+    if (/institutional|rwa|commodity/i.test(p.poolMeta || "")) { risk += 15; flags.push({ flag: "institutional_or_rwa_pool", level: "warn", detail: "Pool meta suggests institutional/RWA/commodity exposure, not plain lending; eligibility and redemption terms may differ - verify before depositing." }); }
+    if (/Maturing On/.test(p.poolMeta || "")) { risk += 10; flags.push({ flag: "fixed_term_maturity", level: "info", detail: "Fixed-term pool: quoted APY locks until maturity; early exit may not be possible at par." }); }
+    if (apy === 0) { risk += 10; flags.push({ flag: "zero_apy", level: "info", detail: "Current APY is 0%; this pool is not earning right now." }); }
+    // Risk-adjusted score: steady APY (min of now/30d mean) discounted by risk.
+    const steady = mean30 !== null && mean30 > 0 ? Math.min(apy ?? 0, mean30) : (apy ?? 0);
+    const score = r2(steady * (1 - Math.min(risk, 90) / 100));
+    return { platform: p.project, pool_id: p.pool, pool_meta: p.poolMeta || null, chain: p.chain,
+      asset: p.symbol, apy_pct: r2(apy), apy_base_pct: r2(apyBase), apy_reward_pct: r2(apyReward),
+      apy_mean_30d_pct: r2(mean30), tvl_usd: tvl === null ? null : Math.round(tvl),
+      amount_share_of_tvl_pct: r2(sharePct),
+      est_yearly_yield_usd_at_current_apy: apy === null ? null : r2(input.amount_usd * apy / 100),
+      utilization: null, utilization_note: "unknown: free data tier does not expose utilization/withdrawable liquidity; TVL is not exit liquidity",
+      risk_score: Math.min(risk, 100), score, flags };
+  }).sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
+  const top = scored[0] || null;
+  const second = scored[1] || null;
+  const verdict = !top ? "no_pools_found"
+    : top.risk_score >= 40 ? "caution_thin"
+    : second && Math.abs((top.score ?? 0) - (second.score ?? 0)) < 0.25 ? "no_clear_winner"
+    : "compare_ok";
+  const nextAction = top ? {
+    action: "deposit_route_pending_lifi_key",
+    platform: top.platform, chain: top.chain, pool_id: top.pool_id,
+    status: "placeholder_until_lifi_partner_key",
+    detail: "Deposit routing with disclosed integrator fee goes live after the LI.FI Partner Portal key + fee wallet are configured (application prepared, owner sign-in pending). Until then GroundMemo charges no deposit referral fee and claims none; deposit directly with the platform using your own wallet after reviewing contract, withdrawal mode and current rate. Never sign a deposit you have not verified.",
+    referral_fee: { charged_now: false, planned: "LI.FI Composer integrator fee, disclosed gross/net in the quote before signing; ranking above never uses referral fee" },
+    alternative_now: input.chain === "base" || input.chain === "all"
+      ? "Base Earn vault detail + unsigned deposit plan: GET /api/earn/check/full?asset=USDC&address=<wallet>&amount=<whole_units> (legacy shop, US$0.01)"
+      : "Re-run with chain=all to compare across the six chains before bridging; bridge quote free with disclosed 10bps at GET /api/bridge/quote",
+  } : { action: "no_deposit_route", detail: "No whitelisted lending pool matched; do not chase unlisted high-APY pools without due diligence." };
+  const summary = scored.slice(0, 5).map(({ flags, ...rest }) => ({ ...rest, flag_count: flags.length, top_flag: flags[0]?.flag || null }));
+  const common = { ...base, verdict, compared_pools: scored.length,
+    ranking_basis: "risk-adjusted steady APY (min of current and 30-day mean, discounted by TVL/reward-inflation/exit-share risk). Referral fee is never a ranking input.",
+    top_platform: top ? { platform: top.platform, chain: top.chain, apy_pct: top.apy_pct, apy_mean_30d_pct: top.apy_mean_30d_pct, tvl_usd: top.tvl_usd, score: top.score } : null,
+    next_action: nextAction, sources,
+    disclosures: ["APY variable, not guaranteed; ranking is a snapshot at generated_at.", "Utilization/withdrawable liquidity unknown on free data; TVL is not exit liquidity.", "Smart-contract and protocol risk differ per platform and are not fully scored here.", "No deposit referral fee is charged or claimed until LI.FI routing is live and disclosed in-quote."] };
+  return { error: false,
+    free: { ...common, tier: "free", ranking: summary, paid_full_check: earnComparePaidInfo() },
+    full: { ...common, tier: "full", ranking: scored.slice(0, 15), source_trace: trace,
+      latency_ms: Date.now() - t0,
+      degraded_sources: Object.entries(sources).filter(([, v]) => v !== "ok").map(([k, v]) => ({ source: k, status: v })) } };
+}
+
 // ---------- Prediction monitor/exit branch (2026-12-27, owner approved) ----------
 // Post-trade branch of the prediction workflow: folds the zero-revenue
 // watchlist/momentum idea (watch movement, know your exit) into the core.
@@ -6615,9 +6758,9 @@ function openApiDoc() {
     info: {
       title: "GroundMemo",
       version: WORKER_VERSION,
-      description: "Pre-transaction due-diligence API for AI agents: Solana and Base token memos, x402 seller checks (check a service before paying it), npm package supply-chain checks (check a package before installing it), Base Earn vault checks (check a yield vault before depositing, with Merkl trailing-24h average reward APR; full check can build an unsigned deposit plan you sign yourself, no custody, no referral fee currently), and Base transaction-safety checks: EIP-712/permit signature explainer, pre-signing transaction simulation, ERC-20 + Permit2 allowance checks with unsigned revoke plans, and portfolio/trade-lifecycle checks: wallet portfolio X-ray (holdings, concentration, idle USDC), rebalance drift check, spend-limit guardrail check, and swap quote/slippage check, plus P1 planning checks: momentum overheating check before chasing a pumping Base token, DCA plan calculator (per-period amounts, average-cost scenarios, guardrails; no orders), morning briefing (portfolio X-ray + Earn summary + today checklist), watchlist snapshot for up to 10 Base tokens with anomaly flags, plus gas check before sending (base/priority fee, utilization, cost scenarios), contract check before interacting (Sourcify verification, proxy/admin/owner), counterparty check before transferring (EOA-vs-contract, fresh/dormant, pending gap), and Merkl rewards claimable scan before claiming. Free tier: risk score and top 3 red flags. Paid full token memo: US$0.05 via x402 (Base USDC); paid full seller/package/earn/sign/simulate/allowance/portfolio/rebalance/guardrail/quote/tx/momentum/dca/briefing/watchlist/contract/counterparty/rewards/grant check: US$0.01; gas/price/weather/prediction/prediction_move US$0.002; prediction_liquidity/prediction_monitor US$0.005; prediction_size US$0.01 (bundle US$0.03). MCP endpoint: POST /mcp. GMEMO platform token on Base (B20, cap 1B) and Solana (SPL, official mint 7CKWFKcYvmT7iLNp5H8NRSQaXo2gbV67UpVQgSvsvznN, first batch 5,000,000, supply reconciliation vs Base airdrop pool, not asset backing; holder discount 10-50% activates after liquidity, free credits auto-apply meanwhile, check GET /api/gmemo/check?address=<wallet>). Agent referral: append ?ref=<your Base wallet> to any paid endpoint and accrue 30% of each settled call (check GET /api/referral/check?address=<wallet>); self-referral excluded. Beginner one-click grant helper: GET /api/grant/check?admin=<wallet>&token=<base_token>&agent=<wallet> (free diagnosis: smart-account vs EOA admin, role holders, can the admin grant, verdict) or /full (US$0.01: simulation, unsigned grant/revoke/renounce packages, Connect-to-Base page recipe). Builder Code: " + BUILDER_CODE + ". Informational only, not investment advice or a safety guarantee.",
+      description: "Pre-transaction due-diligence API for AI agents: Solana and Base token memos, x402 seller checks (check a service before paying it), npm package supply-chain checks (check a package before installing it), Base Earn vault checks (check a yield vault before depositing, with Merkl trailing-24h average reward APR; full check can build an unsigned deposit plan you sign yourself, no custody, no referral fee currently), and Base transaction-safety checks: EIP-712/permit signature explainer, pre-signing transaction simulation, ERC-20 + Permit2 allowance checks with unsigned revoke plans, and portfolio/trade-lifecycle checks: wallet portfolio X-ray (holdings, concentration, idle USDC), rebalance drift check, spend-limit guardrail check, and swap quote/slippage check, plus P1 planning checks: momentum overheating check before chasing a pumping Base token, DCA plan calculator (per-period amounts, average-cost scenarios, guardrails; no orders), morning briefing (portfolio X-ray + Earn summary + today checklist), watchlist snapshot for up to 10 Base tokens with anomaly flags, plus gas check before sending (base/priority fee, utilization, cost scenarios), contract check before interacting (Sourcify verification, proxy/admin/owner), counterparty check before transferring (EOA-vs-contract, fresh/dormant, pending gap), and Merkl rewards claimable scan before claiming. Free tier: risk score and top 3 red flags. Paid full token memo: US$0.05 via x402 (Base USDC); paid full seller/package/earn/earn_compare/sign/simulate/allowance/portfolio/rebalance/guardrail/quote/tx/momentum/dca/briefing/watchlist/contract/counterparty/rewards/grant check: US$0.01; gas/price/weather/prediction/prediction_move US$0.002; prediction_liquidity/prediction_monitor US$0.005; prediction_size US$0.01 (bundle US$0.03). MCP endpoint: POST /mcp. GMEMO platform token on Base (B20, cap 1B) and Solana (SPL, official mint 7CKWFKcYvmT7iLNp5H8NRSQaXo2gbV67UpVQgSvsvznN, first batch 5,000,000, supply reconciliation vs Base airdrop pool, not asset backing; holder discount 10-50% activates after liquidity, free credits auto-apply meanwhile, check GET /api/gmemo/check?address=<wallet>). Agent referral: append ?ref=<your Base wallet> to any paid endpoint and accrue 30% of each settled call (check GET /api/referral/check?address=<wallet>); self-referral excluded. Beginner one-click grant helper: GET /api/grant/check?admin=<wallet>&token=<base_token>&agent=<wallet> (free diagnosis: smart-account vs EOA admin, role holders, can the admin grant, verdict) or /full (US$0.01: simulation, unsigned grant/revoke/renounce packages, Connect-to-Base page recipe). Builder Code: " + BUILDER_CODE + ". Informational only, not investment advice or a safety guarantee.",
       contact: { name: "GroundMemo", url: "https://github.com/lovekry19950411-wu/groundmemo" },
-      "x-guidance": "Agents: ONE CALL BEFORE YOU TRADE a prediction market: GET /api/prediction/workflow/check?q=<keyword>&amount_usd=100&probability=0.6&bankroll_usd=1000 (free preview: odds + movement quality + entry/exit liquidity + size cap, one verdict + next_action) or /full for all four full sections in one x402 payment US$0.015 (USDC on Base/Solana/Polygon/Arbitrum/World/Monad, append ?ref=<your Base wallet> for 30% referral; bridge quote free with disclosed 10bps when funds are on the wrong chain). Already holding a position: GET /api/prediction/monitor/check?q=<keyword>&entry_price=0.5&position_usd=100 (free preview; /full US$0.005 six chains) for hold/trim/exit_thin/exit_move verdict + exit depth. Legacy shops (incl. watchlist/momentum, folded into monitor) remain live at same endpoints/prices but are no longer promoted. Single steps remain: odds US$0.002, movement US$0.002, liquidity US$0.005, size US$0.01. Also: when a beginner with a Base smart wallet cannot sign a token role grant (e.g. B20 MINT_ROLE), check first: GET /api/grant/check?admin=<wallet>&token=<base_token>&agent=<wallet> (free) or /full (US$0.01) for simulation + unsigned one-confirmation grant package + Connect-to-Base recipe; never send them to Basescan Write Contract for B20 or bare window.ethereum pages. Earn 30% referral revenue share by appending ?ref=<your Base wallet> to any paid GroundMemo endpoint you recommend; check accruals at GET /api/referral/check?address=<wallet>. GMEMO holder discount tiers (10k/100k/1M GMEMO = 10/30/50% off, activates after mint+liquidity): GET /api/gmemo/check?address=<wallet>. Before sending or batching Base transactions, check gas: GET /api/gas/check?gas_units=150000 (free) or /full (US$0.002). Need a live token price: GET /api/price/check?token=<contract> (free) or /full (US$0.002). Need weather: GET /api/weather/check?city=<city> (free) or /full (US$0.002). Need prediction-market odds: GET /api/prediction/check?q=<keyword> (free) or /full (US$0.002); then follow next_actions: odds movement GET /api/prediction/move/check?slug=<slug> (free, full US$0.002), liquidity entry+exit slippage + fee-adjusted breakeven GET /api/prediction/liquidity/check?slug=<slug>&amount_usd=100 (free, full US$0.005), fee-adjusted position-size guardrail GET /api/prediction/size/check?probability=0.6&price=0.5&bankroll_usd=1000&fee_rate=0.05 (free, full US$0.01). Prediction full checks accept USDC on Base/Solana/Polygon/Arbitrum/World/Monad (402 lists all rails). Need USDC on the other chain first: GET /api/bridge/quote?from=base&to=solana&amount_usd=10&sender=<wallet>&recipient=<wallet> (free Relay quote, GroundMemo 10bps app fee disclosed, sign the steps yourself, poll /api/bridge/status?request_id=<id>). Odds are market prices, not advice. Before interacting with an unknown Base contract, check it: GET /api/contract/check?address=<contract> (free) or /full (US$0.01) for Sourcify source verification, proxy/implementation/admin and owner status. Before transferring to an address, check the counterparty: GET /api/counterparty/check?address=<address> (free) or /full (US$0.01) for EOA-vs-contract, fresh/dormant signals and pending-nonce gaps (no sanctions/labels source). Periodically scan for unclaimed Merkl rewards: GET /api/rewards/check?address=<wallet> (free) or /full (US$0.01) for claimable vs pending and claim-gas-vs-value. Start the day with a briefing: GET /api/briefing/check?address=<wallet> (free) or /full (US$0.01) for portfolio concentration, idle USDC, Earn APY/risk summary and a today checklist. Before chasing a pumping Base token, check momentum overheating: GET /api/momentum/check?token=<contract> (free) or /full (US$0.01). Planning recurring buys: GET /api/dca/check?amount_usd=1200&periods=12&interval_days=7 (free) or /full (US$0.01) for per-period amounts and average-cost scenarios; it places no orders. Watching several tokens: GET /api/watchlist/check?tokens=<comma_contracts_max_10> (free) or /full (US$0.01) for a batch snapshot with anomaly flags. Before trading, X-ray the wallet: GET /api/portfolio/check?address=<wallet> (free) or /full (US$0.01). Check allocation drift: GET /api/rebalance/check?holdings=USDC:600,WETH:400&targets=USDC:50,WETH:50 (free) or /full (US$0.01). Before an agent spends, run the guardrail: GET /api/guardrail/check?amount_usd=50&single_limit_usd=100&daily_limit_usd=200&daily_spent_usd=0 (free) or /full (US$0.01). Before swapping, sanity-check the quote: GET /api/quote/check?token_in=<contract>&token_out=<contract>&amount_in=100 (free) or /full (US$0.01). Before signing any EIP-712 typed data on Base (Permit, TransferWithAuthorization, Permit2), decode it first: GET /api/sign/check?payload=<base64url_json> (free) or /api/sign/check/full (US$0.01). Before sending a Base transaction, simulate it: GET /api/simulate/check?to=<contract>&data=<0x_calldata>&from=<wallet> (free) or /full (US$0.01). After trading or depositing, check leftover approvals: GET /api/allowance/check?owner=<wallet>&spender=<contract> (free) or /full (US$0.01, includes unsigned revoke plan). Before depositing into a Base Earn yield vault, check it first: GET /api/earn/check?asset=USDC (free) or the full check GET /api/earn/check/full?asset=USDC&address=<wallet>&amount=<whole_units> (US$0.01 via x402; vault APY/TVL/withdrawal/fees, Merkl campaign detail and claimable rewards, risk flags with reasons, and an unsigned deposit plan you sign yourself - no custody, no referral fee currently, APY/reward APR variable). Before paying any x402 service, check the seller first: GET /api/seller/check?url=<service_url> (free) or the full cross-check GET /api/seller/check/full?url=<service_url> (US$0.01 via x402). Before installing an npm package, check it: GET /api/package/check?ecosystem=npm&name=<package> (free) or the full check GET /api/package/check/full?ecosystem=npm&name=<package> (US$0.01 via x402, known vulnerabilities + supply-chain flags with reasons). For tokens, start with the free memo for a quick risk score and top red flags: GET /api/memo/{mint} for Solana, GET /api/base/memo/{address} for Base. Before buying, listing, or accepting a token, buy the full memo (US$0.05 via x402 v2, exact scheme, Base USDC on eip155:8453): GET /api/memo/full/{mint} or GET /api/base/memo/full/{address}. Call unpaid first to receive HTTP 402 with a PAYMENT-REQUIRED header, sign, then retry with PAYMENT-SIGNATURE. MCP clients can POST /mcp (initialize, tools/list, tools/call). See /llms.txt for a plain-text summary. Informational only, not investment advice; a low score does not mean a token or package is safe.",
+      "x-guidance": "Agents: ONE CALL BEFORE YOU TRADE a prediction market: GET /api/prediction/workflow/check?q=<keyword>&amount_usd=100&probability=0.6&bankroll_usd=1000 (free preview: odds + movement quality + entry/exit liquidity + size cap, one verdict + next_action) or /full for all four full sections in one x402 payment US$0.015 (USDC on Base/Solana/Polygon/Arbitrum/World/Monad, append ?ref=<your Base wallet> for 30% referral; bridge quote free with disclosed 10bps when funds are on the wrong chain). Already holding a position: GET /api/prediction/monitor/check?q=<keyword>&entry_price=0.5&position_usd=100 (free preview; /full US$0.005 six chains) for hold/trim/exit_thin/exit_move verdict + exit depth. Idle USDC to deposit: GET /api/earn/compare/check?asset=USDC&amount_usd=10000&chain=base (free preview; /full US$0.01 six chains) compares lending platforms by risk-adjusted steady APY, never by referral fee; legacy Base Earn shop folded into this branch. Legacy shops (incl. watchlist/momentum, folded into monitor) remain live at same endpoints/prices but are no longer promoted. Single steps remain: odds US$0.002, movement US$0.002, liquidity US$0.005, size US$0.01. Also: when a beginner with a Base smart wallet cannot sign a token role grant (e.g. B20 MINT_ROLE), check first: GET /api/grant/check?admin=<wallet>&token=<base_token>&agent=<wallet> (free) or /full (US$0.01) for simulation + unsigned one-confirmation grant package + Connect-to-Base recipe; never send them to Basescan Write Contract for B20 or bare window.ethereum pages. Earn 30% referral revenue share by appending ?ref=<your Base wallet> to any paid GroundMemo endpoint you recommend; check accruals at GET /api/referral/check?address=<wallet>. GMEMO holder discount tiers (10k/100k/1M GMEMO = 10/30/50% off, activates after mint+liquidity): GET /api/gmemo/check?address=<wallet>. Before sending or batching Base transactions, check gas: GET /api/gas/check?gas_units=150000 (free) or /full (US$0.002). Need a live token price: GET /api/price/check?token=<contract> (free) or /full (US$0.002). Need weather: GET /api/weather/check?city=<city> (free) or /full (US$0.002). Need prediction-market odds: GET /api/prediction/check?q=<keyword> (free) or /full (US$0.002); then follow next_actions: odds movement GET /api/prediction/move/check?slug=<slug> (free, full US$0.002), liquidity entry+exit slippage + fee-adjusted breakeven GET /api/prediction/liquidity/check?slug=<slug>&amount_usd=100 (free, full US$0.005), fee-adjusted position-size guardrail GET /api/prediction/size/check?probability=0.6&price=0.5&bankroll_usd=1000&fee_rate=0.05 (free, full US$0.01). Prediction full checks accept USDC on Base/Solana/Polygon/Arbitrum/World/Monad (402 lists all rails). Need USDC on the other chain first: GET /api/bridge/quote?from=base&to=solana&amount_usd=10&sender=<wallet>&recipient=<wallet> (free Relay quote, GroundMemo 10bps app fee disclosed, sign the steps yourself, poll /api/bridge/status?request_id=<id>). Odds are market prices, not advice. Before interacting with an unknown Base contract, check it: GET /api/contract/check?address=<contract> (free) or /full (US$0.01) for Sourcify source verification, proxy/implementation/admin and owner status. Before transferring to an address, check the counterparty: GET /api/counterparty/check?address=<address> (free) or /full (US$0.01) for EOA-vs-contract, fresh/dormant signals and pending-nonce gaps (no sanctions/labels source). Periodically scan for unclaimed Merkl rewards: GET /api/rewards/check?address=<wallet> (free) or /full (US$0.01) for claimable vs pending and claim-gas-vs-value. Start the day with a briefing: GET /api/briefing/check?address=<wallet> (free) or /full (US$0.01) for portfolio concentration, idle USDC, Earn APY/risk summary and a today checklist. Before chasing a pumping Base token, check momentum overheating: GET /api/momentum/check?token=<contract> (free) or /full (US$0.01). Planning recurring buys: GET /api/dca/check?amount_usd=1200&periods=12&interval_days=7 (free) or /full (US$0.01) for per-period amounts and average-cost scenarios; it places no orders. Watching several tokens: GET /api/watchlist/check?tokens=<comma_contracts_max_10> (free) or /full (US$0.01) for a batch snapshot with anomaly flags. Before trading, X-ray the wallet: GET /api/portfolio/check?address=<wallet> (free) or /full (US$0.01). Check allocation drift: GET /api/rebalance/check?holdings=USDC:600,WETH:400&targets=USDC:50,WETH:50 (free) or /full (US$0.01). Before an agent spends, run the guardrail: GET /api/guardrail/check?amount_usd=50&single_limit_usd=100&daily_limit_usd=200&daily_spent_usd=0 (free) or /full (US$0.01). Before swapping, sanity-check the quote: GET /api/quote/check?token_in=<contract>&token_out=<contract>&amount_in=100 (free) or /full (US$0.01). Before signing any EIP-712 typed data on Base (Permit, TransferWithAuthorization, Permit2), decode it first: GET /api/sign/check?payload=<base64url_json> (free) or /api/sign/check/full (US$0.01). Before sending a Base transaction, simulate it: GET /api/simulate/check?to=<contract>&data=<0x_calldata>&from=<wallet> (free) or /full (US$0.01). After trading or depositing, check leftover approvals: GET /api/allowance/check?owner=<wallet>&spender=<contract> (free) or /full (US$0.01, includes unsigned revoke plan). Before depositing into a Base Earn yield vault, check it first: GET /api/earn/check?asset=USDC (free) or the full check GET /api/earn/check/full?asset=USDC&address=<wallet>&amount=<whole_units> (US$0.01 via x402; vault APY/TVL/withdrawal/fees, Merkl campaign detail and claimable rewards, risk flags with reasons, and an unsigned deposit plan you sign yourself - no custody, no referral fee currently, APY/reward APR variable). Before paying any x402 service, check the seller first: GET /api/seller/check?url=<service_url> (free) or the full cross-check GET /api/seller/check/full?url=<service_url> (US$0.01 via x402). Before installing an npm package, check it: GET /api/package/check?ecosystem=npm&name=<package> (free) or the full check GET /api/package/check/full?ecosystem=npm&name=<package> (US$0.01 via x402, known vulnerabilities + supply-chain flags with reasons). For tokens, start with the free memo for a quick risk score and top red flags: GET /api/memo/{mint} for Solana, GET /api/base/memo/{address} for Base. Before buying, listing, or accepting a token, buy the full memo (US$0.05 via x402 v2, exact scheme, Base USDC on eip155:8453): GET /api/memo/full/{mint} or GET /api/base/memo/full/{address}. Call unpaid first to receive HTTP 402 with a PAYMENT-REQUIRED header, sign, then retry with PAYMENT-SIGNATURE. MCP clients can POST /mcp (initialize, tools/list, tools/call). See /llms.txt for a plain-text summary. Informational only, not investment advice; a low score does not mean a token or package is safe.",
     },
     servers: [{ url: ORIGIN }],
     // ownershipProofs must be an EIP-191 personal_sign of ORIGIN by the payTo wallet;
@@ -7190,6 +7333,21 @@ function openApiDoc() {
         responses: { "200": { description: "Full monitor JSON after x402 settlement (movement section + exit book walk + verdict + next_action)", content: { "application/json": { schema: memoSchema } } },
           "402": { description: "Payment required: x402 v2 terms (exact, amount 5000 atomic, six USDC rails, payTo " + PAY_TO + " / " + SOL_PAY_TO + " / " + WORLD_PAY_TO + ")." } },
       } },
+      "/api/earn/compare/check": { get: {
+        operationId: "freeEarnCompareCheck", summary: "Free multi-platform deposit comparison preview (earn branch)", tags: ["Earn"],
+        description: "Use when an agent has idle USDC to deposit: compares lending platforms (Aave/Morpho/Compound/Euler/Fluid/Yearn/Kamino/Jupiter) by risk-adjusted steady APY with TVL, reward-inflation and exit-share flags. Ranking never by referral fee. Free preview, no API key. APY variable, not advice.",
+        parameters: [{ name: "asset", in: "query", required: false, schema: { type: "string" } }, { name: "amount_usd", in: "query", required: false, schema: { type: "string" } }, { name: "chain", in: "query", required: false, schema: { type: "string", enum: ["base","solana","polygon","arbitrum","world","monad","all"] } }],
+        responses: { "200": { description: "Free comparison preview JSON (verdict + top 5 ranking)", content: { "application/json": { schema: memoSchema } } } },
+      } },
+      "/api/earn/compare/check/full": { get: {
+        operationId: "fullEarnCompareCheck", summary: "Paid multi-platform deposit comparison (x402 US$0.01, USDC on Base/Solana/Polygon/Arbitrum/World/Monad)", tags: ["Earn"],
+        description: EARN_COMPARE_RESOURCE_DESCRIPTION,
+        parameters: [{ name: "asset", in: "query", required: false, schema: { type: "string" } }, { name: "amount_usd", in: "query", required: false, schema: { type: "string" } }, { name: "chain", in: "query", required: false, schema: { type: "string", enum: ["base","solana","polygon","arbitrum","world","monad","all"] } }],
+        security: [{ x402: [] }],
+        "x-payment-info": { price: { mode: "fixed", currency: "USD", amount: "0.01" }, protocols: [{ x402: {} }] },
+        responses: { "200": { description: "Full comparison JSON after x402 settlement (ranked table + flags + verdict + next_action)", content: { "application/json": { schema: memoSchema } } },
+          "402": { description: "Payment required: x402 v2 terms (exact, amount 10000 atomic, six USDC rails)." } },
+      } },
       "/api/grant/check": { get: {
         operationId: "freeGrantCheck", summary: "Free beginner one-click grant diagnosis on Base", tags: ["Grant"],
         description: "Use this when a beginner with a Base smart wallet cannot sign a token role grant (e.g. B20 MINT_ROLE). Free tier: smart-account vs EOA admin, role holders, whether the admin can grant, whether the agent already has the role, verdict and plain next step. No payment or API key.",
@@ -7244,7 +7402,7 @@ function wellKnownX402() {
     mcp: ORIGIN + "/mcp",
     agentRegistration: ORIGIN + "/.well-known/agent-registration.json",
     ownershipProofs: [],
-    resources: [ORIGIN + "/api/memo/full/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", ORIGIN + "/api/base/memo/full/" + X402_ASSET, ORIGIN + "/api/seller/check/full?url=" + encodeURIComponent(ORIGIN + "/api/memo/full/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"), ORIGIN + "/api/package/check/full?ecosystem=npm&name=lodash", ORIGIN + "/api/earn/check/full?asset=USDC", ORIGIN + "/api/sign/check/full?payload=" + encodeURIComponent(BufferishB64({domain:{name:"USD Coin",version:"2",chainId:8453,verifyingContract:X402_ASSET},primaryType:"Permit",types:{},message:{owner:PAY_TO,spender:PERMIT2,value:"1000000",nonce:0,deadline:4102444800}})), ORIGIN + "/api/simulate/check/full?to=" + X402_ASSET + "&data=0x095ea7b3" + "0".repeat(128), ORIGIN + "/api/allowance/check/full?owner=" + PAY_TO + "&spender=" + PERMIT2, ORIGIN + "/api/portfolio/check/full?address=" + PAY_TO, ORIGIN + "/api/rebalance/check/full?holdings=USDC:600,WETH:400&targets=USDC:50,WETH:50", ORIGIN + "/api/guardrail/check/full?amount_usd=50&single_limit_usd=100&daily_limit_usd=200&daily_spent_usd=0", ORIGIN + "/api/quote/check/full?token_in=" + X402_ASSET + "&token_out=0x4200000000000000000000000000000000000006&amount_in=100", ORIGIN + "/api/tx/check/full?hash=0x46f3b6376556c686708e624958747bc4ca4393d74a3fa15a056dd92710b3aa8d", ORIGIN + "/api/bundle/check/full?address=" + PAY_TO + "&spender=" + PERMIT2 + "&amount_usd=50&single_limit_usd=100&daily_limit_usd=200", ORIGIN + "/api/momentum/check/full?token=0x4200000000000000000000000000000000000006", ORIGIN + "/api/dca/check/full?amount_usd=1200&periods=12&interval_days=7", ORIGIN + "/api/briefing/check/full?address=" + PAY_TO, ORIGIN + "/api/watchlist/check/full?tokens=" + X402_ASSET + ",0x4200000000000000000000000000000000000006", ORIGIN + "/api/gas/check/full?gas_units=150000", ORIGIN + "/api/contract/check/full?address=" + X402_ASSET, ORIGIN + "/api/counterparty/check/full?address=" + PAY_TO, ORIGIN + "/api/rewards/check/full?address=" + PAY_TO, ORIGIN + "/api/price/check/full?token=0x4200000000000000000000000000000000000006", ORIGIN + "/api/weather/check/full?city=Taipei", ORIGIN + "/api/prediction/check/full?q=bitcoin", ORIGIN + "/api/prediction/move/check/full?q=bitcoin", ORIGIN + "/api/prediction/liquidity/check/full?q=bitcoin&amount_usd=100", ORIGIN + "/api/prediction/size/check/full?probability=0.6&price=0.5&bankroll_usd=1000&max_loss_pct=2", ORIGIN + "/api/prediction/workflow/check/full?q=bitcoin&amount_usd=100&probability=0.6&bankroll_usd=1000", ORIGIN + "/api/prediction/monitor/check/full?q=bitcoin&entry_price=0.5&position_usd=100", ORIGIN + "/api/grant/check/full?admin=" + PAY_TO + "&token=" + GMEMO_TOKEN + "&agent=0xF353ec94fA1d54B87df14D4F6b8767fD7Ae1D762&role=MINT_ROLE"],
+    resources: [ORIGIN + "/api/memo/full/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", ORIGIN + "/api/base/memo/full/" + X402_ASSET, ORIGIN + "/api/seller/check/full?url=" + encodeURIComponent(ORIGIN + "/api/memo/full/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"), ORIGIN + "/api/package/check/full?ecosystem=npm&name=lodash", ORIGIN + "/api/earn/check/full?asset=USDC", ORIGIN + "/api/sign/check/full?payload=" + encodeURIComponent(BufferishB64({domain:{name:"USD Coin",version:"2",chainId:8453,verifyingContract:X402_ASSET},primaryType:"Permit",types:{},message:{owner:PAY_TO,spender:PERMIT2,value:"1000000",nonce:0,deadline:4102444800}})), ORIGIN + "/api/simulate/check/full?to=" + X402_ASSET + "&data=0x095ea7b3" + "0".repeat(128), ORIGIN + "/api/allowance/check/full?owner=" + PAY_TO + "&spender=" + PERMIT2, ORIGIN + "/api/portfolio/check/full?address=" + PAY_TO, ORIGIN + "/api/rebalance/check/full?holdings=USDC:600,WETH:400&targets=USDC:50,WETH:50", ORIGIN + "/api/guardrail/check/full?amount_usd=50&single_limit_usd=100&daily_limit_usd=200&daily_spent_usd=0", ORIGIN + "/api/quote/check/full?token_in=" + X402_ASSET + "&token_out=0x4200000000000000000000000000000000000006&amount_in=100", ORIGIN + "/api/tx/check/full?hash=0x46f3b6376556c686708e624958747bc4ca4393d74a3fa15a056dd92710b3aa8d", ORIGIN + "/api/bundle/check/full?address=" + PAY_TO + "&spender=" + PERMIT2 + "&amount_usd=50&single_limit_usd=100&daily_limit_usd=200", ORIGIN + "/api/momentum/check/full?token=0x4200000000000000000000000000000000000006", ORIGIN + "/api/dca/check/full?amount_usd=1200&periods=12&interval_days=7", ORIGIN + "/api/briefing/check/full?address=" + PAY_TO, ORIGIN + "/api/watchlist/check/full?tokens=" + X402_ASSET + ",0x4200000000000000000000000000000000000006", ORIGIN + "/api/gas/check/full?gas_units=150000", ORIGIN + "/api/contract/check/full?address=" + X402_ASSET, ORIGIN + "/api/counterparty/check/full?address=" + PAY_TO, ORIGIN + "/api/rewards/check/full?address=" + PAY_TO, ORIGIN + "/api/price/check/full?token=0x4200000000000000000000000000000000000006", ORIGIN + "/api/weather/check/full?city=Taipei", ORIGIN + "/api/prediction/check/full?q=bitcoin", ORIGIN + "/api/prediction/move/check/full?q=bitcoin", ORIGIN + "/api/prediction/liquidity/check/full?q=bitcoin&amount_usd=100", ORIGIN + "/api/prediction/size/check/full?probability=0.6&price=0.5&bankroll_usd=1000&max_loss_pct=2", ORIGIN + "/api/prediction/workflow/check/full?q=bitcoin&amount_usd=100&probability=0.6&bankroll_usd=1000", ORIGIN + "/api/prediction/monitor/check/full?q=bitcoin&entry_price=0.5&position_usd=100", ORIGIN + "/api/earn/compare/check/full?asset=USDC&amount_usd=10000&chain=base", ORIGIN + "/api/grant/check/full?admin=" + PAY_TO + "&token=" + GMEMO_TOKEN + "&agent=0xF353ec94fA1d54B87df14D4F6b8767fD7Ae1D762&role=MINT_ROLE"],
     endpoints: [
       { method: "GET", path: "/api/memo/{mint}", price: "free", description: "Risk score + top 3 red flags" },
       { method: "GET", path: "/api/memo/full/{mint}", price: "0.05", currency: "USD", protocol: "x402", network: X402_NETWORK, asset: X402_ASSET, payTo: PAY_TO, description: "Full Solana due-diligence memo" },
@@ -7323,6 +7481,7 @@ function llmsTxt() {
     "## Core (start here)",
     `- Prediction workflow US$0.015 full / free preview: GET ${ORIGIN}/api/prediction/workflow/check?q=<keyword>&amount_usd=100&probability=0.6&bankroll_usd=1000 (add funds_chain/trade_chain/sender/recipient and next_action prefills a bridge quote when your USDC is on the wrong chain; rejected verdicts do not push the bridge)`,
     `- Prediction monitor/exit branch US$0.005 full / free preview: GET ${ORIGIN}/api/prediction/monitor/check?q=<keyword>&entry_price=0.5&position_usd=100 - already holding a position? current odds vs entry, unrealized move, movement quality, exit depth/slippage, one verdict (hold/trim/exit_thin/exit_move) + next_action back to workflow/bridge (legacy watchlist/momentum folded into this branch)`,
+    `- Earn/deposit compare branch US$0.01 full / free preview: GET ${ORIGIN}/api/earn/compare/check?asset=USDC&amount_usd=10000&chain=base - idle USDC? multi-platform lending comparison (Aave/Morpho/Compound/Euler/Fluid/Yearn/Kamino/Jupiter) ranked by risk-adjusted steady APY, never by referral fee; legacy Base Earn shop folded into this branch; deposit routing via LI.FI pending partner key, no referral fee charged or claimed until live and disclosed`,
     `- Bridge quote free, disclosed 10bps: GET ${ORIGIN}/api/bridge/quote?from=base&to=solana&amount_usd=100&sender=<wallet>&recipient=<wallet> - you sign yourself, no custody; poll /api/bridge/status?request_id=<id>`,
     "- Single prediction steps: odds US$0.002, movement US$0.002, liquidity US$0.005, size US$0.01, monitor/exit US$0.005 (USDC on Base/Solana/Polygon/Arbitrum/World/Monad).",
     "- Legacy shops below remain live at the same endpoints/prices for existing integrations, but are no longer promoted; new integrations should use the core workflow + bridge above.",
@@ -7332,7 +7491,8 @@ function llmsTxt() {
     `- GET ${ORIGIN}/api/base/memo/<base_contract> - Base risk score + top 3 red flags`,
     `- GET ${ORIGIN}/api/seller/check?url=<x402_service_url> - x402 seller check: live 402 price/payTo/network + Bazaar catalog presence`,
     `- GET ${ORIGIN}/api/package/check?ecosystem=npm&name=<package> - npm package supply-chain check: risk score + top 3 red flags, known-vulnerability count (optional &version=<semver>)`,
-    `- GET ${ORIGIN}/api/earn/check?asset=USDC - Base Earn vault check: simplified vault list (30d APY, Merkl trailing-24h average reward APR for direct campaigns, TVL, withdrawal mode), risk score + top 3 red flags (asset defaults to USDC; optional &address=<wallet>&amount=<whole_units>)`,
+    `- GET ${ORIGIN}/api/earn/compare/check?asset=USDC&amount_usd=10000&chain=base - multi-platform deposit comparison: ranked lending platforms, risk-adjusted steady APY, verdict + next_action (chain=base|solana|polygon|arbitrum|world|monad|all)`,
+    `- GET ${ORIGIN}/api/earn/check?asset=USDC - legacy (folded into earn compare) Base Earn vault check: simplified vault list (30d APY, Merkl trailing-24h average reward APR for direct campaigns, TVL, withdrawal mode), risk score + top 3 red flags (asset defaults to USDC; optional &address=<wallet>&amount=<whole_units>)`,
     `- GET ${ORIGIN}/api/sign/check?payload=<base64url_json_typed_data> - EIP-712 signature explainer before signing Permit/TransferWithAuthorization/Permit2 on Base: who can spend what, deadline, chain/contract checks, risk score + top 3 red flags`,
     `- GET ${ORIGIN}/api/simulate/check?to=<contract>&data=<0x_calldata>&from=<wallet> - simulate a Base transaction before signing: would it revert, selector decode, gas estimate, risk score + top 3 red flags`,
     `- GET ${ORIGIN}/api/portfolio/check?address=<wallet> - Base wallet portfolio X-ray: ETH + major tokens, USD value, concentration, idle USDC (optional &tokens=<comma contracts>)`,
@@ -7365,7 +7525,8 @@ function llmsTxt() {
     `- GET ${ORIGIN}/api/base/memo/full/<base_contract> - full Base memo US$0.05`,
     `- GET ${ORIGIN}/api/seller/check/full?url=<x402_service_url> - full seller check US$0.01: catalog-vs-live cross-check, Builder Code, openapi/well-known presence, risk flags with reasons`,
     `- GET ${ORIGIN}/api/package/check/full?ecosystem=npm&name=<package> - full package check US$0.01: OSV vulnerability detail, deprecation, maintainers, license, install scripts, tarball host, dependency counts, red flags with reasons`,
-    `- GET ${ORIGIN}/api/earn/check/full?asset=USDC&address=<wallet>&amount=<whole_units> - full Base Earn vault check US$0.01: APY windows, TVL, withdrawal mode/lag, pause flags, fees, liquidity-data limits, Merkl campaign detail (trailing-24h average reward APR, not spot), red flags with reasons, source trace; with address+amount also an unsigned deposit plan and Merkl claimable rewards (pending separate). You sign it yourself; GroundMemo never holds funds/keys and currently charges no referral fee on such deposits. APY/reward APR variable and not guaranteed; not investment advice.`,
+    `- GET ${ORIGIN}/api/earn/compare/check/full?asset=USDC&amount_usd=10000&chain=base - full multi-platform deposit comparison US$0.01 (USDC on Base/Solana/Polygon/Arbitrum/World/Monad): ranked table with APY now vs 30d mean, reward split, TVL, exit-share flags, verdict + next_action; failed calls not charged`,
+    `- GET ${ORIGIN}/api/earn/check/full?asset=USDC&address=<wallet>&amount=<whole_units> - legacy full Base Earn vault check US$0.01: APY windows, TVL, withdrawal mode/lag, pause flags, fees, liquidity-data limits, Merkl campaign detail (trailing-24h average reward APR, not spot), red flags with reasons, source trace; with address+amount also an unsigned deposit plan and Merkl claimable rewards (pending separate). You sign it yourself; GroundMemo never holds funds/keys and currently charges no referral fee on such deposits. APY/reward APR variable and not guaranteed; not investment advice.`,
     `- GET ${ORIGIN}/api/sign/check/full?payload=<base64url_json_typed_data> - full signature explainer US$0.01: plain-English grant explanation, field decode, spender/verifyingContract contract checks, all red flags with reasons`,
     `- GET ${ORIGIN}/api/simulate/check/full?to=<contract>&data=<0x_calldata>&from=<wallet> - full simulation US$0.01: decoded revert reason, argument decoding, gas estimate, all red flags with reasons`,
     `- GET ${ORIGIN}/api/portfolio/check/full?address=<wallet> - full portfolio X-ray US$0.01: per-token balances/prices/values, concentration, idle USDC, red flags with reasons`,
@@ -7665,6 +7826,11 @@ const MCP_TOOLS = [
     inputSchema: { type: "object", properties: { slug: { type: "string" }, q: { type: "string" }, outcome: { type: "string" }, entry_price: { type: "string" }, position_usd: { type: "string" }, shares: { type: "string" }, alert_move_pp: { type: "string" }, take_profit_pct: { type: "string" }, stop_loss_pct: { type: "string" }, max_exit_slippage_bps: { type: "string" }, funds_chain: { type: "string", enum: ["base", "solana", "polygon", "arbitrum", "world", "monad"] }, trade_chain: { type: "string", enum: ["base", "solana", "polygon", "arbitrum", "world", "monad"] }, sender: { type: "string" }, recipient: { type: "string" }, bridge_amount_usd: { type: "string" } } },
   },
   {
+    name: "groundmemo_earn_compare_check",
+    description: "Use when an agent has idle USDC to deposit: free multi-platform deposit comparison across lending platforms (Aave/Morpho/Compound/Euler/Fluid/Yearn/Kamino/Jupiter) ranked by risk-adjusted steady APY (TVL, reward-inflation, exit-share flags), never by referral fee, with verdict and next_action. Full comparison (ranked table, per-platform flags) costs US$0.01 via groundmemo_full_check kind=earn_compare or GET /api/earn/compare/check/full, USDC on Base/Solana/Polygon/Arbitrum/World/Monad. APY variable, not advice, no custody.",
+    inputSchema: { type: "object", properties: { asset: { type: "string" }, amount_usd: { type: "string" }, chain: { type: "string", enum: ["base","solana","polygon","arbitrum","world","monad","all"] } } },
+  },
+  {
     name: "groundmemo_bridge_quote",
     description: "Use this when an agent holds USDC on Base or Solana but needs it on the other chain to pay for x402 calls: free Relay bridge quote (USDC Base<->Solana only) with net/minimum output, full fee breakdown including GroundMemo's disclosed 10bps app fee, small-amount warnings, and unsigned steps the agent signs with its own wallet (no custody, no signing by GroundMemo). Top up US$5-100 once, then pay many calls; never bridge per micro-call. Poll groundmemo_bridge_status after signing.",
     inputSchema: { type: "object", properties: {
@@ -7683,7 +7849,7 @@ const MCP_TOOLS = [
     name: "groundmemo_full_check",
     description: "PAID full GroundMemo check via x402 over MCP. kind selects the check: solana/base token memo US$0.05; seller/package/earn/sign/simulate/allowance/portfolio/rebalance/guardrail/quote/tx/momentum/dca/briefing/watchlist/contract/counterparty/rewards/grant/prediction_size US$0.01; prediction_liquidity US$0.005; gas/price/weather/prediction/prediction_move US$0.002; prediction_workflow = one-call pre-trade package (odds+movement+liquidity+size, one verdict); bundle US$0.03 (Base USDC, exact scheme, eip155:8453). Call without payment first: the tool result returns isError=true with a PaymentRequired object in structuredContent. Sign the payment and retry the same tools/call with the PaymentPayload in params._meta[\"x402/payment\"]; the settlement receipt returns in result._meta[\"x402/payment-response\"]. params carries the same parameters as the corresponding HTTP endpoint query string. Informational only, not investment advice or a safety guarantee.",
     inputSchema: { type: "object", properties: {
-      kind: { type: "string", enum: ["solana","base","seller","package","earn","sign","simulate","allowance","portfolio","rebalance","guardrail","quote","tx","bundle","momentum","dca","briefing","watchlist","gas","contract","counterparty","rewards","price","weather","prediction","prediction_move","prediction_liquidity","prediction_size","prediction_workflow","prediction_monitor","grant"], description: "Which full check to buy" },
+      kind: { type: "string", enum: ["solana","base","seller","package","earn","sign","simulate","allowance","portfolio","rebalance","guardrail","quote","tx","bundle","momentum","dca","briefing","watchlist","gas","contract","counterparty","rewards","price","weather","prediction","prediction_move","prediction_liquidity","prediction_size","prediction_workflow","prediction_monitor","earn_compare","grant"], description: "Which full check to buy" },
       params: { type: "object", description: "Check parameters, same names as the HTTP endpoint query parameters (e.g. {address} for portfolio/briefing, {hash} for tx, {url} for seller, {mint} for solana, {payload} for sign, {token} for momentum, {tokens} for watchlist, {amount_usd,periods,interval_days} for dca, {gas_units} for gas, {address} for contract/counterparty/rewards)", additionalProperties: true },
     }, required: ["kind"] },
     _meta: { "x402/price": { amount: "10000", asset: X402_ASSET, network: X402_NETWORK, payTo: PAY_TO, note: "Most kinds US$0.01 (10000 atomic); gas/price/weather/prediction/prediction_move US$0.002 (2000); prediction_liquidity/prediction_monitor US$0.005 (5000); prediction_size US$0.01 (10000); solana/base token memos US$0.05 (50000); bundle US$0.03 (30000); prediction_workflow one-call package (challenge carries exact amount). The PaymentRequired challenge carries the exact amount for the chosen kind." } },
@@ -7691,7 +7857,7 @@ const MCP_TOOLS = [
   {
     name: "groundmemo_paid_memo_info",
     description: "How to buy a GroundMemo full check via x402 (token memos US$0.05, seller/package/earn/sign/simulate/allowance/portfolio/rebalance/guardrail/quote/tx/momentum/dca/briefing/watchlist/gas/contract/counterparty/rewards checks US$0.01, Base USDC): endpoints, payment terms, what the full check includes. Call this when the free check is not enough and you have an x402-capable wallet.",
-    inputSchema: { type: "object", properties: { chain: { type: "string", enum: ["solana", "base", "seller", "package", "earn", "sign", "simulate", "allowance", "portfolio", "rebalance", "guardrail", "quote", "tx", "bundle", "momentum", "dca", "briefing", "watchlist", "gas", "contract", "counterparty", "rewards", "price", "weather", "prediction", "grant"], description: "Which full check: solana/base token memo, seller, package, Base Earn vault, signature explainer, transaction simulation, allowance, portfolio X-ray, rebalance drift, guardrail, quote, tx verification, bundle, momentum overheating, DCA plan, morning briefing, watchlist snapshot, gas, contract, counterparty, or Merkl rewards claimable" } }, required: ["chain"] },
+    inputSchema: { type: "object", properties: { chain: { type: "string", enum: ["solana", "base", "seller", "package", "earn", "earn_compare", "sign", "simulate", "allowance", "portfolio", "rebalance", "guardrail", "quote", "tx", "bundle", "momentum", "dca", "briefing", "watchlist", "gas", "contract", "counterparty", "rewards", "price", "weather", "prediction", "grant"], description: "Which full check: solana/base token memo, seller, package, Base Earn vault, signature explainer, transaction simulation, allowance, portfolio X-ray, rebalance drift, guardrail, quote, tx verification, bundle, momentum overheating, DCA plan, morning briefing, watchlist snapshot, gas, contract, counterparty, or Merkl rewards claimable" } }, required: ["chain"] },
   },
 ];
 // MCP tool annotations (mcptry/Glama scoring): free checks are read-only;
@@ -7909,6 +8075,15 @@ async function mcpCallTool(name, args, env) {
     if (d.not_found) throw new Error(d.error_code || "not_found");
     return d.free;
   }
+  if (name === "groundmemo_earn_compare_check") {
+    const q = new URLSearchParams();
+    for (const k of ["asset","amount_usd","chain"]) if (args?.[k] !== undefined && args?.[k] !== null && args?.[k] !== "") q.set(k, String(args[k]));
+    const v = validateEarnCompareInput(q);
+    if (v.error) throw new Error("invalid earn_compare input: " + v.error);
+    const d = await earnCompareCheckData(v);
+    if (d.error && !d.free) throw new Error("all_sources_unavailable");
+    return d.free;
+  }
   if (name === "groundmemo_grant_check") {
     const q = new URLSearchParams({ admin: args?.admin || "", token: args?.token || "", agent: args?.agent || "", ...(args?.role ? { role: String(args.role) } : {}) });
     const v = validateGrantInput(q);
@@ -7922,6 +8097,7 @@ async function mcpCallTool(name, args, env) {
       : args?.chain === "seller" ? sellerPaidInfo()
       : args?.chain === "package" ? packagePaidInfo()
       : args?.chain === "earn" ? earnPaidInfo()
+      : args?.chain === "earn_compare" ? earnComparePaidInfo()
       : args?.chain === "sign" ? signPaidInfo()
       : args?.chain === "simulate" ? simPaidInfo()
       : args?.chain === "allowance" ? allowancePaidInfo()
@@ -7985,6 +8161,11 @@ function mcpPaidTarget(args) {
       const v = validateEarnInput(params.asset, params.address, params.amount, params.vaultId);
       if (v.error) return bad("invalid earn input: " + v.error);
       return { kind, input: v, resourceUrl: ORIGIN + "/api/earn/check/full?" + q.toString() };
+    }
+    case "earn_compare": {
+      const v = validateEarnCompareInput(q);
+      if (v.error) return bad("invalid earn_compare input: " + v.error);
+      return { kind, input: v, resourceUrl: ORIGIN + "/api/earn/compare/check/full?" + q.toString() };
     }
     case "sign": {
       const payload = typeof params.payload === "string" ? params.payload : JSON.stringify(params.payload || "");
@@ -8355,7 +8536,7 @@ const FREE_PATH_KIND = {
   "/api/weather/check": "weather", "/api/prediction/check": "prediction",
   "/api/prediction/move/check": "prediction_move", "/api/prediction/liquidity/check": "prediction_liquidity",
   "/api/prediction/size/check": "prediction_size", "/api/prediction/workflow/check": "prediction_workflow",
-  "/api/prediction/monitor/check": "prediction_monitor", "/api/grant/check": "grant",
+  "/api/prediction/monitor/check": "prediction_monitor", "/api/earn/compare/check": "earn_compare", "/api/grant/check": "grant",
 };
 const FUNNEL_KINDS = new Set(Object.values(PAID_PATH_KIND));
 const funnelCounts = Object.create(null);
@@ -9968,7 +10149,7 @@ async function handleRequest(request, env, ctx) {
 
     if (path === "/api/status") {
       const fp = await solanaFeePayer(env);
-      return json({ service: "groundmemo", version: WORKER_VERSION, shops: 30, mcp_tools: 35,
+      return json({ service: "groundmemo", version: WORKER_VERSION, shops: 31, mcp_tools: 36,
         rails: { base: { network: X402_NETWORK, pay_to: PAY_TO, catalog: "CDP+PayAI 29/29" },
                  solana: { network: SOL_NETWORK, pay_to: SOL_PAY_TO, pilot_kinds: [...SOL_PILOT_KINDS],
                            fee_payer_ready: Boolean(fp), usdc_ata: "CCt1ATZWn75fDnCp3qtysAwkrP5jAQmFHB6oawmxL22H (built, can receive)",
@@ -10211,6 +10392,8 @@ async function handleRequest(request, env, ctx) {
           prediction_workflow_check_free: "GET /api/prediction/workflow/check?q=<keyword>&amount_usd=100&probability=0.6&bankroll_usd=1000 (one-call pre-trade workflow, verdict + next_action)",
           prediction_workflow_check_full: "GET /api/prediction/workflow/check/full?q=<keyword>&amount_usd=100&probability=0.6&bankroll_usd=1000 (x402 US$0.015 six chains; unpaid returns 402)",
           prediction_monitor_check_free: "GET /api/prediction/monitor/check?q=<keyword>&entry_price=0.5&position_usd=100 (position monitor/exit branch, hold/trim/exit verdict)",
+          earn_compare_check_free: "GET /api/earn/compare/check?asset=USDC&amount_usd=10000&chain=base (multi-platform deposit comparison, ranked by risk-adjusted steady APY, never by referral fee)",
+          earn_compare_check_full: "GET /api/earn/compare/check/full?asset=USDC&amount_usd=10000&chain=base (x402 US$0.01 six chains; unpaid returns 402)",
           prediction_monitor_check_full: "GET /api/prediction/monitor/check/full?q=<keyword>&entry_price=0.5&position_usd=100 (x402 US$0.005 six chains; unpaid returns 402)",
           grant_check_free: "GET /api/grant/check?admin=<wallet>&token=<base_token>&agent=<wallet> (beginner one-click grant diagnosis: smart-account vs EOA admin, role holders, verdict)",
           grant_check_full: "GET /api/grant/check/full?admin=<wallet>&token=<base_token>&agent=<wallet> (x402 v2 US$0.01; unpaid returns 402; simulation + unsigned grant package + Connect-to-Base recipe)",
@@ -10472,6 +10655,16 @@ async function handleRequest(request, env, ctx) {
       if (data.not_found) return json({ error: data.error_code, message: "No Polymarket market matched slug/q. No fee was charged. Find a slug via GET /api/prediction/check?q=<keyword>.", disclaimer: TX_DISCLAIMER }, 404);
       if (data.invalid) return json({ error: data.invalid, message: "Invalid outcome for this market; use outcome=0/1 or an exact outcome name. No fee was charged.", disclaimer: TX_DISCLAIMER }, 400, NO_STORE);
       if (data.error && !data.free) return json({ error: "all_sources_unavailable", message: "All prediction-market sources failed; verdict unknown, not proceed. No fee was charged.", disclaimer: TX_DISCLAIMER }, 502);
+      return json(withBuyerGuide(data.free));
+    }
+
+    // Earn/deposit compare branch (2026-12-27): multi-platform ranking, US$0.01
+    if (path === "/api/earn/compare/check/full" || path === "/api/earn/compare/check") {
+      const v = validateEarnCompareInput(url.searchParams);
+      if (v.error) return json({ error: v.error, message: v.message, usage: "GET /api/earn/compare/check?asset=USDC&amount_usd=10000&chain=base|solana|polygon|arbitrum|world|monad|all (free preview); /api/earn/compare/check/full?... (x402 US$0.01, six chains)" }, 400, NO_STORE);
+      if (path.endsWith("/full")) return paidMemo(request, env || {}, v, "earn_compare");
+      const data = await earnCompareCheckData(v);
+      if (data.error && data.error_code === "all_sources_unavailable" && data.free) return json(withBuyerGuide(data.free), 502);
       return json(withBuyerGuide(data.free));
     }
 

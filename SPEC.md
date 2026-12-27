@@ -119,3 +119,11 @@
 - 輸出：現價 vs 進場價、未實現損益（USD/%）、異動品質（複用 move）、出場深度（自走 bid book 賣出持倉股數：proceeds/avg exit/slippage/fillable）、單一 verdict（hold/trim/exit_thin/exit_move，只講風險不給方向）＋next_action 永遠導回：新倉位先跑 workflow；可選 proceeds 鏈參數（funds_chain/trade_chain/sender/recipient，all-or-none）且 verdict 為 trim/exit_* 時導橋報價（10bps 揭露，after_bridge 回 workflow）。
 - 降級誠實：異動或 order book 單源失敗標 degraded_sections 不假裝；查無市場 404、壞輸入 400、全源失敗付費不結算。entry_price 未給時未實現損益標 unknown 不猜。
 - discovery：llms/openapi Core 段列 monitor 為 workflow 支線；watchlist/momentum 描述加 legacy 指向；MCP 新增免費工具 groundmemo_prediction_monitor_check＋full_check kind=prediction_monitor（mcp_tools 35、shops 30）。
+
+## Earn/存款比價支線 earn_compare（2026-12-27 使用者拍板，0.21.0）
+- 定位：存錢借錢多平台路線第一步。使用者拍板不要只給一間、要很多間才有最優解；舊 Base Earn 店折進本支線標 legacy（endpoint/價格不動、目錄保活）。
+- 新端點：免費 `GET /api/earn/compare/check?asset=USDC&amount_usd=10000&chain=base|solana|polygon|arbitrum|world|monad|all`＋付費 `/full` US$0.01，六軌同價（kind=earn_compare 進 pilot 清單，shops 31、mcp_tools 36）。
+- 資料：DefiLlama yields 免費層，白名單借貸平台（Aave/Morpho/Compound/Euler/Fluid/Spark/Yearn/Beefy/Kamino/Jupiter/Save/Dolomite/Neverland），排除 RWA 基金/DEX LP/CeDeFi points vault 與已到期固定期限池；isolate 快取 10 分鐘。利用率/可提領流動性免費層沒有，標 unknown 不猜。
+- 排名：風險調整後穩態 APY（min(現值,30日均值) 扣 TVL/獎勵灌水/金額佔池比/institutional-RWA/固定期限風險分），**永遠不用抽成排名**。verdict compare_ok/caution_thin/no_clear_winner/no_pools_found；免費版 top5 摘要、付費版 top15 全 flags。
+- next_action：LI.FI Composer 導流抽成需 Partner Portal key＋fee wallet，使用者登入申請待辦（包在 lifi-key-application-2026-12-27.md）；key 到之前誠實標 placeholder、不收不宣稱存款抽成，Base 可導舊 earn unsigned deposit plan。Morpho key 到後接存/借 referral_fee（最高 2%），Jupiter Lend 之後。
+- discovery：llms/openapi Core 列支線、MCP groundmemo_earn_compare_check＋full kind、well-known/root 同步。非投資建議、APY 變動揭露。

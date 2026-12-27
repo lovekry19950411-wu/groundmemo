@@ -721,3 +721,15 @@
 ## 2026-12-27 Giveth 專案發布＋門面連結接上
 - Giveth 專案已發布：https://giveth.io/project/groundmemo-open-checks-for-ai-agents （Active、捐款開啟、listing Not Reviewed）。文案走開源公共財角度，不提 GMEMO/空投/捐款回報。
 - 前端 Support 區塊「準備中」換成 Giveth 真連結，README 加 Support 段。使用者指示今天先這樣、不追加，X 日更明日再發 Giveth 連結（GIVbacks 歸屬證明屆時一併）。
+
+## 2026-12-27 存錢借錢多平台研究（使用者：不要只給一間，要很多間才有最優解）
+- 逐家查官方：Morpho Actions referral_fee 最高 2%（卡 key 已申請）；LI.FI Earn+Composer integrator fee 自訂、一家通吃 Aave/Morpho/Euler/Fluid/Spark/Yearn 存款（Earn 要免費 Partner Portal key）；Aave 比價資料免 key、抽成走 vault yield share 合作；Compound/Euler/Fluid/Spark/Beefy 無整合商抽成、只進比價表靠 LI.FI 導流；Kamino referrer 欄位分潤未查到、marginfi 無抽成；Jupiter Lend Referral 最高抽收益 10%（Solana 唯一明確）；Yearn Partner 門檻 TVL $1M 起；vaults.fyi 付費不用；DefiLlama yields 免費比價底層（free host 標 deprecated 要備援）。
+- 設計：存款檢查（多平台 APY/TVL/利用率/提領流動性排名+verdict+預填存款 next_action 抽成揭露，不只比 APY 最高）＋借款檢查（健康度/清算價）。順序：免費比價端點先上→LI.FI key→Morpho key→Jupiter→Yearn 等量。報告 lend-borrow-multiplatform-2026-12-27.md。未送申請、未花錢。
+
+## 2026-12-27 Earn/存款比價支線 earn_compare（本機完成 0.21.0，待部署）
+- 使用者拍板：做存款比價檢查＋申請 LI.FI key（不要只給一間、很多間才有最優解）。
+- 實作 kind=earn_compare、US$0.01、六軌 pilot：免費 `/api/earn/compare/check?asset=USDC&amount_usd=10000&chain=base|solana|polygon|arbitrum|world|monad|all`＋付費 `/full`；DefiLlama yields 免費層白名單借貸平台（Aave/Morpho/Compound/Euler/Fluid/Spark/Yearn/Beefy/Kamino/Jupiter/Save/Dolomite/Neverland，TVL>=10萬，排除 RWA/DEX/CeDeFi 與已到期固定期限池），isolate 快取 10 分鐘；排名=風險調整穩態 APY（min(現值,30日均)扣 TVL/獎勵灌水/金額佔比/institutional-RWA/固定期限分），永遠不用抽成排名；利用率免費層沒有標 unknown。verdict compare_ok/caution_thin/no_clear_winner/no_pools_found，next_action 誠實標 LI.FI key 待申請 placeholder、不收不宣稱存款抽成（Base 導舊 earn unsigned plan）。舊 earn 店描述標 legacy 折進支線，endpoint/價格不動。llms/openapi Core、MCP groundmemo_earn_compare_check＋full kind（tools 36、shops 31）、well-known/root 同步。SPEC/DECISIONS 已同步。
+- 測試 test-earn-compare.mjs 全過：Base 實例 verdict no_clear_winner（Fluid 4.61%/TVL 600萬 與 Yearn 5.01% 分數接近）、Solana Kamino 領先、402 五 EVM 軌本機皆 10000（Solana 軌待線上 feePayer）、假簽名不結算、workflow/monitor/legacy earn 不受影響、MCP 36 工具；test-prediction-workflow 全過，monitor 測試僅版本計數斷言過期。備份 .scratch/worker-0.20.0-backup.js。
+- LI.FI key：Partner Portal https://portal.li.fi/ 需使用者本人註冊登入，申請包 lifi-key-application-2026-12-27.md（integrator=groundmemo、fee wallet=Base 收款地址、key 只進 Worker Secret LIFI_API_KEY 附定位步驟）。未送申請、未花錢。
+- 下一步：D1 分段部署 0.21.0＋線上驗證六軌 402/free 200/假簽名；使用者申請 LI.FI key 後接 Earn+Composer 導流抽成（fee 10bps 揭露）。
+- 部署完成 0.21.0（D1 分段、sha dfb0efd8、secrets 五個保留）：線上 /api/status 0.21.0/31 店/36 工具；免費比價 200（Base 15 池、verdict no_clear_winner、Fluid 4.61%/TVL 600萬 領先）；付費 402 六軌皆 10000（Base/Solana/Polygon/Arbitrum/World/Monad）；假簽名 402 拒絕不結算；workflow 15000、monitor 5000、legacy earn 10000 不受影響。
