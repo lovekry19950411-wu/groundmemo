@@ -19,3 +19,7 @@
 - 2026-12-26：使用者拍板擴鏈（以自己為基礎向 Base/Sol 擴，順序 Sol→Polygon→TON）並做跨鏈橋整合：不自己當橋，整合 Relay appFees 起步 10bps、LI.FI 備援；GMEMO 給 Sol 用戶不能只靠帳本（使用者明說兩邊不一樣、AI 要能持有使用），SPL 版 GMEMO 列正式製作方案（classic SPL+Metaplex、9 decimals、Base 空投池切分 1:1 鎖倉背書），發行需使用者 Solana 錢包簽名＋小額 SOL 租金，之前帳本額度先通同等待遇。Sol 首筆 x402 自付結算先不結算（不重複跨鏈橋費）。
 - 2026-12-26：SPL GMEMO 首批 500 萬鑄造完成（使用者 Base App 一鍵確認、鏈上驗證 supply/authority/freeze=None/metadata），official mint 7CKWFKcYvmT7iLNp5H8NRSQaXo2gbV67UpVQgSvsvznN 接入 worker 0.16.6 公布防假幣。等量 Base GMEMO 切分只稱供應量對帳、永不稱資產背書（鎖的還是 GMEMO 本身）；公開儲備地址鎖倉待使用者另一次確認。
 - 2026-12-27：使用者拍板「B＋可以＋保留」：prediction workflow 套餐價 US$0.015（分開買 0.019、約 21% off）、GMEMO 額度 10 次換 1 次 workflow（1 次 = 一通 US$0.002 店）、橋 10bps 對外主推、0.16.7 漏出修復保留不回滾。檢查是入口、錢過鏈手續費是主變現；零外部收入店依縮編計畫慢慢放掉、邊擴鏈邊縮編，endpoint/host/payTo 不動保目錄保活。
+
+## 2026-12-27 歸因主戰場
+- 使用者拍板：其他鏈沒補助沒關係，歸因一律算 Base 主戰場。五鏈是擴張證明與收款入口，對外敘事與補助申請以 Base 為主、Builder Code bc_avoov9dz 歸因不中斷；其他鏈補助有就申請、沒有不強求，不為補助改主線。
+- 2026-12-27：使用者拍板鋪 Monad（CDP 六鏈補滿）。Monad 不發幣、收款同 Base EVM 地址、歸因算 Base 主戰場；PayAI 的 Avalanche/Sei/X Layer/SKALE/BNB 需第二 facilitator，等真需求再評估。

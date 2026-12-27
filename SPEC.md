@@ -103,3 +103,19 @@
 - workflow 資金腿：可選 funds_chain/trade_chain/sender/recipient/bridge_amount_usd（all-or-none，partial/錯鏈地址/金額<1 回 400）；鏈不同且 verdict 非 avoid_thin/no_edge_after_fees 時 next_action=bridge_usdc_to_trade_chain（預填免費橋報價 URL、揭露 10bps+recipient、附 after_bridge）；被拒的 verdict 不推橋、只給 funding.bridge_note（信任設計）。MCP schema 同步。
 - 橋報價解析修復：Relay v3 fees 可能 amountUsd=null（用 amountFormatted fallback，修誤報 app_fee_not_collected）；v3 steps 為 flat step.check（連同 v2 items[] 一起掃，修 request_id=null）。線上實測 100 USDC Base→Sol：net 99.849961、app fee 0.1、total cost 0.150039；修復後本機 live quote app fee 0.09998/request_id 正常，test-bridge-flow.mjs 全過。
 - 已部署 0.16.8（2026-12-27 使用者確認 10bps 對外主推＋workflow 0.015 同批）；橋 referral 分潤未實作、不對外宣稱（現行 30% 只涵蓋付費檢查）。
+
+## Polygon rail（2026-12-27，0.17.0）
+- prediction 5 店付費 accepts 三軌：Base eip155:8453、Solana、Polygon eip155:137（原生 USDC 0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359，同 EVM payTo、同價、CDP facilitator exact）。非 pilot 店維持 Base 單軌。USDC.e 拒收。GMEMO 未發行於 Polygon；額度/referral 以 EVM 地址記。bridge 支援 base/solana/polygon 任兩鏈 USDC（Relay、10bps 揭露、買家自簽）。
+
+## Arbitrum + World Chain rails（2026-12-27，0.18.0）
+- 使用者拍板：跟 Polygon 一樣簡單就先擴、先不發幣（有真實需求再發）、先把路鋪起來。prediction 5 店付費 accepts 五軌同價：Base、Solana、Polygon、Arbitrum eip155:42161（原生 USDC 0xaf88d065e77c8cC2239327C5EDb3A432268e5831，同 EVM payTo，EIP-712 name=USD Coin/version=2 鏈上驗證）、World Chain eip155:480（原生 USDC 0x79A02482A880bCE3F13e09Da970dC34db4CD24d1，payTo=使用者預留 World 地址 0x8bfe4647304e9564c48f4457e5082275f200042f，EIP-712 name=USDC/version=2 鏈上驗證，與其他鏈不同不可統一）。CDP facilitator exact 結算，非 pilot 店維持 Base 單軌。GMEMO 未發行於 Arbitrum/World；額度/referral 以 payer EVM 地址記。bridge 支援 base/solana/polygon/arbitrum/world 任兩鏈 USDC（Relay、10bps 揭露、買家自簽），workflow funding 鏈清單同步五鏈。
+
+## Monad rail（2026-12-27，0.19.0）
+- 使用者拍板「現在鋪 Monad」：CDP facilitator 六條主網最後一條。prediction 5 店付費 accepts 六軌同價（Base/Solana/Polygon/Arbitrum/World/Monad eip155:143），Monad 原生 Circle USDC 0x754704Bc059F8C67012fEd69BC8A327a5aafb603，鏈上驗 name=USDC（與 World 同、非 USD Coin）/version=2/decimals=6，payTo 同 Base EVM 地址；歸因主戰場仍 Base（Builder Code 只掛 Base）。非 pilot 店維持 Base。GMEMO 未發行於 Monad（先鋪路、有真實需求再發）。bridge 支援六鏈任兩鏈 USDC（Relay 143、10bps 揭露），workflow funding/MCP/openapi/llms/status 同步六鏈。
+
+## Prediction 監控出場支線 monitor（2026-12-27 使用者拍板先只做這條，0.20.0）
+- 定位：prediction 一條龍的持倉後支線，把零收入的 watchlist/momentum 概念折進核心（監控異動＋出場深度），舊店 endpoint/價格不動、門面標 legacy 指向 monitor，目錄保活不破。
+- 新端點：免費 `GET /api/prediction/monitor/check?slug=<slug>|q=<keyword>[&outcome=&entry_price=0.5&position_usd=100|shares=&alert_move_pp=10&take_profit_pct=50&stop_loss_pct=30&max_exit_slippage_bps=500]`＋付費 `/full` US$0.005，六軌同價（Base/Solana/Polygon/Arbitrum/World/Monad，kind=prediction_monitor 進 pilot 清單）。
+- 輸出：現價 vs 進場價、未實現損益（USD/%）、異動品質（複用 move）、出場深度（自走 bid book 賣出持倉股數：proceeds/avg exit/slippage/fillable）、單一 verdict（hold/trim/exit_thin/exit_move，只講風險不給方向）＋next_action 永遠導回：新倉位先跑 workflow；可選 proceeds 鏈參數（funds_chain/trade_chain/sender/recipient，all-or-none）且 verdict 為 trim/exit_* 時導橋報價（10bps 揭露，after_bridge 回 workflow）。
+- 降級誠實：異動或 order book 單源失敗標 degraded_sections 不假裝；查無市場 404、壞輸入 400、全源失敗付費不結算。entry_price 未給時未實現損益標 unknown 不猜。
+- discovery：llms/openapi Core 段列 monitor 為 workflow 支線；watchlist/momentum 描述加 legacy 指向；MCP 新增免費工具 groundmemo_prediction_monitor_check＋full_check kind=prediction_monitor（mcp_tools 35、shops 30）。

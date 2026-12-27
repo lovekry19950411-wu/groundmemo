@@ -669,3 +669,44 @@
 - 線上驗證：/api/status 0.16.8/29店/34工具；workflow 未付 402 雙軌 Base+Solana 皆 15000、free_credit credits_cost_this_call=10；prediction 賠率仍 2000 雙軌；gas 免費 200；bridge quote 100 USDC Base→Sol amount_out 99.849924、app fee amount_usd 0.1/10bps/recipient 揭露、warnings 空、request_id 正常；gmemo/check Sol 重查 balance 5,000,000 tier whale（免費 RPC 偶爾限流回 null、誠實未知不假裝 0）；metadata extensions 已上線；llms 開頭 ONE CALL + Core 段。
 - 未自付結算（未付 402+免費報價已足驗證，不花錢）。下一步：x402dash 下一批、互導第二批、兩週看 workflow attach 與橋真 app fee。
 - 同批分發：互導第二批寄出 Glyphcall、XSI-AI（逐家客製、誠實數字、賣 workflow+bridge+30% referral），WalletLens 無可靠聯絡 blocked 未誤寄（紀錄 outreach-log.md）；x402dash 10→16 verified（15 店＋workflow）（本批 solana memo/grant/sign/simulate/allowance，未送 DEPRECATE 波1；核心 prediction 付費端點已在既有收錄，workflow 免費端點不適用註冊）。
+
+## 2026-12-27 Polygon 第三軌上線（0.17.0）
+- 查證：CDP x402 facilitator 已支援 Polygon（eip155:137 exact、gas sponsorship），不用 OMS/KYC、不用新錢包；使用者原 EVM 收款地址 0xc977…f8b 直接收 Polygon 原生 USDC 0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359（鏈上驗 name=USD Coin/version=2，USDC.e 明確拒收）。
+- 實作：prediction 5 店（odds/move/liquidity/size/workflow）402 accepts 三軌同價 Base+Solana+Polygon；executePaid 驗 Polygon terms（network/asset/payTo/amount）、rail=polygon、Builder Code 只掛 Base；GMEMO 未在 Polygon 發行，額度/referral 以同 EVM 地址記（Base GMEMO 查餘額）；bridge 路線擴 base/solana/polygon 任兩鏈（Relay 137、10bps 揭露）。
+- 修復：三軌各帶 outputSchema 使 PAYMENT-REQUIRED header 過大、workflow 連線被重置；改 outputSchema 只放第一軌（Base），重部署後 workflow 402 三軌 15000 正常。
+- 部署：D1 分段 staging:polygon170 chunk0-4+final（兩次，使用者在場核准），put_success true、sha256 f01cea14…ccbf2、secrets 5 個保留、staging 已清。線上驗證：/api/status 0.17.0 rails base/solana/polygon/bridge；prediction 402 三軌 2000；workflow 402 三軌 15000；Polygon 假簽名 CDP 回 invalid_exact_evm_payload_signature 不結算；bridge Polygon->Solana 100 USDC quote 到帳 99.849907、app fee 0.1 揭露；gas 免費 200、TG health 全 true。測試 test-polygon-rail.mjs 全過。
+- 誠實狀態：Polygon 首筆真結算尚未驗（等外部客，不自付橋錢）；路線圖 roadmap-2026-12-27.png。下一步：拉客（互導/X 日更/目錄）、兩週看 workflow attach/bridge app fee/Polygon 外部結算、零收入店縮編、TON 最後評估。
+
+## 2026-12-27 Arbitrum+World 第四/五軌上線（0.18.0）+太陽圖
+- 使用者拍板：WLD/ARB 跟 Polygon 一樣簡單就先擴、先不發幣（有真實需求再發也來得及）、先把路鋪起來，之後慢慢調整；路線圖改太陽線圖（以我們為中心搭橋到各鏈）。
+- 查證：CDP facilitator 支援 Arbitrum eip155:42161 與 World eip155:480 exact（官方文件）；原生 USDC 鏈上驗 name/version/decimals：Arbitrum 0xaf88…5831 = USD Coin/2/6，World 0x79A0…24D1 = USDC/2/6（name 與其他鏈不同，已分開寫死並註明不可統一）。
+- 實作：prediction 5 店 402 accepts 五軌同價（Base/Solana/Polygon/Arbitrum/World）；Arbitrum payTo 同 Base EVM 地址，World payTo 用 DECISIONS 預留 World 地址 0x8bfe…042f；executePaid 驗兩鏈 terms、rail=arbitrum/world、Builder Code 只掛 Base；GMEMO 兩鏈皆未發行；bridge 五鏈任兩鏈互轉（Relay 42161/480、10bps 揭露），MCP/openapi/llms/workflow funding 鏈清單同步；描述縮短為 Pay USDC on Base/Solana/Polygon/Arbitrum/World。
+- 部署：D1 分段 staging:wldarb180 chunk0-4+final（使用者在場核准），put_success true、sha256 3c6f47b8…3d13d、secrets 5 個保留、staging 已清。測試 test-wld-arb-rails.mjs 全過（本機 bridge arbitrum->world 100 到帳 99.86981、world->base 99.779363、app fee 約 0.1）。
+- 線上驗證：/api/status 0.18.0 rails base/solana/polygon/arbitrum/world/bridge；prediction 402 五軌 2000、workflow 五軌 15000；Arbitrum 與 World 假簽名 CDP 皆回 invalid_exact_evm_payload_signature 不結算（證明 facilitator 真驗兩鏈）；bridge world->arbitrum 100 USDC 到帳 99.778103、app fee 0.1 揭露；gas 免費 200、TG health 全 true。
+- 誠實狀態：Arbitrum/World 首筆真結算尚未驗（等外部客，不自付）；GMEMO 只在 Base+Solana，兩新鏈不發幣。太陽圖 roadmap-sun-2026-12-27.png（中心 GroundMemo、五鏈放射、bridge 環、TON 虛線待評估）。下一步：拉客、兩週看各鏈首筆外部結算/workflow attach/bridge 真 app fee、零收入店縮編、TON 最後評估；GitHub push 待補（worker.js/PROGRESS/SPEC/test-wld-arb-rails.mjs/太陽圖）。
+
+## 2026-12-27 五鏈補助盤點（使用者問：這麼多鏈補助都申請了嗎）
+- 答案：新鏈還沒。逐鏈查官方（2026-12-27）：Solana Foundation Convertible 開放 rolling（建議 US$25,000 里程碑、申請包已備，待瀏覽器照貼送出）；Colosseum Eternal US$25k 開放但要帳號+4週sprint（待使用者決定）；Superteam 暫停。Polygon 無開放窗口（S2 已截止/S3 轉投資/2026 新制未徵案），Polymarket Builders 開放但台灣 close-only+看送單量，先不送。Arbitrum Foundation/DAO/Trailblazer 全 Inactive，Open House Online Buildathon 報名開放（2027-02、總池 US$100K、可 solo，報名包已備），ArbiFuel credits 等 paymaster 流程再申請。World Mini App/Community Grants 入口已改版 World One、疑似結束，World One 要美國工作授權+搬舊金山不符合，World Build 等下一梯；詢問信草稿已備待核准。Relay 無 grant（純 USDC bridge 分潤 0%、KYB+月量 US$10M 門檻），不為補助換橋。
+- 已送六件不重複（Founders Fuel/CDP Paymaster/16VC/Sentient/AppWorks/Morpho key），皆審核中、無一核准到帳。
+- 完整表+三份申請包：grants-multichain-2026-12-27.md。未送出新申請（表單需瀏覽器）、未花錢未簽名。下一步：瀏覽器送 Solana convertible、使用者報名 Open House、核准後寄 World 詢問信。
+
+## 2026-12-27 Monad 第六軌上線（0.19.0，CDP 六鏈補滿）
+- 使用者拍板「現在鋪 Monad」；歸因主戰場 Base（同日拍板，Builder Code bc_avoov9dz 只掛 Base）。
+- 查證：CDP facilitator 支援 Monad eip155:143 exact；原生 Circle USDC 0x754704Bc059F8C67012fEd69BC8A327a5aafb603 鏈上驗（rpc1.monad.xyz）name=USDC（跟 World 一樣、非 USD Coin）/version=2/decimals=6；payTo 同 Base EVM 地址 0xc977…f8b，不用新錢包。Relay 支援 Monad（chain 143）。
+- 實作：prediction 5 店 402 accepts 六軌同價（0.002/0.002/0.005/0.01/workflow 0.015），其他 24 店維持 Base；executePaid 驗 Monad terms、rail=monad；GMEMO 未在 Monad 發行；bridge 六鏈任兩鏈互轉（Relay 143、10bps 揭露），workflow funding/MCP/openapi/llms/status 同步六鏈。測試 test-monad-rail.mjs 全過（本機 bridge monad->base 100 到帳 99.870345、base->monad 99.869865、app fee 約 0.1）。
+- 部署：D1 分段 staging:monad190 chunk0-4+final（使用者在場核准；status route 字串重複 monad/monad 修復後同流程重部署），put_success true、sha256 b3c0b37b…e650、secrets 5 個保留、staging 已清。
+- 線上驗證：/api/status 0.19.0 rails base/solana/polygon/arbitrum/world/monad/bridge；prediction 402 六軌皆 2000、workflow 六軌皆 15000、builder-code bc_avoov9dz 在；Monad 假簽名 CDP 回 invalid_exact_evm_payload_signature 不結算（證明 facilitator 真驗 Monad）；bridge monad->base 100 USDC 到帳 99.87036、app fee 0.1 揭露；gas 免費 200、TG health 全 true、llms 含 Monad。
+- 誠實狀態：Monad 首筆真結算尚未發生（等外部客，不自付）；GMEMO 只在 Base+Solana。太陽圖 roadmap-sun-2026-12-27.png 已更新六鏈版。下一步：拉客、兩週看各鏈首筆外部結算/workflow attach/bridge 真 app fee；PayAI 鏈（Avalanche/Sei/X Layer/SKALE/BNB）等真需求；GitHub push 待補（連同 Polygon/WLD-ARB 輪 worker.js/PROGRESS/SPEC/測試/太陽圖）。
+
+## 2026-12-27 Solana Foundation 補助送出
+- 使用者拍板現在送；Airtable 表單經 Google 登入＋手機驗證後送出成功（確認頁 Form submitted successfully，只送一次）。申請 US$25,000 三里程碑（8k/9k/8k）、convertible track 明寫於說明、類別 AI、誠實數字。狀態：已送達審核，非核准。其他鏈補助：Polygon/Arbitrum 無開放窗口、World 疑似結束、Arbitrum Open House 可報名，報告 grants-multichain-2026-12-27.md。歸因主戰場 Base（使用者拍板）。
+
+## 2026-12-27 Prediction 監控出場支線 monitor（本機完成 0.20.0，部署 final 被拒未上線）
+- 使用者拍板先只做監控出場支線（watchlist/momentum 折進一條龍）。本機實作 kind=prediction_monitor、US$0.005、六軌 pilot：免費 `/api/prediction/monitor/check?slug=|q=[&outcome=&entry_price=&position_usd=100|shares=&alert_move_pp=&take_profit_pct=&stop_loss_pct=&max_exit_slippage_bps=]`＋付費 `/full`；現價 vs 進場、未實現損益、異動品質（複用 move）、出場 bid book 自走（proceeds/avg exit/slippage/fillable）、verdict hold/trim/exit_thin/exit_move、next_action 導回 workflow 或橋（proceeds leg all-or-none、trim/exit 才推橋 10bps 揭露）；降級標 degraded_sections、entry 未給損益 unknown 不猜。llms/openapi Core 列支線、watchlist/momentum 描述標 legacy 指向 monitor（endpoint/價格不動）、MCP 新免費工具 groundmemo_prediction_monitor_check＋full kind（tools 35、shops 30）、well-known/root 同步。SPEC 已加段。
+- 測試 test-prediction-monitor.mjs 全過（free 200 verdict exit_thin 實例、402 五 EVM 軌 5000 本機、Solana 軌待線上 feePayer、假簽名不結算、錯金額 402、404/400、workflow/prediction/watchlist 不受影響、MCP 35 工具）；test-prediction-workflow.mjs 全過。備份 .scratch/worker-0.19.0-backup.js。
+- 部署：D1 分段 staging:monitor200 chunk0-4 已核准上傳成功，final 核准被使用者拒絕，未重試、未上線；線上仍 0.19.0。分段包在 .scratch/monitor200/（sha256 eb97d9fa…a73c），使用者點頭後只送 final 一張卡即可部署，再線上驗證六軌 402/free 200/假簽名。
+
+## 2026-12-27 監控出場支線部署上線（0.20.0）
+- 使用者核准送最後一張核准卡；部署前重組分段包驗 sha256 eb97d9fa…a73c 與紀錄一致、線上仍 0.19.0。final 部署核准通過，put_success true、secrets 5 個全保留、staging:monitor200 已清（D1 查 0 筆）。
+- 線上驗證：/api/status 0.20.0/30 店/35 工具；monitor 免費 200（bitcoin 實例 verdict exit_thin）；monitor 付費未付 402 六軌皆 5000（Base/Solana/Polygon/Arbitrum/World/Monad）；假簽名 CDP 回 invalid_exact_evm_payload_signature 不結算未收費；workflow 402 六軌 15000、prediction 402 六軌 2000、watchlist 402 10000 皆未受影響。未花錢、未自付結算。
+- 下一步：拉客看 monitor 支線與 workflow 回購，兩週看真數字；其餘支線（掃描/總覽/跟單/領獎）等監控有回音再折。
