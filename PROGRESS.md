@@ -789,3 +789,10 @@
 - 一鍵頁 /gmemo-metadata 上線（照 grant 配方 Connect to Base smartWalletOnly＋EIP-6963 備援＋診斷欄＋帳戶必須管理員＋已寫過就擋＋模擬成功才開放＋一次確認），源檔 gmemo-metadata-page.html。空投雷達 0.24.0 先部署落地後才接本頁，無衝突。
 - 部署 D1 分段 staging:gmemo241 chunk0-5＋final（使用者逐卡核准），sha256 af204599…2ce4b4、put_success true、secrets 六個全保留、D1 綁定保留、staging 已清。線上驗證：/api/status 0.24.1/33 店/38 工具；/gmemo-metadata 200 且與本機檔逐字相同；/airdrop-radar 200 不受影響。
 - 尚未簽名：等使用者開頁連錢包按一次確認，寫完錢包/瀏覽器需重新抓 metadata 才顯示圖片，代理未代簽。
+
+## 2026-12-27 單一窗口四路口整合（本機完成 0.24.2，部署被並行覆蓋待重部署）
+- 使用者問空投雷達/發幣/賣幣同一窗口放哪讓開發者用戶更好看到、不花錢。門面 docs/index.html 加 #gateways 四路口區塊（prediction workflow/存款比價/發幣+合約/空投雷達，一眼連結 /airdrop-radar、/launch、earn_compare、workflow），數字更新 33 店/38 工具/誠實 9 筆 0.018/7 人；README 加四路口表與雷達連結、誠實狀態更新。
+- worker 互導：airdrop next_actions 加 launch/contract（contract 原有），launch next_actions 加 airdrop_radar，gmemo/check 雙鏈 how_to_use 加 airdrop_radar；well-known 補 airdrop/earn_compare/launch resources+endpoints（root/llms/openapi 原已有 airdrop）。版本 0.24.2（含並行 metadata 頁 /gmemo-metadata）。
+- 部署：D1 分段 staging:gateway242 首次部署成功（sha e168c1af、secrets 六個保留），但隨即被並行 metadata 輪 0.24.1 部署覆蓋（線上現 0.24.1/33/38，metadata 頁 200，互導部分不在線上）；重部署時 chunk3 核准逾時未執行，待使用者在場核准重跑 chunk3+final。
+- 目錄：airdrop_check 補送 x402dash 201 verified registered（19→20 間）、402index 201 pending review。
+- 文案備好未發：gateway-announce-copy-2026-12-27.md（TG /announce 英文、X 日更串文+圖建議），等使用者點頭。

@@ -58,7 +58,7 @@ const BRIDGE_USDC = { base: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", solana
 // that is accounting, not asset backing, and must never be sold as backing.
 const GMEMO_SOL_MINT = "7CKWFKcYvmT7iLNp5H8NRSQaXo2gbV67UpVQgSvsvznN";
 const SOL_ADDR_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
-const WORKER_VERSION = "0.24.2";
+const WORKER_VERSION = "0.24.3";
 const PRICE_USD = "0.05";
 
 // x402 v2 / Base mainnet USDC
@@ -7837,6 +7837,64 @@ load();renderLedger();
 
 // ---------- discovery (openapi.json / .well-known/x402) ----------
 const ORIGIN = "https://groundmemo-muse.lovekry19950411.workers.dev";
+// ARD (Agentic Resource Discovery) 1.0 manifest: core shops + MCP only.
+function aiCatalog() {
+  const pub = "urn:air:groundmemo-muse.lovekry19950411.workers.dev:";
+  const api = (name, displayName, endpoint, description, queries, tags) => ({
+    identifier: pub + name, displayName, type: "application/openapi+json",
+    url: ORIGIN + "/openapi.json",
+    description: description + " Endpoint: GET " + ORIGIN + endpoint + " (free preview; full report via x402 USDC, see OpenAPI).",
+    representativeQueries: queries, tags, version: WORKER_VERSION,
+  });
+  return {
+    specVersion: "1.0",
+    host: { displayName: "GroundMemo", identifier: "did:web:groundmemo-muse.lovekry19950411.workers.dev", documentationUrl: "https://github.com/lovekry19950411-wu/groundmemo" },
+    entries: [
+      { identifier: pub + "mcp", displayName: "GroundMemo MCP server", type: "application/mcp-server-card+json",
+        url: ORIGIN + "/mcp",
+        description: "Remote MCP server (streamable HTTP, POST /mcp) with pre-trade check tools for AI agents: prediction-market workflow, deposit compare, bridge quotes, token launch and contract checks, airdrop scan. Free previews; full reports paid per call via x402 USDC on Base/Solana/Polygon/Arbitrum/World/Monad.",
+        representativeQueries: ["check a prediction market before I trade it", "compare USDC deposit yields across platforms", "is this token contract safe to interact with", "find airdrop opportunities for my wallet"],
+        tags: ["mcp", "x402", "pre-trade-checks"], version: WORKER_VERSION },
+      api("prediction-workflow", "Prediction market pre-trade workflow", "/api/prediction/workflow/check?q=<keyword>&amount_usd=100&probability=0.6&bankroll_usd=1000",
+        "One call before trading a prediction market: odds quality, movement, entry/exit liquidity and fee-adjusted position size with one verdict. Full workflow US$0.015.",
+        ["should I trade this prediction market", "check odds liquidity and position size before betting", "is there edge after fees on this market"], ["prediction", "polymarket", "x402"]),
+      api("prediction-odds", "Prediction market odds check", "/api/prediction/check?q=<keyword>",
+        "Prediction-market odds with quote quality and breakeven probability. Full report US$0.002.",
+        ["what are the odds on this prediction market", "find a prediction market about bitcoin"], ["prediction", "odds"]),
+      api("prediction-move", "Prediction odds movement check", "/api/prediction/move/check?slug=<slug>",
+        "Odds movement quality: is the move real or thin-book noise. Full report US$0.002.",
+        ["did these prediction odds move for a real reason", "is this odds move just noise"], ["prediction", "movement"]),
+      api("prediction-liquidity", "Prediction liquidity and exit check", "/api/prediction/liquidity/check?slug=<slug>&amount_usd=100",
+        "Entry and exit liquidity, slippage and round-trip cost for a prediction position. Full report US$0.005.",
+        ["can I exit this prediction position without big slippage", "how much slippage to buy 100 dollars of this market"], ["prediction", "liquidity"]),
+      api("prediction-size", "Prediction position size guardrail", "/api/prediction/size/check?probability=0.6&price=0.5&bankroll_usd=1000",
+        "Fee-adjusted position sizing guardrail so an agent does not overbet a prediction market. Full report US$0.01.",
+        ["how much should I bet on this prediction market", "position size for my bankroll and probability"], ["prediction", "risk"]),
+      api("prediction-monitor", "Prediction position monitor", "/api/prediction/monitor/check?q=<keyword>&entry_price=0.5&position_usd=100",
+        "Monitor an open prediction position: odds vs entry, exit depth, hold/trim/exit verdict. Full report US$0.005.",
+        ["should I hold or exit my prediction position", "check exit liquidity for my open position"], ["prediction", "monitor"]),
+      api("bridge-quote", "USDC cross-chain bridge quote", "/api/bridge/quote?from=base&to=solana&amount_usd=100&sender=<wallet>&recipient=<wallet>",
+        "Free USDC bridge quote across Base/Solana/Polygon/Arbitrum/World/Monad via Relay with a disclosed 10bps GroundMemo app fee; unsigned steps, buyer signs, no custody.",
+        ["bridge USDC from Base to Solana", "move USDC to another chain cheapest", "quote a cross-chain USDC transfer"], ["bridge", "usdc", "cross-chain"]),
+      api("earn-compare", "USDC deposit compare and routing", "/api/earn/compare/check?asset=USDC&amount_usd=10000&chain=base",
+        "Compare USDC deposit platforms by risk-adjusted steady APY, ranking never looks at referral fee; full report US$0.01 adds a LI.FI deposit route with disclosed 10bps fee, buyer signs, no custody.",
+        ["where should I deposit idle USDC for yield", "compare USDC lending rates across platforms", "best safe USDC deposit right now"], ["earn", "deposit", "yield"]),
+      api("launch-preflight", "Token launch preflight check", "/api/launch/preflight/check?name=<token_name>&symbol=<SYM>&chain=base",
+        "Pre-sign check before launching a token: name/symbol impersonation, mint/pause/blacklist/seize powers, supply disclosure, fix-it parameter pack. Full report US$0.01.",
+        ["check my token launch parameters before I sign", "is this token symbol already taken or impersonating", "review token admin powers before launch"], ["token-launch", "preflight"]),
+      api("contract-check", "Smart contract check", "/api/contract/check?address=<contract>",
+        "Check a contract before interacting: B20 detection, role holders, honeypot/tax/hidden-owner flags, official registry status. Full report US$0.01.",
+        ["is this contract a honeypot", "who holds mint and pause roles on this token", "check a smart contract before I interact"], ["contract", "security"]),
+      api("airdrop-check", "Airdrop opportunity check", "/api/airdrop/check?chain=base",
+        "Scan tokenless protocols ranked by TVL (never by referral fee) with latest guides, claim-safety red flags and cost/reward ledger; no auto-claim, never sign to check eligibility. Full report US$0.01.",
+        ["find airdrop opportunities on Base", "which protocols have no token yet", "track airdrop farming costs and rewards"], ["airdrop", "radar"]),
+      api("grant-helper", "Base smart wallet grant helper", "/api/grant/check?admin=<wallet>&token=<base_token>&agent=<wallet>",
+        "Beginner one-click role-grant diagnosis for Base smart wallets (e.g. B20 MINT_ROLE): who can grant, simulation, unsigned one-confirmation grant package. Full report US$0.01.",
+        ["my Base smart wallet cannot grant a token role", "how do I grant MINT_ROLE with Connect to Base", "help a beginner sign a role grant safely"], ["base", "smart-wallet", "grant"]),
+    ],
+  };
+}
+
 const BufferishB64 = (o) => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 function openApiDoc() {
   const mintParam = { name: "mint", in: "path", required: true, description: "Solana token mint address (base58).", schema: { type: "string", pattern: "^[1-9A-HJ-NP-Za-km-z]{32,44}$" }, example: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v" };
@@ -12475,6 +12533,10 @@ async function handleRequest(request, env, ctx) {
       return json({ service: "groundmemo-mcp", transport: "streamable-http (JSON-RPC 2.0)", usage: "POST /mcp with initialize, tools/list, tools/call", tools: MCP_TOOLS.map((t) => t.name), disclaimer: DISCLAIMER });
     }
     if (path === "/openapi.json") return json(openApiDoc());
+    if (path === "/.well-known/ai-catalog.json" || path === "/.well-known/ard.json") {
+      const ct = path.endsWith("ard.json") ? "application/ard+json" : "application/ai-catalog+json";
+      return new Response(JSON.stringify(aiCatalog(), null, 2), { headers: { "content-type": ct, "access-control-allow-origin": "*", "cache-control": "public, max-age=300" } });
+    }
     if (path === "/.well-known/x402") return json(wellKnownX402());
     if (path === "/.well-known/agent-registration.json") return json(agentRegistration());
     // Marketplace domain-claim files, served from KV so a claim token can be
