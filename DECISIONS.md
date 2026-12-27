@@ -25,3 +25,4 @@
 - 2026-12-27：使用者拍板鋪 Monad（CDP 六鏈補滿）。Monad 不發幣、收款同 Base EVM 地址、歸因算 Base 主戰場；PayAI 的 Avalanche/Sei/X Layer/SKALE/BNB 需第二 facilitator，等真需求再評估。
 - 2026-12-27：使用者拍板做存款比價檢查＋申請 LI.FI key。存借不只給一間、多平台比出最優解；排名永遠不用抽成（不然最優解變廣告）；不保管不代簽不做借貸本體，導流抽成揭露 gross/net。LI.FI key 需使用者本人登入 Partner Portal 申請（免費），key 只進 Worker Secret 不進聊天/文件/commit。
 - 2026-12-27：LI.FI 存款導流抽成上線（0.22.0）：使用者拍板多間比價給最優解、排名不因抽成排前面、我們接導流抽成。fee 與 bridge 一致 10bps（LI.FI fee=0.001 小數、integrator=groundmemo、fee wallet=Base 收款地址，官方文件確認格式與 FeeForwarder 直轉）；只導排名第一平台、無對應 vault 就誠實降級不導流去低名次；LI.FI 自有服務費在 quote 揭露；尚無成交、抽成收入 0 不宣稱。
+- 2026-12-27：LI.FI 做完接著做發幣＋智能合約檢查一條龍（使用者拍板）。prediction 仍主軸、發幣第二入口；launch_preflight US$0.01 六軌、contract 做深（B20 角色/GoPlus honeypot/power inventory 只付費完整清單、免費摘要不收回舊欄位）、/launch 通用一鍵頁（本人簽、模擬把關、不代簽）、登記防假幣（registrant 鏈上驗證才算官方、self_declared 不冒充）。免費預覽不打重 API、外部結果快取，守免費額度；host/payTo/既有價格不動。

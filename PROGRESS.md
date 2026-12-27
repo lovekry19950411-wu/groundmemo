@@ -743,3 +743,12 @@
 - 部署：D1 分段 staging:lifi220→221→222（使用者在場逐卡核准），final put_success、sha256 56ca97f7…0c61b、secrets 六個全保留（含 LIFI_API_KEY，只看名稱）、D1 綁定保留、staging 已清。
 - 線上驗證：/api/status 0.22.2/31 店/36 工具；免費比價 200（Base 14 池、Fluid 領先 4.61%、route_available_in_full、fee 10bps/est US$10 揭露、免費不帶 vault）；0.22.1 時免費版曾實測 LI.FI vault 對到四鏈（Base Fluid 0xf42f…9169 APY 4.74%/TVL 590萬、Polygon Aave、Arbitrum Fluid、Monad Euler，證明 key 與匹配真通）；付費未付 402 六軌皆 10000；假簽名 402 不結算；bridge 100 USDC 報價到帳 99.849913、app fee 0.1。
 - 誠實狀態：尚無 LI.FI 存款成交、抽成收入 0；付費版 quote_ready 線上未真付驗證（本機 mock 全過、vault 匹配線上實證、Composer quote 參數本機驗證），等第一位付費買家或之後代理自付 0.01 驗。下一步：使用者拍板接著做發幣＋智能合約檢查一條龍（launch_preflight、contract 做深、鑄造頁參數化、登記防假幣、影片推廣），prediction 仍主軸。
+
+## 2026-12-27 發幣＋智能合約檢查一條龍上線（0.23.0）
+- 使用者拍板：LI.FI 做完接著做發幣＋合約檢查一條龍，prediction 仍主軸、發幣第二入口。
+- 新店 launch_preflight US$0.01 六軌（shops 32、mcp_tools 37）：免費預覽本地規則＋已知符號表＋登記撞名（不打重 API），verdict＋分數＋前三紅旗＋next_actions（/launch 預填、grant、登記、contract）；付費加 DexScreener 即時撞名（快取 10 分鐘）、成本估算（Base 311,805 gas 實測基準＋L1 fee 揭露、Solana 約 0.0132 SOL）、修正參數包＋未簽名 createB20 模板。B20 編碼器與 GMEMO 發行 calldata 逐位元組相同、通用參數模擬成功、getB20Address 對上（test-launch-onestop.mjs 全過）。
+- contract 做深同店同價：B20 偵測（未驗證源不扣分）、角色持有者（owner/admin/holder × 六角色，&holder= 可指定）、GoPlus honeypot/tax/hidden_owner 旗標、official_registry；Sourcify/GoPlus 快取 10 分鐘、失敗降級標未知。免費摘要欄位只增不減，power_inventory 完整清單只在付費版。線上 GMEMO contract：is_b20 true、score 15（full_power_single_wallet 提醒）。
+- 通用鑄造頁 /launch 上線（英文、預填參數、Connect to Base smartWalletOnly＋EIP-6963、診斷欄、帳戶=admin＋模擬成功才開放簽、本人一次確認、成功一鍵登記）；舊 GMEMO 專用頁不動。Solana 通用鑄造頁未做，頁面給 checklist 引導不假裝。
+- 登記防假幣 /api/launch/registry 上線：registrant 鏈上驗證（Base admin/owner＋symbol 一致、Solana mint authority）才標 verified_admin_role，self_declared 不冒充、未驗證不能覆蓋已驗證；memo/contract 附 official_registry、同 symbol 不同地址標 possible_impersonator。GMEMO Base＋Solana 官方登記已寫入生產並驗證 verified（Solana 第一次 RPC 抖動 self_declared、重送即 verified）。
+- 部署：D1 分段 staging:launch230 chunk0-5＋final（使用者逐卡核准），put_success true、sha256 77fd56a6…fe0f、secrets 六個全保留、staging 已清。線上驗證：/api/status 0.23.0/32 店/37 工具；preflight 免費 200（EXTK fix_before_launch 30）、付費 402 六軌皆 10000、假簽名 CDP 拒絕不結算；contract 免費 200/付費 402 10000；/launch 200；llms 含 launch；workflow 402 六軌 15000 不受影響。未自付結算、未花錢。
+- 誠實狀態：尚無真人開發者使用發幣一條龍、無新收入；付費完整版線上未真付驗證（本機假簽名＋免費/402 驗證，參數包編碼逐位元組驗證）。下一步：影片推廣、兩週看發幣檢查首用＋存款導流首筆＋workflow 回購三數字。
