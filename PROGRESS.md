@@ -714,3 +714,6 @@
 ## 2026-12-27 Git 同步＋社群貼文包
 - 使用者指示把至目前進度更新進 Git＋社群貼文進度。GitHub main 已推送 commit 2a0fa7192cf7f626e78e33712f8d63e951a91e97（worker.js/PROGRESS/SPEC/DECISIONS/grants-multichain-2026-12-27.md/outreach-log.md/五支測試 polygon/wld-arb/monad/monitor/bridge-flow），遠端 head 已驗證。binary 圖檔（太陽圖/支線圖）snapshot push 不支援，留在本機 groundmemo-build/。
 - 社群貼文包 social-post-2026-12-27.md：X 英文日更文案（誠實數字、Solana 補助已送審非核准、#x402 #AIAgents @CoinbaseDev @baseposting）配六鏈太陽圖，待瀏覽器登入 @OpenBotHQ 送出；TG /announce 英文文案備好，待老闆本人下指令。
+
+## 2026-12-27 前端門面更新到最新
+- 使用者拍板修門面。docs/index.html（紫金設計不動、只改內容）：30 店/35 MCP 工具、prediction 核心六鏈（Base/Solana/Polygon/Arbitrum/World/Monad）、workflow US$0.015 一次呼叫、monitor 支線 US$0.005（新增第 30 張店卡）、bridge 六鏈 10bps 揭露、誠實數字 6 筆/0.012 USDC/5 人、Solana 補助已送審（非核准）、Base 主戰場歸因敘事。新增 Support 區塊（開源三 repo、Giveth 頁準備中不捏造連結、捐款不換任何回報）；GMEMO 空投區塊從首屏下移到誠實數字區並註明與捐款無關。meta/og/JSON-LD 同步。commit 95edffb65db8409616ed096b6c6a41ceaf53d5f7 已推送 main。
