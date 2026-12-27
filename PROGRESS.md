@@ -752,3 +752,6 @@
 - 登記防假幣 /api/launch/registry 上線：registrant 鏈上驗證（Base admin/owner＋symbol 一致、Solana mint authority）才標 verified_admin_role，self_declared 不冒充、未驗證不能覆蓋已驗證；memo/contract 附 official_registry、同 symbol 不同地址標 possible_impersonator。GMEMO Base＋Solana 官方登記已寫入生產並驗證 verified（Solana 第一次 RPC 抖動 self_declared、重送即 verified）。
 - 部署：D1 分段 staging:launch230 chunk0-5＋final（使用者逐卡核准），put_success true、sha256 77fd56a6…fe0f、secrets 六個全保留、staging 已清。線上驗證：/api/status 0.23.0/32 店/37 工具；preflight 免費 200（EXTK fix_before_launch 30）、付費 402 六軌皆 10000、假簽名 CDP 拒絕不結算；contract 免費 200/付費 402 10000；/launch 200；llms 含 launch；workflow 402 六軌 15000 不受影響。未自付結算、未花錢。
 - 誠實狀態：尚無真人開發者使用發幣一條龍、無新收入；付費完整版線上未真付驗證（本機假簽名＋免費/402 驗證，參數包編碼逐位元組驗證）。下一步：影片推廣、兩週看發幣檢查首用＋存款導流首筆＋workflow 回購三數字。
+
+## 2026-12-27 空投批次發放頁掛上 worker
+- 更新版空投批次 4 位真付費客人（Base 3 位＋Solana 首位，各 88,888 GMEMO＋20 次額度已寫入 D1 驗證 remaining=20，名單餘額 0 未領過，Base 三筆模擬成功）發放頁掛進 worker：/airdrop-batch-base（Connect to Base 一次確認批量送 3 筆 transferWithMemo）與 /airdrop-batch-solana（Base App 連接一次確認，ATA 租金約 0.00075 SOL 使用者出），皆 noindex。部署 D1 分段 staging:airdropbatch1227 chunk0-5+final（使用者逐卡核准），sha256 6c80c985…ee4b、secrets 六個全保留、D1 綁定完好。線上驗證兩頁 200 且與本機檔逐字相同、名單正確、/api/status 0.23.0/32 店/37 工具、/launch 200。尚未送幣，等使用者各按一次確認；送出驗證後才發 X 公告。

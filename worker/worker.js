@@ -11215,6 +11215,573 @@ grantBtn.onclick=async function(){
 `;
 
 
+// GMEMO airdrop batch 2026-12-27 (4 proven external payers; credits pre-seeded).
+// Owner confirms once per page; GroundMemo never signs or custodies. Noindex.
+const AIRDROP_BATCH_BASE_HTML = `<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>空投 88,888 GMEMO — GroundMemo</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#eef1ff;font-family:-apple-system,system-ui,"Segoe UI","PingFang TC","Microsoft JhengHei",sans-serif;background:radial-gradient(900px 600px at 82% -10%,rgba(37,72,190,.55),transparent 60%),linear-gradient(180deg,#08102a,#03050e);min-height:100vh}
+.wrap{max-width:560px;margin:0 auto;padding:28px 18px 60px}
+.brand{letter-spacing:.22em;font-size:11px;color:#aebadd;text-align:center}
+h1{font-family:Georgia,"Songti TC",serif;font-weight:500;font-size:34px;text-align:center;margin:18px 0 6px}
+.sub{text-align:center;color:#b9c4e4;font-size:14px;line-height:1.9;margin:0 0 22px}
+.card{background:linear-gradient(180deg,#fdfdff,#f3f5fb);color:#141a2e;border-radius:26px;padding:24px 22px;box-shadow:0 24px 54px rgba(0,0,12,.58)}
+.row{display:flex;justify-content:space-between;gap:14px;padding:10px 0;border-top:1px solid #e3e8f4;font-size:14px}
+.row:first-child{border-top:0}.k{color:#7a84a3;flex:0 0 auto}.v{font-weight:700;text-align:right;word-break:break-all}
+.mono{font-family:ui-monospace,Menlo,monospace;font-size:12px;font-weight:600}
+.warn{border-left:3px solid #e8a13a;background:#fdf6e9;border-radius:12px;padding:12px 14px;margin:16px 0;font-size:13.5px;line-height:1.8;color:#333}
+button{width:100%;padding:16px;border:0;border-radius:999px;background:linear-gradient(180deg,#1d2c63,#111c47);color:#fff;font-size:16px;font-weight:700;letter-spacing:.06em;margin-top:14px;cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.secondary{background:#fff;color:#1d2c63;border:2px solid #1d2c63}
+#diag{margin:12px 2px 0;padding:10px 12px;border-radius:12px;background:#f4f6fc;color:#55608a;font-size:12px;line-height:1.8;word-break:break-all;font-family:ui-monospace,Menlo,monospace}
+#msg{margin:16px 2px 0;padding:13px 15px;border-radius:14px;background:#eef3ff;color:#2b3a6e;font-size:14px;line-height:1.8;word-break:break-all}
+#msg.err{background:#fdf0f0;color:#8c2b2b}#msg.ok{background:#e9f7ef;color:#14663f}
+.step{display:flex;gap:10px;align-items:flex-start;margin:10px 0;font-size:14px;line-height:1.7;color:#333}
+.dot{flex:0 0 22px;height:22px;border-radius:50%;background:#e8ecf8;color:#2b3a6e;display:grid;place-items:center;font-size:12px;font-weight:800}
+.dot.done{background:#0a8a5f;color:#fff}.dot.bad{background:#e05252;color:#fff}
+a{color:#2456c9}footer{color:#8b97bd;font-size:12px;line-height:1.9;text-align:center;margin-top:26px}
+</style></head><body><div class="wrap">
+<div class="brand">GROUNDMEMO</div>
+<h1>空投第二批＋新客（Base）</h1>
+<p class="sub">3 位真付費客人（12/25、12/26 早上、12/26 晚上），每人 88,888 GMEMO＋20 次免費額度（額度已開好）。<br>一次確認，批量送出，附鏈上 memo 說明用途。</p>
+<div class="card">
+<div class="row"><span class="k">每個地址</span><span class="v">88,888 GMEMO</span></div>
+<div class="row"><span class="k">總共</span><span class="v">266,664 GMEMO</span></div>
+<div class="row"><span class="k">收款 1（12/25 15:17 付費）</span><span class="v mono">0x8ec901f7e2710163387d70950f680f1ea2269d15</span></div>
+<div class="row"><span class="k">收款 2（12/26 06:21 付費）</span><span class="v mono">0x73cc9400bd9f086d7427d3421d79195a68bb1ea4</span></div>
+<div class="row"><span class="k">收款 3（12/26 18:31 付費）</span><span class="v mono">0x7722dfae6bbed2fd02dc07455c2f5bf14be25e4a</span></div>
+<div class="row"><span class="k">鏈上 memo</span><span class="v mono">GMEMO:prediction-flow+refer30</span></div>
+<div class="row"><span class="k">用途</span><span class="v">20 次免費額度自動套用＋推薦 agent 賺 30%</span></div>
+<div class="row"><span class="k">你的地址</span><span class="v mono">0xc97785f7eeabaffde32436842ad4824cb4141f8b</span></div>
+<div class="row"><span class="k">代幣 / 網路</span><span class="v mono">0xb200000000000000000000d4ed7f7c4ee59f9b7d / Base</span></div>
+<div class="warn">只按一次確認，錢包會批量送 3 筆。送出不可逆。GMEMO 尚無流動性池、沒有市場價、不承諾收益；88,888 顆接近 10 萬顆 30% 折扣級距。頁面會先查餘額與模擬，任一收款地址已持有 88,888 以上就擋下防重送。</div>
+<div class="step"><span class="dot" id="d1">1</span><span id="s1">連接錢包（Connect to Base）</span></div>
+<div class="step"><span class="dot" id="d2">2</span><span id="s2">檢查帳戶、網路、餘額、防重送</span></div>
+<div class="step"><span class="dot" id="d3">3</span><span id="s3">三筆都先模擬，成功才開放按鈕</span></div>
+<button id="connectBaseBtn" type="button">Connect to Base（官方連接）</button>
+<button id="connectInjectedBtn" type="button" class="secondary">用 App 內錢包連接</button>
+<button id="grantBtn" type="button" disabled>確認一次送出 3 筆空投</button>
+<div id="msg">載入官方 SDK 中… 載入好會顯示在下方診斷欄。</div>
+<div id="diag">診斷：準備中…</div>
+</div>
+<footer>用手機一般瀏覽器開這頁，按 Connect to Base，用 Base App 同一個 passkey 登入。<br>金額 0 ETH，另加幾分錢 gas。錢包跳危險警告先停下截圖，不要硬簽。</footer>
+</div>
+<script>
+var ADMIN="0xc97785f7eeabaffde32436842ad4824cb4141f8b";
+var TOKEN="0xb200000000000000000000d4ed7f7c4ee59f9b7d";
+var RECIPIENTS=["0x8ec901f7e2710163387d70950f680f1ea2269d15", "0x73cc9400bd9f086d7427d3421d79195a68bb1ea4", "0x7722dfae6bbed2fd02dc07455c2f5bf14be25e4a"];
+var CALLDATA=["0x95777d590000000000000000000000008ec901f7e2710163387d70950f680f1ea2269d150000000000000000000000000000000000000000000012d2a0cd7b3129e00000474d454d4f3a70726564696374696f6e2d666c6f772b72656665723330000000", "0x95777d5900000000000000000000000073cc9400bd9f086d7427d3421d79195a68bb1ea40000000000000000000000000000000000000000000012d2a0cd7b3129e00000474d454d4f3a70726564696374696f6e2d666c6f772b72656665723330000000", "0x95777d590000000000000000000000007722dfae6bbed2fd02dc07455c2f5bf14be25e4a0000000000000000000000000000000000000000000012d2a0cd7b3129e00000474d454d4f3a70726564696374696f6e2d666c6f772b72656665723330000000"];
+var AMOUNT=88888n*10n**18n;
+var provider=null,account=null,route="未連接",sdkState="載入中";
+var msg=document.getElementById("msg"),diag=document.getElementById("diag");
+var connectBaseBtn=document.getElementById("connectBaseBtn"),connectInjectedBtn=document.getElementById("connectInjectedBtn"),grantBtn=document.getElementById("grantBtn");
+function setMsg(t,cls){msg.className=cls||"";msg.textContent=t;renderDiag();}
+function setStep(n,state,text){var d=document.getElementById("d"+n);d.className="dot"+(state?" "+state:"");d.textContent=state==="done"?"✓":String(n);if(text)document.getElementById("s"+n).textContent=text;}
+function renderDiag(){
+  var inj=window.ethereum?("有"+(window.ethereum.isCoinbaseWallet?"（Coinbase）":"")):"無";
+  diag.textContent="診斷｜SDK："+sdkState+"｜App內錢包："+inj+"｜路線："+route+"｜帳戶："+(account||"未連接")+"｜需要：0xc977…f8b";
+}
+function withTimeout(p,ms,t){return Promise.race([p,new Promise(function(_,rej){setTimeout(function(){rej(new Error(t))},ms)})]);}
+async function rpcCall(method,params){
+  var r=await fetch("https://mainnet.base.org",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:1,method:method,params:params})});
+  var j=await r.json();
+  if(j.error)throw new Error(j.error.message||JSON.stringify(j.error));
+  return j.result;
+}
+// EIP-6963: collect announced providers
+var announced=[];
+window.addEventListener("eip6963:announceProvider",function(e){if(e.detail&&e.detail.provider)announced.push(e.detail);renderDiag();});
+try{window.dispatchEvent(new Event("eip6963:requestProvider"));}catch(e){}
+// Preload official Coinbase Wallet SDK so the click keeps its user gesture for the popup/passkey.
+var sdkPromise=(async function(){
+  var sources=["https://esm.sh/@coinbase/wallet-sdk@4.3.0","https://cdn.jsdelivr.net/npm/@coinbase/wallet-sdk@4.3.0/+esm"];
+  var lastErr=null;
+  for(var i=0;i<sources.length;i++){
+    try{
+      var mod=await import(sources[i]);
+      var factory=mod.createCoinbaseWalletSDK||(mod.default&&mod.default.createCoinbaseWalletSDK);
+      if(!factory)throw new Error("SDK 模組缺少 createCoinbaseWalletSDK");
+      sdkState="已載入 ✓";
+      setMsg("官方 SDK 已載入。按上方「Connect to Base（官方連接）」。","ok");
+      return factory;
+    }catch(e){lastErr=e;}
+  }
+  sdkState="載入失敗："+((lastErr&&lastErr.message)||lastErr);
+  setMsg("官方 SDK 載入失敗（網路或 CDN）。可以改按「用 App 內錢包連接」，或重新整理再試。","err");
+  throw lastErr;
+})();
+sdkPromise.catch(function(){});
+renderDiag();
+async function checkAll(){
+  grantBtn.disabled=true;
+  var chain=null;
+  try{chain=await provider.request({method:"eth_chainId"});}catch(e){}
+  if(chain&&chain!=="0x2105"){
+    setStep(2,"bad","網路不是 Base，正在幫你切換…");
+    try{await withTimeout(provider.request({method:"wallet_switchEthereumChain",params:[{chainId:"0x2105"}]}),30000,"切換 Base 逾時");}
+    catch(e){setStep(2,"bad","切不到 Base，請在錢包手動切到 Base 再連一次");setMsg("網路不對，已擋下，不會送出。","err");return;}
+  }
+  if(!account||account.toLowerCase()!==ADMIN){
+    setStep(2,"bad","帳戶不對：現在是 "+(account||"無"));
+    setMsg("連到的不是管理員帳戶（需要 0xc977…f8b）。請換同一個 passkey／帳戶再連。帳戶不對，已擋下，不會送出。","err");return;
+  }
+  function balData(a){return "0x70a08231"+a.slice(2).toLowerCase().padStart(64,"0");}
+  var adminBal=BigInt(await rpcCall("eth_call",[{to:TOKEN,data:balData(ADMIN)},"latest"]));
+  if(adminBal<AMOUNT*3n){setStep(2,"bad","你的 GMEMO 餘額不足 266,664");setMsg("餘額不足，已擋下，不會送出。","err");return;}
+  for(var i=0;i<RECIPIENTS.length;i++){
+    var rb=BigInt(await rpcCall("eth_call",[{to:TOKEN,data:balData(RECIPIENTS[i])},"latest"]));
+    if(rb>=AMOUNT){setStep(2,"bad","收款地址 "+(i+1)+" 已持有 88,888 以上，可能已送過");setMsg("防重送已擋下，不會送出。截圖回報。","err");return;}
+  }
+  setStep(2,"done","帳戶正確、網路 Base、餘額足夠、未重送 ✓");
+  setStep(3,"","三筆模擬中…");
+  try{
+    for(var j=0;j<CALLDATA.length;j++) await rpcCall("eth_call",[{from:ADMIN,to:TOKEN,value:"0x0",data:CALLDATA[j]},"latest"]);
+    setStep(3,"done","三筆模擬成功 ✓");
+    grantBtn.disabled=false;
+    setMsg("全部檢查通過。按「確認一次送出 3 筆空投」，錢包跳出來核對後按確認。","ok");
+  }catch(e){
+    setStep(3,"bad","模擬失敗，先不要簽，截圖回報");
+    setMsg("模擬失敗："+((e&&e.message)||e)+"。已擋下，不會送出。","err");
+  }
+}
+async function afterConnect(){
+  setStep(1,"done","已連接（"+route+"）："+account);
+  renderDiag();
+  if(provider&&provider.on){
+    provider.on("accountsChanged",function(a){account=a&&a[0];renderDiag();checkAll().catch(function(e){setMsg(String((e&&e.message)||e),"err")});});
+    provider.on("chainChanged",function(){checkAll().catch(function(e){setMsg(String((e&&e.message)||e),"err")});});
+  }
+  await checkAll();
+}
+connectBaseBtn.onclick=async function(){
+  connectBaseBtn.disabled=true;connectInjectedBtn.disabled=true;
+  try{
+    setMsg("開啟官方 Connect to Base… 若跳出登入視窗，用你 Base App 同一個 passkey 確認。");
+    var factory=await withTimeout(sdkPromise,30000,"SDK 載入逾時，請重新整理或改用 App 內錢包連接");
+    var sdk=factory({appName:"GroundMemo",appChainIds:[8453],preference:{options:"smartWalletOnly"}});
+    provider=sdk.getProvider();
+    route="Connect to Base（SDK）";
+    var accts=await withTimeout(provider.request({method:"eth_requestAccounts"}),180000,"Connect to Base 3 分鐘沒回應。請確認登入視窗有沒有被擋，或截圖下方診斷欄回報，不要連續重按");
+    account=accts&&accts[0];
+    if(!account)throw new Error("錢包沒有回傳帳戶");
+    await afterConnect();
+  }catch(e){
+    if(e&&e.code===4001)setMsg("你取消了連接，沒送出任何東西。可以再按一次 Connect to Base。","err");
+    else setMsg("Connect to Base 失敗："+((e&&e.message)||e)+"。先截圖（含下方診斷欄）回報，不要連續重按。","err");
+  }finally{connectBaseBtn.disabled=false;connectInjectedBtn.disabled=false;renderDiag();}
+};
+connectInjectedBtn.onclick=async function(){
+  connectBaseBtn.disabled=true;connectInjectedBtn.disabled=true;
+  try{
+    setMsg("連接 App 內錢包中…");
+    var cand=null;
+    for(var i=0;i<announced.length;i++){if(announced[i].info&&/coinbase|base/i.test(announced[i].info.name||"")){cand=announced[i].provider;break;}}
+    if(!cand&&announced.length)cand=announced[0].provider;
+    if(!cand)cand=window.ethereum||null;
+    if(!cand){setMsg("這個瀏覽器沒有注入錢包（診斷欄 App內錢包：無）。請改按上方 Connect to Base，或用手機一般瀏覽器開這頁再按 Connect to Base。","err");return;}
+    provider=cand;route="App 內錢包";
+    var accts=await provider.request({method:"eth_accounts"}).catch(function(){return[]});
+    if(!accts||!accts.length)accts=await withTimeout(provider.request({method:"eth_requestAccounts"}),60000,"錢包 60 秒沒回應，請看有沒有待確認視窗；沒有的話改按 Connect to Base");
+    account=accts&&accts[0];
+    if(!account)throw new Error("錢包沒有回傳帳戶");
+    await afterConnect();
+  }catch(e){
+    if(e&&e.code===4001)setMsg("你取消了連接，沒送出任何東西。","err");
+    else setMsg("App 內錢包連接失敗："+((e&&e.message)||e)+"。先截圖（含下方診斷欄）回報，不要連續重按。","err");
+  }finally{connectBaseBtn.disabled=false;connectInjectedBtn.disabled=false;renderDiag();}
+};
+grantBtn.onclick=async function(){
+  grantBtn.disabled=true;connectBaseBtn.disabled=true;connectInjectedBtn.disabled=true;
+  try{
+    setMsg("錢包跳出來請核對：Base、3 筆、每筆 88,888 GMEMO、memo GMEMO:prediction-flow+refer30，然後按確認。");
+    var calls=CALLDATA.map(function(d){return {to:TOKEN,value:"0x0",data:d};});
+    var id=await provider.request({method:"wallet_sendCalls",params:[{version:"2.0.0",chainId:"0x2105",from:ADMIN,atomicRequired:true,calls:calls}]});
+    var batchId=(id&&id.id)||id;
+    msg.className="ok";msg.textContent="已送出批量交易，等待確認，不要重按… 編號："+batchId;
+    for(var i=0;i<60;i++){
+      await new Promise(function(r){setTimeout(r,3000)});
+      var st=null;
+      try{st=await provider.request({method:"wallet_getCallsStatus",params:[batchId]});}catch(e){}
+      if(st&&(st.status===200||st.status==="CONFIRMED"||st.status===100)){
+        var receipts=st.receipts||[];var links=receipts.map(function(r){return "<a href='https://basescan.org/tx/"+r.transactionHash+"' target='_blank' rel='noopener'>"+r.transactionHash+"</a>";}).join("<br>");
+        msg.innerHTML="🎉 空投送出完成！3 個地址各 88,888 GMEMO。<br>"+(links||("編號："+batchId))+"<br>截圖回報，我來驗證並發 X。不要再按。";return;
+      }
+      if(st&&(st.status>=400)){msg.className="err";msg.textContent="批量交易失敗，狀態 "+st.status+"。截圖回報，不要自己重試。";return;}
+    }
+    msg.textContent="已送出但還沒等到確認，編號："+batchId+"。截圖回報，我來查。不要重按。";
+  }catch(e){
+    if(e&&e.code===4001){setMsg("你取消了，沒送出。可以再按一次確認。","err");grantBtn.disabled=false;}
+    else{setMsg("送出失敗："+((e&&e.message)||e)+"。先截圖回報，不要連續重按。","err");}
+  }finally{connectBaseBtn.disabled=false;connectInjectedBtn.disabled=false;}
+};
+</script></body></html>
+`;
+const AIRDROP_BATCH_SOLANA_HTML = `<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>空投 Solana GMEMO — GroundMemo</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#eef1ff;font-family:-apple-system,system-ui,"Segoe UI","PingFang TC","Microsoft JhengHei",sans-serif;background:radial-gradient(900px 600px at 82% -10%,rgba(20,160,120,.45),transparent 60%),linear-gradient(180deg,#08102a,#03050e);min-height:100vh}
+.wrap{max-width:560px;margin:0 auto;padding:28px 18px 60px}
+.brand{letter-spacing:.22em;font-size:11px;color:#aebadd;text-align:center}
+h1{font-family:Georgia,"Songti TC",serif;font-weight:500;font-size:34px;text-align:center;margin:18px 0 6px}
+.sub{text-align:center;color:#b9c4e4;font-size:14px;line-height:1.9;margin:0 0 22px}
+.card{background:linear-gradient(180deg,#fdfdff,#f3f5fb);color:#141a2e;border-radius:26px;padding:24px 22px;box-shadow:0 24px 54px rgba(0,0,12,.58)}
+.row{display:flex;justify-content:space-between;gap:14px;padding:10px 0;border-top:1px solid #e3e8f4;font-size:14px}
+.row:first-child{border-top:0}.k{color:#7a84a3;flex:0 0 auto}.v{font-weight:700;text-align:right;word-break:break-all}
+.mono{font-family:ui-monospace,Menlo,monospace;font-size:12px;font-weight:600}
+.warn{border-left:3px solid #e8a13a;background:#fdf6e9;border-radius:12px;padding:12px 14px;margin:16px 0;font-size:13.5px;line-height:1.8;color:#333}
+button{width:100%;padding:16px;border:0;border-radius:999px;background:linear-gradient(180deg,#0d6e4f,#084c36);color:#fff;font-size:16px;font-weight:700;letter-spacing:.06em;margin-top:14px;cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.secondary{background:#fff;color:#084c36;border:2px solid #084c36}
+#diag{margin:12px 2px 0;padding:10px 12px;border-radius:12px;background:#f4f6fc;color:#55608a;font-size:12px;line-height:1.8;word-break:break-all;font-family:ui-monospace,Menlo,monospace}
+#msg{margin:16px 2px 0;padding:13px 15px;border-radius:14px;background:#eef3ff;color:#2b3a6e;font-size:14px;line-height:1.8;word-break:break-all}
+#msg.err{background:#fdf0f0;color:#8c2b2b}#msg.ok{background:#e9f7ef;color:#14663f}
+.step{display:flex;gap:10px;align-items:flex-start;margin:10px 0;font-size:14px;line-height:1.7;color:#333}
+.dot{flex:0 0 22px;height:22px;border-radius:50%;background:#e8ecf8;color:#2b3a6e;display:grid;place-items:center;font-size:12px;font-weight:800}
+.dot.done{background:#0a8a5f;color:#fff}.dot.bad{background:#e05252;color:#fff}
+a{color:#2456c9}footer{color:#8b97bd;font-size:12px;line-height:1.9;text-align:center;margin-top:26px}
+</style></head><body><div class="wrap">
+<div class="brand">GROUNDMEMO</div>
+<h1>空投 Solana 首位客人</h1>
+<p class="sub">你的 Solana 錢包在 Base App 裡，這頁已改用 Base App／Coinbase Wallet 官方連接。<br>東西都備好了，你連錢包確認一次就好。我們不碰你的私鑰。</p>
+<div class="card">
+<div class="row"><span class="k">鑄造內容</span><span class="v">送 88,888 SPL GMEMO 給 12/27 00:23 首筆 Solana 付費客人</span></div>
+<div class="row"><span class="k">規格</span><span class="v">官方 mint 7CKWFKcY…svznN、附 memo GMEMO:prediction-flow+refer30</span></div>
+<div class="row"><span class="k">你的 Solana 錢包</span><span class="v mono">9EsvfmCkDDq3XYbx7D4oxmRDiM7UcH8qkJgnYRUQe2e3</span></div>
+<div class="row"><span class="k">花費</span><span class="v">約 0.00075 SOL ATA 租金（你出）＋極小手續費</span></div>
+<div class="row"><span class="k">供應量對帳</span><span class="v">收款 u1RpUkFk…FSnsL；20 次免費額度已開好</span></div>
+<div class="warn">只按一次。收款人還沒有 GMEMO 帳戶，頁面會一併建立（租金約 0.00075 SOL 由你出）。代幣目前沒流動性池、可能歸零，不承諾收益。錢包跳警告先停下截圖，不要硬簽。</div>
+<div class="step"><span class="dot" id="d1">1</span><span id="s1">用 Base App 連接你的 Solana 錢包</span></div>
+<div class="step"><span class="dot" id="d2">2</span><span id="s2">檢查帳戶正確、餘額夠、收款人未領過</span></div>
+<div class="step"><span class="dot" id="d3">3</span><span id="s3">先模擬一次，確定會成功才開放按鈕</span></div>
+<button id="connectBaseBtn" type="button">用 Base App 連接 Solana</button>
+<button id="connectOtherBtn" type="button" class="secondary">改用其他 Solana 錢包</button>
+<button id="mintBtn" type="button" disabled>確認送出 88,888 GMEMO</button>
+<div id="msg">載入工具中…</div>
+<div id="diag">診斷：準備中…</div>
+</div>
+<footer>用手機一般瀏覽器開這頁，按上方 Base App 按鈕，用同一個 Base App 帳號登入；若出現選項，選 Coinbase Wallet／Base App，不要選 Smart Wallet（它只支援 EVM、沒有 Solana）。也可以在 Base App 的探索／瀏覽器手動輸入這頁網址再按上方按鈕。<br>交易一筆完成：建收款帳戶＋轉 88,888＋memo。送完截圖回報，我來驗證。</footer>
+</div>
+<script>
+var OWNER="9EsvfmCkDDq3XYbx7D4oxmRDiM7UcH8qkJgnYRUQe2e3";
+var RPCS=["https://solana-rpc.publicnode.com","https://api.mainnet-beta.solana.com"];
+var rpcIdx=0;
+// Public mainnet-beta RPC returns 403 to browser calls (hit 2026-12-26);
+// try the next free endpoint on 403/429/network errors. Checks unchanged.
+async function rpcCall(fn){
+  var lastErr=null;
+  for(var i=0;i<RPCS.length;i++){
+    var idx=(rpcIdx+i)%RPCS.length;
+    try{var out=await fn(new w3.Connection(RPCS[idx],"confirmed"));rpcIdx=idx;return out;}
+    catch(e){lastErr=e;if(!/403|429|forbidden|rate|fetch|network|timeout|failed/i.test(String((e&&e.message)||e)))throw e;}
+  }
+  throw lastErr;
+}
+var URI="https://groundmemo-muse.lovekry19950411.workers.dev/gmemo-sol-metadata.json";
+var provider=null,standardWallet=null,standardAccount=null,account=null,w3=null,mintKp=null,prepared=null,sent=false;
+var route="未連接",sdkState="載入中",sdkKeys="",walletRegistry=null,coinbaseSdk=null;
+var msg=document.getElementById("msg"),diag=document.getElementById("diag");
+var connectBaseBtn=document.getElementById("connectBaseBtn"),connectOtherBtn=document.getElementById("connectOtherBtn"),mintBtn=document.getElementById("mintBtn");
+function setMsg(t,cls){msg.className=cls||"";msg.textContent=t;renderDiag();}
+function setStep(n,state,text){var d=document.getElementById("d"+n);d.className="dot"+(state?" "+state:"");d.textContent=state==="done"?"✓":String(n);if(text)document.getElementById("s"+n).textContent=text;}
+function findProvider(){
+  if(window.phantom&&window.phantom.solana)return window.phantom.solana;
+  if(window.solana)return window.solana;
+  if(window.solflare)return window.solflare;
+  if(window.backpack)return window.backpack;
+  return null;
+}
+function standardWallets(){
+  try{return walletRegistry?Array.from(walletRegistry.get()||[]):[];}catch(e){return [];}
+}
+function isSolanaWallet(w){
+  return !!(w&&w.features&&w.features["standard:connect"]&&(w.features["solana:signTransaction"]||w.features["solana:signAndSendTransaction"])&&(!w.chains||w.chains.some(function(c){return String(c).indexOf("solana:")===0;})));
+}
+function isBaseWallet(w){return /coinbase|base/i.test(String((w&&w.name)||""));}
+function renderDiag(){
+  var names=standardWallets().filter(isSolanaWallet).map(function(w){return w.name;}).join(",")||"無";
+  diag.textContent="診斷｜Base SDK："+sdkState+(sdkKeys?"（"+sdkKeys+"）":"")+"｜Solana 錢包："+names+"｜舊式注入："+(findProvider()?"有":"無")+"｜路線："+route+"｜帳戶："+(account||"未連接")+"｜需要：9Esv…Qe2e3";
+}
+function withTimeout(p,ms,t){return Promise.race([p,new Promise(function(_,rej){setTimeout(function(){rej(new Error(t))},ms)})]);}
+function sleep(ms){return new Promise(function(r){setTimeout(r,ms)});}
+async function importFirst(sources,check){
+  var lastErr=null;
+  for(var i=0;i<sources.length;i++){
+    try{var mod=await import(sources[i]);if(check&&!check(mod))throw new Error("模組不完整");return mod;}
+    catch(e){lastErr=e;}
+  }
+  throw lastErr;
+}
+// Preload everything on page load so the button click keeps its user gesture
+// for the Base App login / approval window.
+var web3Promise=(async function(){
+  var mod=await importFirst(["https://esm.sh/@solana/web3.js@1.98.4","https://cdn.jsdelivr.net/npm/@solana/web3.js@1.98.4/+esm"],function(m){return m&&m.Connection;});
+  w3=mod;renderDiag();return mod;
+})();
+var walletStandardPromise=(async function(){
+  var mod=await importFirst(["https://esm.sh/@wallet-standard/app@1.1.1","https://cdn.jsdelivr.net/npm/@wallet-standard/app@1.1.1/+esm"],function(m){return m&&m.getWallets;});
+  walletRegistry=mod.getWallets();
+  if(walletRegistry.on)walletRegistry.on("register",function(){renderDiag();});
+  renderDiag();return walletRegistry;
+})();
+var coinbasePromise=(async function(){
+  try{
+    await walletStandardPromise.catch(function(){return null;});
+    var mod=await importFirst(["https://esm.sh/@coinbase/wallet-sdk@4.4.0","https://cdn.jsdelivr.net/npm/@coinbase/wallet-sdk@4.4.0/+esm"],function(m){return m&&(m.createCoinbaseWalletSDK||(m.default&&m.default.createCoinbaseWalletSDK));});
+    var factory=mod.createCoinbaseWalletSDK||mod.default.createCoinbaseWalletSDK;
+    // preference "all", NOT smartWalletOnly: the passkey Smart Wallet is
+    // EVM-only and has no Solana account. "all" also offers the Base App /
+    // Coinbase Wallet mobile account that holds this Solana wallet. Creating
+    // the SDK registers its Solana Wallet Standard wallet for discovery.
+    coinbaseSdk=factory({appName:"GroundMemo",appLogoUrl:"https://lovekry19950411-wu.github.io/groundmemo/logo-1024.png",appChainIds:[8453],preference:{options:"all"}});
+    sdkKeys=Object.keys(coinbaseSdk||{}).slice(0,8).join(",");
+    sdkState="已載入 ✓";
+    await sleep(300);
+    renderDiag();
+    return coinbaseSdk;
+  }catch(e){
+    sdkState="載入失敗："+((e&&e.message)||e);
+    renderDiag();
+    return null;
+  }
+})();
+Promise.allSettled([web3Promise,walletStandardPromise,coinbasePromise]).then(function(results){
+  if(results[0].status==="rejected"){setMsg("Solana 工具載入失敗（網路或 CDN），重新整理再試。","err");return;}
+  if(coinbaseSdk||standardWallets().some(isBaseWallet))setMsg("Base App 連接已準備好。按上方「用 Base App 連接 Solana」，用同一個 Base App 帳號登入。","ok");
+  else setMsg("工具已載入，但 Base SDK 沒載好。可以先按上方按鈕再試，或截圖下方診斷欄回報。","err");
+});
+renderDiag();
+function buildTx(owner){
+  var PublicKey=w3.PublicKey,SystemProgram=w3.SystemProgram,Transaction=w3.Transaction,TransactionInstruction=w3.TransactionInstruction;
+  var TOKEN=new PublicKey("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
+  var ATA_PROG=new PublicKey("ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL");
+  var MEMO_PROG=new PublicKey("MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr");
+  var mint=new PublicKey("7CKWFKcYvmT7iLNp5H8NRSQaXo2gbV67UpVQgSvsvznN");
+  var recip=new PublicKey("u1RpUkFkJocnw8U9tvD2ivygnSPfUXJHJK1i1wFSnsL");
+  var fromAta=PublicKey.findProgramAddressSync([owner.toBuffer(),TOKEN.toBuffer(),mint.toBuffer()],ATA_PROG)[0];
+  var toAta=PublicKey.findProgramAddressSync([recip.toBuffer(),TOKEN.toBuffer(),mint.toBuffer()],ATA_PROG)[0];
+  var tx=new Transaction();
+  tx.add(new TransactionInstruction({programId:ATA_PROG,keys:[
+    {pubkey:owner,isSigner:true,isWritable:true},{pubkey:toAta,isSigner:false,isWritable:true},
+    {pubkey:recip,isSigner:false,isWritable:false},{pubkey:mint,isSigner:false,isWritable:false},
+    {pubkey:SystemProgram.programId,isSigner:false,isWritable:false},{pubkey:TOKEN,isSigner:false,isWritable:false}],data:new Uint8Array([1])}));
+  var amt=new Uint8Array(10);amt[0]=12;new DataView(amt.buffer).setBigUint64(1,88888n*1000000000n,true);amt[9]=9;
+  tx.add(new TransactionInstruction({programId:TOKEN,keys:[
+    {pubkey:fromAta,isSigner:false,isWritable:true},{pubkey:mint,isSigner:false,isWritable:false},
+    {pubkey:toAta,isSigner:false,isWritable:true},{pubkey:owner,isSigner:true,isWritable:false}],data:amt}));
+  tx.add(new TransactionInstruction({programId:MEMO_PROG,keys:[{pubkey:owner,isSigner:true,isWritable:false}],data:new TextEncoder().encode("GMEMO:prediction-flow+refer30")}));
+  return tx;
+}
+async function checkAll(){
+  mintBtn.disabled=true;
+  var bal=await rpcCall(function(c){return c.getBalance(new w3.PublicKey(OWNER));});
+  if(bal<2000000){setStep(2,"bad","SOL 餘額不足："+(bal/1e9)+" SOL");setMsg("餘額不足，已擋下，不會送出。","err");return;}
+  var mint=new w3.PublicKey("7CKWFKcYvmT7iLNp5H8NRSQaXo2gbV67UpVQgSvsvznN");
+  var recip=new w3.PublicKey("u1RpUkFkJocnw8U9tvD2ivygnSPfUXJHJK1i1wFSnsL");
+  var accts=await rpcCall(function(c){return c.getTokenAccountsByOwner(recip,{mint:mint});}).catch(function(){return null;});
+  if(accts&&accts.value.length>0){setStep(2,"bad","收款人已有 GMEMO 帳戶，可能已領過");setMsg("防重送擋下：收款人已有帳戶，先截圖回報，不要重按。","err");return;}
+  setStep(2,"done","帳戶正確、餘額 "+(bal/1e9).toFixed(4)+" SOL、收款人未領過 ✓");
+  setStep(3,"","模擬中…");
+  var tx=buildTx(new w3.PublicKey(OWNER));
+  tx.feePayer=new w3.PublicKey(OWNER);
+  tx.recentBlockhash=(await rpcCall(function(c){return c.getLatestBlockhash();})).blockhash;
+  var sim=await rpcCall(function(c){return c.simulateTransaction(tx,undefined,false);});
+  if(sim.value.err){setStep(3,"bad","模擬失敗，先不要簽，截圖回報");setMsg("模擬失敗："+JSON.stringify(sim.value.err)+"。已擋下，不會送出。","err");return;}
+  prepared={};
+  setStep(3,"done","模擬成功 ✓");
+  mintBtn.disabled=false;
+  setMsg("全部檢查通過。按「確認送出」，錢包跳出來核對 88,888 GMEMO、花費約 0.00075 SOL，再按確認就完成。","ok");
+}
+function setConnectDisabled(v){connectBaseBtn.disabled=v;connectOtherBtn.disabled=v;}
+function isCancel(e){return e&&(e.code===4001||/reject|cancel|denied|user.*(reject|cancel)/i.test(String(e.message||e)));}
+function pickStandardWallet(preferBase){
+  var list=standardWallets().filter(isSolanaWallet);
+  if(preferBase)list=list.filter(isBaseWallet);
+  else list=list.filter(function(w){return !isBaseWallet(w);});
+  list.sort(function(a,b){
+    var ao=(a.accounts||[]).some(function(x){return x.address===OWNER;})?0:1;
+    var bo=(b.accounts||[]).some(function(x){return x.address===OWNER;})?0:1;
+    return ao-bo;
+  });
+  return list[0]||null;
+}
+async function waitStandardWallet(preferBase,ms){
+  var end=Date.now()+ms;
+  while(Date.now()<end){
+    var w=pickStandardWallet(preferBase);
+    if(w)return w;
+    await sleep(250);
+  }
+  return pickStandardWallet(preferBase);
+}
+async function connectStandard(wallet,routeName){
+  var feature=wallet.features["standard:connect"];
+  var result=await withTimeout(feature.connect(),180000,"錢包 3 分鐘沒回應。請看 Base App 有沒有待確認視窗；沒有的話截圖診斷欄回報，不要連續重按");
+  var accounts=(result&&result.accounts)||wallet.accounts||[];
+  standardWallet=wallet;
+  standardAccount=accounts.find(function(a){return a.address===OWNER;})||accounts[0]||null;
+  provider=null;
+  account=standardAccount&&standardAccount.address;
+  route=routeName+"（"+wallet.name+"）";
+  if(!account)throw new Error(wallet.name+" 沒有回傳 Solana 帳戶");
+}
+async function connectLegacy(routeName){
+  provider=findProvider();
+  if(!provider)return false;
+  var resp=await withTimeout(provider.connect(),60000,"錢包 60 秒沒回應，請看有沒有待確認視窗");
+  var pk=(resp&&resp.publicKey)||provider.publicKey;
+  standardWallet=null;standardAccount=null;
+  account=pk&&pk.toString();
+  route=routeName;
+  if(!account)throw new Error("錢包沒有回傳帳戶");
+  return true;
+}
+async function afterConnect(){
+  if(account!==OWNER){
+    setStep(1,"bad","連到的不是你的 Solana 收款錢包："+account);
+    setMsg("帳戶不對（需要 9Esv…Qe2e3）。請在 Base App 切到有 0.116 SOL 的那個帳戶／錢包再連。已擋下，不會送出。","err");
+    return;
+  }
+  setStep(1,"done","已連接（"+route+"）："+account);
+  await checkAll();
+}
+connectBaseBtn.onclick=async function(){
+  setConnectDisabled(true);
+  try{
+    await withTimeout(web3Promise,30000,"Solana 工具載入逾時，請重新整理");
+    setMsg("開啟 Base App 連接… 用同一個 Base App 帳號登入；若出現選項，選 Coinbase Wallet／Base App，不要選 Smart Wallet。");
+    await withTimeout(coinbasePromise,30000,"Base SDK 載入逾時，請重新整理").catch(function(){return null;});
+    var wallet=await waitStandardWallet(true,5000);
+    if(!wallet&&coinbaseSdk){
+      // Newer SDK builds expose a unified connect that establishes the
+      // EVM + Solana session; older builds register the Wallet Standard
+      // wallet on creation (handled above). Feature-detect, never guess.
+      if(coinbaseSdk.solana&&typeof coinbaseSdk.solana.connect==="function"){
+        await withTimeout(coinbaseSdk.solana.connect(),180000,"Base App 3 分鐘沒回應，請截圖診斷欄回報");
+        wallet=await waitStandardWallet(true,5000);
+      }else if(typeof coinbaseSdk.connect==="function"){
+        await withTimeout(coinbaseSdk.connect(),180000,"Base App 3 分鐘沒回應，請截圖診斷欄回報");
+        wallet=await waitStandardWallet(true,5000);
+      }
+    }
+    if(!wallet){
+      setMsg("Base App 的 Solana 錢包還沒出現在這頁（看下方診斷欄 Solana 錢包名單）。請確認用手機一般瀏覽器開這頁再按一次；或在 Base App 探索／瀏覽器手動輸入這頁網址再按。先截圖診斷欄回報，不要連續重按。","err");
+      return;
+    }
+    await connectStandard(wallet,"Base App");
+    await afterConnect();
+  }catch(e){
+    if(isCancel(e))setMsg("你取消了連接，沒送出任何東西。可以再按一次。","err");
+    else setMsg("Base App 連接失敗："+((e&&e.message)||e)+"。先截圖（含診斷欄）回報，不要連續重按。","err");
+  }finally{setConnectDisabled(false);renderDiag();}
+};
+connectOtherBtn.onclick=async function(){
+  setConnectDisabled(true);
+  try{
+    await withTimeout(web3Promise,30000,"Solana 工具載入逾時，請重新整理");
+    await walletStandardPromise.catch(function(){return null;});
+    var wallet=await waitStandardWallet(false,2000);
+    if(wallet)await connectStandard(wallet,"其他 Solana 錢包");
+    else if(!(await connectLegacy("其他 Solana 錢包"))){
+      setMsg("這個瀏覽器沒有其他 Solana 錢包。你的錢包在 Base App，請改按上方 Base App 按鈕。","err");
+      return;
+    }
+    await afterConnect();
+  }catch(e){
+    if(isCancel(e))setMsg("你取消了連接，沒送出任何東西。可以再按一次。","err");
+    else setMsg("連接失敗："+((e&&e.message)||e)+"。先截圖（含診斷欄）回報，不要連續重按。","err");
+  }finally{setConnectDisabled(false);renderDiag();}
+};
+function base58Encode(bytes){
+  var alphabet="123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+  var digits=[0];
+  for(var i=0;i<bytes.length;i++){
+    var carry=bytes[i];
+    for(var j=0;j<digits.length;j++){carry+=digits[j]<<8;digits[j]=carry%58;carry=(carry/58)|0;}
+    while(carry){digits.push(carry%58);carry=(carry/58)|0;}
+  }
+  var out="";
+  for(var k=0;k<bytes.length&&bytes[k]===0;k++)out+="1";
+  for(var m=digits.length-1;m>=0;m--)out+=alphabet[digits[m]];
+  return out;
+}
+function bytesEqual(a,b){
+  if(!a||!b||a.length!==b.length)return false;
+  for(var i=0;i<a.length;i++)if(a[i]!==b[i])return false;
+  return true;
+}
+async function signAndBroadcast(conn,tx){
+  var message=tx.serializeMessage();
+  var raw=tx.serialize({requireAllSignatures:false,verifySignatures:false});
+  if(standardWallet){
+    var signFeature=standardWallet.features["solana:signTransaction"];
+    if(signFeature&&typeof signFeature.signTransaction==="function"){
+      var signed=await signFeature.signTransaction({account:standardAccount,transaction:raw,chain:"solana:mainnet"});
+      var first=Array.isArray(signed)?signed[0]:signed;
+      var signedBytes=first&&(first.signedTransaction||first.transaction||first);
+      if(!(signedBytes instanceof Uint8Array))throw new Error("錢包沒有回傳已簽名交易");
+      var signedTx=w3.Transaction.from(signedBytes);
+      if(!bytesEqual(signedTx.serializeMessage(),message))throw new Error("錢包改了交易內容，已擋下不送出。截圖回報");
+      if(!signedTx.verifySignatures())throw new Error("簽名驗證不過，已擋下不送出。截圖回報");
+      return await rpcCall(function(c){return c.sendRawTransaction(signedBytes,{skipPreflight:false,preflightCommitment:"confirmed",maxRetries:3});});
+    }
+    var sendFeature=standardWallet.features["solana:signAndSendTransaction"];
+    if(sendFeature&&typeof sendFeature.signAndSendTransaction==="function"){
+      var sentResult=await sendFeature.signAndSendTransaction({account:standardAccount,transaction:raw,chain:"solana:mainnet",options:{preflightCommitment:"confirmed"}});
+      var sentFirst=Array.isArray(sentResult)?sentResult[0]:sentResult;
+      var sig=sentFirst&&(sentFirst.signature||sentFirst);
+      return sig instanceof Uint8Array?base58Encode(sig):String(sig);
+    }
+    throw new Error("這個錢包不支援 Solana 交易簽名");
+  }
+  if(provider&&typeof provider.signTransaction==="function"){
+    var legacySigned=await provider.signTransaction(tx);
+    if(!bytesEqual(legacySigned.serializeMessage(),message))throw new Error("錢包改了交易內容，已擋下不送出。截圖回報");
+    if(!legacySigned.verifySignatures())throw new Error("簽名驗證不過，已擋下不送出。截圖回報");
+    return await rpcCall(function(c){return c.sendRawTransaction(legacySigned.serialize(),{skipPreflight:false,preflightCommitment:"confirmed",maxRetries:3});});
+  }
+  if(provider&&typeof provider.signAndSendTransaction==="function"){
+    var legacyResult=await provider.signAndSendTransaction(tx);
+    return (legacyResult&&legacyResult.signature)||legacyResult;
+  }
+  throw new Error("錢包連接已失效，請重新連接");
+}
+mintBtn.onclick=async function(){
+  if(sent)return;
+  mintBtn.disabled=true;setConnectDisabled(true);
+  try{
+    var tx=buildTx(new w3.PublicKey(OWNER));
+    tx.feePayer=new w3.PublicKey(OWNER);
+    tx.recentBlockhash=(await rpcCall(function(c){return c.getLatestBlockhash();})).blockhash;
+    setMsg("錢包跳出來請核對：送 88,888 GMEMO、花費約 0.00075 SOL，然後按確認。");
+    var sig=await signAndBroadcast(null,tx);
+    sent=true;
+    msg.className="ok";
+    msg.innerHTML="已送出！交易：<a href='https://solscan.io/tx/"+sig+"' target='_blank' rel='noopener'>"+sig+"</a><br>等確認中，不要重按…";
+    for(var i=0;i<40;i++){
+      await new Promise(function(r){setTimeout(r,3000)});
+      var st=await rpcCall(function(c){return c.getSignatureStatuses([sig]);}).catch(function(){return null});
+      var v=st&&st.value&&st.value[0];
+      if(v&&(v.confirmationStatus==="confirmed"||v.confirmationStatus==="finalized")){
+        if(v.err){msg.className="err";msg.innerHTML="交易失敗："+JSON.stringify(v.err)+"<br>截圖回報，不要自己重試。";}
+        else msg.innerHTML="🎉 空投成功！88,888 GMEMO 已送到收款人。<br>交易：<a href='https://solscan.io/tx/"+sig+"' target='_blank' rel='noopener'>"+sig+"</a><br>截圖回報，我來驗證。不要再按。";
+        return;
+      }
+    }
+    msg.innerHTML="已送出但還沒等到確認。<br>交易：<a href='https://solscan.io/tx/"+sig+"' target='_blank' rel='noopener'>"+sig+"</a><br>截圖回報，我來查。不要重按。";
+  }catch(e){
+    if(isCancel(e)){setMsg("你取消了，沒送出。可以再按一次確認送出。","err");mintBtn.disabled=false;}
+    else setMsg("送出失敗："+((e&&e.message)||e)+"。先截圖回報，不要連續重按。","err");
+  }finally{setConnectDisabled(false);renderDiag();}
+};
+</script></body></html>
+`;
+
 const STATUS_HTML = `<!doctype html><html lang="zh-Hant"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>GroundMemo 狀態</title>
 <style>body{font-family:system-ui;background:#0b1020;color:#e8ecf8;margin:0;padding:24px}main{max-width:720px;margin:auto}
@@ -11327,6 +11894,12 @@ async function handleRequest(request, env, ctx) {
     }
     if (path === "/airdrop-88888") {
       return new Response(AIRDROP88888_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
+    }
+    if (path === "/airdrop-batch-base") {
+      return new Response(AIRDROP_BATCH_BASE_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
+    }
+    if (path === "/airdrop-batch-solana") {
+      return new Response(AIRDROP_BATCH_SOLANA_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
     }
     if (path === "/airdrop") {
       return new Response(AIRDROP_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
