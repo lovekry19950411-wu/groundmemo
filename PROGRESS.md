@@ -782,3 +782,10 @@
 - 實作 kind=airdrop_check US$0.01 六軌（shops 33/tools 38）＋/airdrop-radar 雙語頁（篩選＋本地記帳）。test-airdrop-radar.mjs 全過（free 200、402 五 EVM 軌 10000 本機、Solana 軌待線上 feePayer、假簽名不結算、MCP 38、earn_compare 回歸）。備份 .scratch/worker-0.23.0-backup.js。
 - 部署完成 0.24.0（D1 分段 staging:airdrop240 chunk0-5＋final，使用者逐卡核准，sha256 d8daaac6…9b30、put_success true、secrets 六個全保留、staging 已清）：線上 /api/status 0.24.0/33 店/38 工具；免費掃描 200（Base 42 家符合、前五 CIAN Yield Layer 等、sources 雙 ok）；付費未付 402 六軌皆 10000；假簽名 402 不結算；/airdrop-radar 200；llms 含雷達；workflow 免費 200 回歸正常。未自付結算、未花錢。
 - 誠實狀態：尚無人付費使用 airdrop_check；付費完整版（錢包活動配對/記帳 ROI）線上未真付驗證（本機免費/402/假簽名驗證）；候選品質取決於 DefiLlama 無幣清單（多為 yield/dex 協議），資格與到期日無公開來源、誠實標 unknown/null，不宣稱能查可領金額。
+
+## 2026-12-27 Base GMEMO metadata 修復一鍵頁（0.24.1）
+- 使用者發現 Base 代幣圖片/說明都沒有。鏈上實查 contractURI() 為空字串；updateContractURI(string) 從管理員模擬成功、陌生地址 revert 缺 METADATA_ROLE，編碼驗證正確。
+- metadata JSON 推上 GitHub Pages（commit a2d9f1e65b4c2b7abee34c7d5f7c674b26230b7b）：https://lovekry19950411-wu.github.io/groundmemo/gmemo-base-metadata.json 實查 200，logo-1024.png 200。
+- 一鍵頁 /gmemo-metadata 上線（照 grant 配方 Connect to Base smartWalletOnly＋EIP-6963 備援＋診斷欄＋帳戶必須管理員＋已寫過就擋＋模擬成功才開放＋一次確認），源檔 gmemo-metadata-page.html。空投雷達 0.24.0 先部署落地後才接本頁，無衝突。
+- 部署 D1 分段 staging:gmemo241 chunk0-5＋final（使用者逐卡核准），sha256 af204599…2ce4b4、put_success true、secrets 六個全保留、D1 綁定保留、staging 已清。線上驗證：/api/status 0.24.1/33 店/38 工具；/gmemo-metadata 200 且與本機檔逐字相同；/airdrop-radar 200 不受影響。
+- 尚未簽名：等使用者開頁連錢包按一次確認，寫完錢包/瀏覽器需重新抓 metadata 才顯示圖片，代理未代簽。

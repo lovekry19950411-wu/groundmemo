@@ -58,7 +58,7 @@ const BRIDGE_USDC = { base: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", solana
 // that is accounting, not asset backing, and must never be sold as backing.
 const GMEMO_SOL_MINT = "7CKWFKcYvmT7iLNp5H8NRSQaXo2gbV67UpVQgSvsvznN";
 const SOL_ADDR_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
-const WORKER_VERSION = "0.24.0";
+const WORKER_VERSION = "0.24.2";
 const PRICE_USD = "0.05";
 
 // x402 v2 / Base mainnet USDC
@@ -834,7 +834,7 @@ function paymentRequired(resourceUrl, error, kind, solFeePayer = null) {
       credits_cost_this_call: creditCost(kind),
       credits_total: FREE_CREDIT_TOTAL, eligible_kinds: [...FREE_CREDIT_KINDS],
       check_remaining: ORIGIN + "/api/gmemo/check?address=<your wallet>",
-      opt_in_airdrop: ORIGIN + "/airdrop",
+      opt_in_airdrop: ORIGIN + "/airdrop", airdrop_radar: ORIGIN + "/airdrop-radar",
     } } : {}),
     extensions: { bazaar, "builder-code": builderCodeExtension(), "payment-identifier": paymentIdentifierExtension() },
   };
@@ -7284,6 +7284,8 @@ async function launchPreflightCheckData(input, env, wantFull) {
       note: "After launch, POST {chain, token, symbol, name, registrant} to register the official address. Registrant is verified on-chain (B20 DEFAULT_ADMIN/owner or Solana mint authority); memo checks then flag same-symbol tokens at other addresses as possible impersonators." },
     { step: "contract_check", url: ORIGIN + "/api/contract/check?address=<launched_token>",
       note: "After launch (Base), verify powers/roles/proxy/honeypot signals the way buyers will see them." },
+    { step: "airdrop_radar", url: ORIGIN + "/airdrop-radar", endpoint: "GET /api/airdrop/check?chain=base",
+      note: "Same window: scan tokenless protocols and claim-safety red flags, and plan your own opt-in airdrop distribution with a cost/reward ledger. No auto-claim, no return promised." },
   ];
   const free = { service: "groundmemo", check: "launch_preflight", tier: "free", ...fields,
     top_red_flags: flags.slice(0, 3), red_flag_count: flags.length,
@@ -7757,6 +7759,7 @@ async function airdropCheckData(input, env, full) {
       { action: "open_radar_page", url: ORIGIN + "/airdrop-radar", why: "Free human page: filter candidates, wallet activity, local cost/reward ledger." },
       { action: "check_contract_before_claim", endpoint: "GET /api/contract/check?address=<claim_contract>", why: "Before interacting with any claim contract, check verification/owner/powers." },
       { action: "check_counterparty_before_transfer", endpoint: "GET /api/counterparty/check?address=<address>", why: "Before sending anything to a claim-related address." },
+      { action: "launch_your_own_token_safely", url: ORIGIN + "/launch", endpoint: "GET /api/launch/preflight/check?name=<token_name>&symbol=<SYM>&chain=base", why: "Same window: preflight a launch (impersonation/powers/allocation) before the one-click launch page, then register the official address against fakes." },
     ] };
   const free = { ...common, tier: "free",
     candidates: candidates.slice(0, 5),
@@ -8511,7 +8514,7 @@ function wellKnownX402() {
     mcp: ORIGIN + "/mcp",
     agentRegistration: ORIGIN + "/.well-known/agent-registration.json",
     ownershipProofs: [],
-    resources: [ORIGIN + "/api/memo/full/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", ORIGIN + "/api/base/memo/full/" + X402_ASSET, ORIGIN + "/api/seller/check/full?url=" + encodeURIComponent(ORIGIN + "/api/memo/full/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"), ORIGIN + "/api/package/check/full?ecosystem=npm&name=lodash", ORIGIN + "/api/earn/check/full?asset=USDC", ORIGIN + "/api/sign/check/full?payload=" + encodeURIComponent(BufferishB64({domain:{name:"USD Coin",version:"2",chainId:8453,verifyingContract:X402_ASSET},primaryType:"Permit",types:{},message:{owner:PAY_TO,spender:PERMIT2,value:"1000000",nonce:0,deadline:4102444800}})), ORIGIN + "/api/simulate/check/full?to=" + X402_ASSET + "&data=0x095ea7b3" + "0".repeat(128), ORIGIN + "/api/allowance/check/full?owner=" + PAY_TO + "&spender=" + PERMIT2, ORIGIN + "/api/portfolio/check/full?address=" + PAY_TO, ORIGIN + "/api/rebalance/check/full?holdings=USDC:600,WETH:400&targets=USDC:50,WETH:50", ORIGIN + "/api/guardrail/check/full?amount_usd=50&single_limit_usd=100&daily_limit_usd=200&daily_spent_usd=0", ORIGIN + "/api/quote/check/full?token_in=" + X402_ASSET + "&token_out=0x4200000000000000000000000000000000000006&amount_in=100", ORIGIN + "/api/tx/check/full?hash=0x46f3b6376556c686708e624958747bc4ca4393d74a3fa15a056dd92710b3aa8d", ORIGIN + "/api/bundle/check/full?address=" + PAY_TO + "&spender=" + PERMIT2 + "&amount_usd=50&single_limit_usd=100&daily_limit_usd=200", ORIGIN + "/api/momentum/check/full?token=0x4200000000000000000000000000000000000006", ORIGIN + "/api/dca/check/full?amount_usd=1200&periods=12&interval_days=7", ORIGIN + "/api/briefing/check/full?address=" + PAY_TO, ORIGIN + "/api/watchlist/check/full?tokens=" + X402_ASSET + ",0x4200000000000000000000000000000000000006", ORIGIN + "/api/gas/check/full?gas_units=150000", ORIGIN + "/api/contract/check/full?address=" + X402_ASSET, ORIGIN + "/api/counterparty/check/full?address=" + PAY_TO, ORIGIN + "/api/rewards/check/full?address=" + PAY_TO, ORIGIN + "/api/price/check/full?token=0x4200000000000000000000000000000000000006", ORIGIN + "/api/weather/check/full?city=Taipei", ORIGIN + "/api/prediction/check/full?q=bitcoin", ORIGIN + "/api/prediction/move/check/full?q=bitcoin", ORIGIN + "/api/prediction/liquidity/check/full?q=bitcoin&amount_usd=100", ORIGIN + "/api/prediction/size/check/full?probability=0.6&price=0.5&bankroll_usd=1000&max_loss_pct=2", ORIGIN + "/api/prediction/workflow/check/full?q=bitcoin&amount_usd=100&probability=0.6&bankroll_usd=1000", ORIGIN + "/api/prediction/monitor/check/full?q=bitcoin&entry_price=0.5&position_usd=100", ORIGIN + "/api/earn/compare/check/full?asset=USDC&amount_usd=10000&chain=base", ORIGIN + "/api/grant/check/full?admin=" + PAY_TO + "&token=" + GMEMO_TOKEN + "&agent=0xF353ec94fA1d54B87df14D4F6b8767fD7Ae1D762&role=MINT_ROLE", ORIGIN + "/api/launch/preflight/check/full?name=Example%20Token&symbol=EXTK&chain=base&supply=1000000000&decimals=18"],
+    resources: [ORIGIN + "/api/memo/full/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", ORIGIN + "/api/base/memo/full/" + X402_ASSET, ORIGIN + "/api/seller/check/full?url=" + encodeURIComponent(ORIGIN + "/api/memo/full/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"), ORIGIN + "/api/package/check/full?ecosystem=npm&name=lodash", ORIGIN + "/api/earn/check/full?asset=USDC", ORIGIN + "/api/sign/check/full?payload=" + encodeURIComponent(BufferishB64({domain:{name:"USD Coin",version:"2",chainId:8453,verifyingContract:X402_ASSET},primaryType:"Permit",types:{},message:{owner:PAY_TO,spender:PERMIT2,value:"1000000",nonce:0,deadline:4102444800}})), ORIGIN + "/api/simulate/check/full?to=" + X402_ASSET + "&data=0x095ea7b3" + "0".repeat(128), ORIGIN + "/api/allowance/check/full?owner=" + PAY_TO + "&spender=" + PERMIT2, ORIGIN + "/api/portfolio/check/full?address=" + PAY_TO, ORIGIN + "/api/rebalance/check/full?holdings=USDC:600,WETH:400&targets=USDC:50,WETH:50", ORIGIN + "/api/guardrail/check/full?amount_usd=50&single_limit_usd=100&daily_limit_usd=200&daily_spent_usd=0", ORIGIN + "/api/quote/check/full?token_in=" + X402_ASSET + "&token_out=0x4200000000000000000000000000000000000006&amount_in=100", ORIGIN + "/api/tx/check/full?hash=0x46f3b6376556c686708e624958747bc4ca4393d74a3fa15a056dd92710b3aa8d", ORIGIN + "/api/bundle/check/full?address=" + PAY_TO + "&spender=" + PERMIT2 + "&amount_usd=50&single_limit_usd=100&daily_limit_usd=200", ORIGIN + "/api/momentum/check/full?token=0x4200000000000000000000000000000000000006", ORIGIN + "/api/dca/check/full?amount_usd=1200&periods=12&interval_days=7", ORIGIN + "/api/briefing/check/full?address=" + PAY_TO, ORIGIN + "/api/watchlist/check/full?tokens=" + X402_ASSET + ",0x4200000000000000000000000000000000000006", ORIGIN + "/api/gas/check/full?gas_units=150000", ORIGIN + "/api/contract/check/full?address=" + X402_ASSET, ORIGIN + "/api/counterparty/check/full?address=" + PAY_TO, ORIGIN + "/api/rewards/check/full?address=" + PAY_TO, ORIGIN + "/api/price/check/full?token=0x4200000000000000000000000000000000000006", ORIGIN + "/api/weather/check/full?city=Taipei", ORIGIN + "/api/prediction/check/full?q=bitcoin", ORIGIN + "/api/prediction/move/check/full?q=bitcoin", ORIGIN + "/api/prediction/liquidity/check/full?q=bitcoin&amount_usd=100", ORIGIN + "/api/prediction/size/check/full?probability=0.6&price=0.5&bankroll_usd=1000&max_loss_pct=2", ORIGIN + "/api/prediction/workflow/check/full?q=bitcoin&amount_usd=100&probability=0.6&bankroll_usd=1000", ORIGIN + "/api/prediction/monitor/check/full?q=bitcoin&entry_price=0.5&position_usd=100", ORIGIN + "/api/earn/compare/check/full?asset=USDC&amount_usd=10000&chain=base", ORIGIN + "/api/grant/check/full?admin=" + PAY_TO + "&token=" + GMEMO_TOKEN + "&agent=0xF353ec94fA1d54B87df14D4F6b8767fD7Ae1D762&role=MINT_ROLE", ORIGIN + "/api/launch/preflight/check/full?name=Example%20Token&symbol=EXTK&chain=base&supply=1000000000&decimals=18", ORIGIN + "/api/airdrop/check/full?chain=base"],
     endpoints: [
       { method: "GET", path: "/api/memo/{mint}", price: "free", description: "Risk score + top 3 red flags" },
       { method: "GET", path: "/api/memo/full/{mint}", price: "0.05", currency: "USD", protocol: "x402", network: X402_NETWORK, asset: X402_ASSET, payTo: PAY_TO, description: "Full Solana due-diligence memo" },
@@ -8573,6 +8576,12 @@ function wellKnownX402() {
       { method: "GET", path: "/api/prediction/monitor/check/full?slug=<market_slug>&entry_price=0.5&position_usd=100", price: "0.005", currency: "USD", protocol: "x402", network: X402_NETWORK, asset: X402_ASSET, payTo: PAY_TO, description: PREDICTION_MONITOR_RESOURCE_DESCRIPTION },
       { method: "GET", path: "/api/grant/check?admin=<wallet>&token=<base_token>&agent=<wallet>", price: "free", description: "Use this when a beginner smart wallet cannot sign a role grant: smart-account vs EOA admin, role holders, verdict" },
       { method: "GET", path: "/api/grant/check/full?admin=<wallet>&token=<base_token>&agent=<wallet>", price: "0.01", currency: "USD", protocol: "x402", network: X402_NETWORK, asset: X402_ASSET, payTo: PAY_TO, description: GRANT_RESOURCE_DESCRIPTION },
+      { method: "GET", path: "/api/earn/compare/check?asset=USDC&amount_usd=10000&chain=base", price: "free", description: "Deposit compare across lending platforms, ranking never by referral fee" },
+      { method: "GET", path: "/api/earn/compare/check/full?asset=USDC&amount_usd=10000&chain=base", price: "0.01", currency: "USD", protocol: "x402", network: X402_NETWORK, asset: X402_ASSET, payTo: PAY_TO, description: "Full deposit compare + one-call routing, disclosed 10 bps" },
+      { method: "GET", path: "/api/launch/preflight/check?name=<token_name>&symbol=<SYM>&chain=base", price: "free", description: "Launch preflight: impersonation, powers, allocation; one-click page /launch" },
+      { method: "GET", path: "/api/launch/preflight/check/full?name=<token_name>&symbol=<SYM>&chain=base", price: "0.01", currency: "USD", protocol: "x402", network: X402_NETWORK, asset: X402_ASSET, payTo: PAY_TO, description: LAUNCH_RESOURCE_DESCRIPTION },
+      { method: "GET", path: "/api/airdrop/check?chain=base", price: "free", description: "Airdrop opportunity scan: tokenless protocols by TVL, guides, claim-safety flags; human page /airdrop-radar" },
+      { method: "GET", path: "/api/airdrop/check/full?chain=base", price: "0.01", currency: "USD", protocol: "x402", network: X402_NETWORK, asset: X402_ASSET, payTo: PAY_TO, description: AIRDROP_RESOURCE_DESCRIPTION },
     ],
     contact: { github: "https://github.com/lovekry19950411-wu/groundmemo", x: "https://x.com/OpenBotHQ" },
   };
@@ -10961,6 +10970,210 @@ grantBtn.onclick=async function(){
 </script></body></html>
 `;
 
+const GMEMO_METADATA_HTML = `<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>更新 GMEMO 圖片與說明 — GroundMemo</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#eef1ff;font-family:-apple-system,system-ui,"Segoe UI","PingFang TC","Microsoft JhengHei",sans-serif;background:radial-gradient(900px 600px at 82% -10%,rgba(37,72,190,.55),transparent 60%),linear-gradient(180deg,#08102a,#03050e);min-height:100vh}
+.wrap{max-width:560px;margin:0 auto;padding:28px 18px 60px}
+.brand{letter-spacing:.22em;font-size:11px;color:#aebadd;text-align:center}
+h1{font-family:Georgia,"Songti TC",serif;font-weight:500;font-size:34px;text-align:center;margin:18px 0 6px}
+.sub{text-align:center;color:#b9c4e4;font-size:14px;line-height:1.9;margin:0 0 22px}
+.card{background:linear-gradient(180deg,#fdfdff,#f3f5fb);color:#141a2e;border-radius:26px;padding:24px 22px;box-shadow:0 24px 54px rgba(0,0,12,.58)}
+.row{display:flex;justify-content:space-between;gap:14px;padding:10px 0;border-top:1px solid #e3e8f4;font-size:14px}
+.row:first-child{border-top:0}.k{color:#7a84a3;flex:0 0 auto}.v{font-weight:700;text-align:right;word-break:break-all}
+.mono{font-family:ui-monospace,Menlo,monospace;font-size:12px;font-weight:600}
+.warn{border-left:3px solid #e8a13a;background:#fdf6e9;border-radius:12px;padding:12px 14px;margin:16px 0;font-size:13.5px;line-height:1.8;color:#333}
+button{width:100%;padding:16px;border:0;border-radius:999px;background:linear-gradient(180deg,#1d2c63,#111c47);color:#fff;font-size:16px;font-weight:700;letter-spacing:.06em;margin-top:14px;cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.secondary{background:#fff;color:#1d2c63;border:2px solid #1d2c63}
+#diag{margin:12px 2px 0;padding:10px 12px;border-radius:12px;background:#f4f6fc;color:#55608a;font-size:12px;line-height:1.8;word-break:break-all;font-family:ui-monospace,Menlo,monospace}
+#msg{margin:16px 2px 0;padding:13px 15px;border-radius:14px;background:#eef3ff;color:#2b3a6e;font-size:14px;line-height:1.8;word-break:break-all}
+#msg.err{background:#fdf0f0;color:#8c2b2b}#msg.ok{background:#e9f7ef;color:#14663f}
+.step{display:flex;gap:10px;align-items:flex-start;margin:10px 0;font-size:14px;line-height:1.7;color:#333}
+.dot{flex:0 0 22px;height:22px;border-radius:50%;background:#e8ecf8;color:#2b3a6e;display:grid;place-items:center;font-size:12px;font-weight:800}
+.dot.done{background:#0a8a5f;color:#fff}.dot.bad{background:#e05252;color:#fff}
+a{color:#2456c9}footer{color:#8b97bd;font-size:12px;line-height:1.9;text-align:center;margin-top:26px}
+.logo{display:block;width:96px;height:96px;border-radius:24px;margin:4px auto 14px}
+</style></head><body><div class="wrap">
+<div class="brand">GROUNDMEMO</div>
+<h1>更新代幣圖片與說明</h1>
+<p class="sub">Base GMEMO 現在鏈上沒有圖片和說明（contractURI 是空的）。<br>這頁把官方 metadata 網址寫進代幣合約，你確認一次就好。我們不碰你的私鑰。</p>
+<div class="card">
+<img class="logo" src="https://lovekry19950411-wu.github.io/groundmemo/logo-1024.png" alt="GMEMO logo">
+<div class="row"><span class="k">動作</span><span class="v">updateContractURI（寫入 metadata 網址）</span></div>
+<div class="row"><span class="k">寫入的網址</span><span class="v mono">https://lovekry19950411-wu.github.io/groundmemo/gmemo-base-metadata.json</span></div>
+<div class="row"><span class="k">內容</span><span class="v">名稱、說明、logo、官網/X/TG/GitHub 連結</span></div>
+<div class="row"><span class="k">你的管理員地址</span><span class="v mono">0xc97785f7eeabaffde32436842ad4824cb4141f8b</span></div>
+<div class="row"><span class="k">代幣地址</span><span class="v mono">0xb200000000000000000000d4ed7f7c4ee59f9b7d</span></div>
+<div class="row"><span class="k">網路 / 花費</span><span class="v">Base / 0 ETH＋幾分錢 gas</span></div>
+<div class="warn">只按一次。這只是把圖片說明網址寫進合約，不鑄幣、不轉幣、不改供應量。寫完之後錢包和瀏覽器要等它們重新抓 metadata，圖片不會立刻出現。代幣目前沒流動性池，不承諾收益。</div>
+<div class="step"><span class="dot" id="d1">1</span><span id="s1">連接錢包（Connect to Base）</span></div>
+<div class="step"><span class="dot" id="d2">2</span><span id="s2">檢查帳戶是管理員、網路是 Base、還沒寫過</span></div>
+<div class="step"><span class="dot" id="d3">3</span><span id="s3">先模擬一次，確定會成功才開放按鈕</span></div>
+<button id="connectBaseBtn" type="button">Connect to Base（官方連接）</button>
+<button id="connectInjectedBtn" type="button" class="secondary">用 App 內錢包連接</button>
+<button id="updateBtn" type="button" disabled>確認更新圖片與說明</button>
+<div id="msg">載入官方 SDK 中… 載入好會顯示在下方診斷欄。</div>
+<div id="diag">診斷：準備中…</div>
+</div>
+<footer>建議：用手機一般瀏覽器開這頁，按 Connect to Base，用你 Base App 同一個 passkey 登入。<br>交易送到 GMEMO 代幣合約（0xb200…9b7d），value 0。錢包若跳危險警告，先停下截圖，不要硬簽。</footer>
+</div>
+<script>
+var ADMIN="0xc97785f7eeabaffde32436842ad4824cb4141f8b";
+var TOKEN="0xb200000000000000000000d4ed7f7c4ee59f9b7d";
+var URI="https://lovekry19950411-wu.github.io/groundmemo/gmemo-base-metadata.json";
+// updateContractURI(string) with URI above; encoding simulated OK from admin 2026-12-27.
+var DATA="0x7e5b1e240000000000000000000000000000000000000000000000000000000000000020000000000000000000000000000000000000000000000000000000000000004868747470733a2f2f6c6f76656b727931393935303431312d77752e6769746875622e696f2f67726f756e646d656d6f2f676d656d6f2d626173652d6d657461646174612e6a736f6e000000000000000000000000000000000000000000000000";
+var CONTRACT_URI="0xe8a3d485";
+var provider=null,account=null,route="未連接",sdkState="載入中";
+var msg=document.getElementById("msg"),diag=document.getElementById("diag");
+var connectBaseBtn=document.getElementById("connectBaseBtn"),connectInjectedBtn=document.getElementById("connectInjectedBtn"),updateBtn=document.getElementById("updateBtn");
+function setMsg(t,cls){msg.className=cls||"";msg.textContent=t;renderDiag();}
+function setStep(n,state,text){var d=document.getElementById("d"+n);d.className="dot"+(state?" "+state:"");d.textContent=state==="done"?"✓":String(n);if(text)document.getElementById("s"+n).textContent=text;}
+function renderDiag(){
+  var inj=window.ethereum?("有"+(window.ethereum.isCoinbaseWallet?"（Coinbase）":"")):"無";
+  diag.textContent="診斷｜SDK："+sdkState+"｜App內錢包："+inj+"｜路線："+route+"｜帳戶："+(account||"未連接")+"｜需要：0xc977…f8b";
+}
+function withTimeout(p,ms,t){return Promise.race([p,new Promise(function(_,rej){setTimeout(function(){rej(new Error(t))},ms)})]);}
+async function rpcCall(method,params){
+  var r=await fetch("https://mainnet.base.org",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:1,method:method,params:params})});
+  var j=await r.json();
+  if(j.error)throw new Error(j.error.message||JSON.stringify(j.error));
+  return j.result;
+}
+function decodeString(hex){
+  try{
+    var h=hex.slice(2);var len=parseInt(h.slice(64,128),16);
+    var bytes=[];for(var i=0;i<len;i++)bytes.push(parseInt(h.slice(128+i*2,130+i*2),16));
+    return new TextDecoder().decode(new Uint8Array(bytes));
+  }catch(e){return "";}
+}
+var announced=[];
+window.addEventListener("eip6963:announceProvider",function(e){if(e.detail&&e.detail.provider)announced.push(e.detail);renderDiag();});
+try{window.dispatchEvent(new Event("eip6963:requestProvider"));}catch(e){}
+var sdkPromise=(async function(){
+  var sources=["https://esm.sh/@coinbase/wallet-sdk@4.3.0","https://cdn.jsdelivr.net/npm/@coinbase/wallet-sdk@4.3.0/+esm"];
+  var lastErr=null;
+  for(var i=0;i<sources.length;i++){
+    try{
+      var mod=await import(sources[i]);
+      var factory=mod.createCoinbaseWalletSDK||(mod.default&&mod.default.createCoinbaseWalletSDK);
+      if(!factory)throw new Error("SDK 模組缺少 createCoinbaseWalletSDK");
+      sdkState="已載入 ✓";
+      setMsg("官方 SDK 已載入。按上方「Connect to Base（官方連接）」。","ok");
+      return factory;
+    }catch(e){lastErr=e;}
+  }
+  sdkState="載入失敗："+((lastErr&&lastErr.message)||lastErr);
+  setMsg("官方 SDK 載入失敗（網路或 CDN）。可以改按「用 App 內錢包連接」，或重新整理再試。","err");
+  throw lastErr;
+})();
+sdkPromise.catch(function(){});
+renderDiag();
+async function checkAll(){
+  updateBtn.disabled=true;
+  var chain=null;
+  try{chain=await provider.request({method:"eth_chainId"});}catch(e){}
+  if(chain&&chain!=="0x2105"){
+    setStep(2,"bad","網路不是 Base，正在幫你切換…");
+    try{await withTimeout(provider.request({method:"wallet_switchEthereumChain",params:[{chainId:"0x2105"}]}),30000,"切換 Base 逾時");}
+    catch(e){setStep(2,"bad","切不到 Base，請在錢包手動切到 Base 再連一次");setMsg("網路不對，已擋下，不會送出。","err");return;}
+  }
+  if(!account||account.toLowerCase()!==ADMIN){
+    setStep(2,"bad","帳戶不對：現在是 "+(account||"無"));
+    setMsg("連到的不是管理員帳戶（需要 0xc977…f8b）。請換同一個 passkey／帳戶再連。帳戶不對，已擋下，不會送出。","err");return;
+  }
+  var cur=decodeString(await rpcCall("eth_call",[{to:TOKEN,data:CONTRACT_URI},"latest"]));
+  if(cur===URI){
+    setStep(2,"done","已經寫好了，metadata 網址已在鏈上 ✓");
+    setMsg("已經更新過了，不用再按。錢包圖片要等它重新抓，截圖回報我驗證。","ok");return;
+  }
+  setStep(2,"done","帳戶正確、網路 Base、目前鏈上 metadata 是空的 ✓");
+  setStep(3,"","模擬中…");
+  try{
+    await rpcCall("eth_call",[{from:ADMIN,to:TOKEN,value:"0x0",data:DATA},"latest"]);
+    setStep(3,"done","模擬成功 ✓");
+    updateBtn.disabled=false;
+    setMsg("全部檢查通過。按「確認更新圖片與說明」，錢包跳出來再按確認就完成。","ok");
+  }catch(e){
+    setStep(3,"bad","模擬失敗，先不要簽，截圖回報");
+    setMsg("模擬失敗："+((e&&e.message)||e)+"。已擋下，不會送出。","err");
+  }
+}
+async function afterConnect(){
+  setStep(1,"done","已連接（"+route+"）："+account);
+  renderDiag();
+  if(provider&&provider.on){
+    provider.on("accountsChanged",function(a){account=a&&a[0];renderDiag();checkAll().catch(function(e){setMsg(String((e&&e.message)||e),"err")});});
+    provider.on("chainChanged",function(){checkAll().catch(function(e){setMsg(String((e&&e.message)||e),"err")});});
+  }
+  await checkAll();
+}
+connectBaseBtn.onclick=async function(){
+  connectBaseBtn.disabled=true;connectInjectedBtn.disabled=true;
+  try{
+    setMsg("開啟官方 Connect to Base… 若跳出登入視窗，用你 Base App 同一個 passkey 確認。");
+    var factory=await withTimeout(sdkPromise,30000,"SDK 載入逾時，請重新整理或改用 App 內錢包連接");
+    var sdk=factory({appName:"GroundMemo",appChainIds:[8453],preference:{options:"smartWalletOnly"}});
+    provider=sdk.getProvider();
+    route="Connect to Base（SDK）";
+    var accts=await withTimeout(provider.request({method:"eth_requestAccounts"}),180000,"Connect to Base 3 分鐘沒回應。請確認登入視窗有沒有被擋，或截圖下方診斷欄回報，不要連續重按");
+    account=accts&&accts[0];
+    if(!account)throw new Error("錢包沒有回傳帳戶");
+    await afterConnect();
+  }catch(e){
+    if(e&&e.code===4001)setMsg("你取消了連接，沒送出任何東西。可以再按一次 Connect to Base。","err");
+    else setMsg("Connect to Base 失敗："+((e&&e.message)||e)+"。先截圖（含下方診斷欄）回報，不要連續重按。","err");
+  }finally{connectBaseBtn.disabled=false;connectInjectedBtn.disabled=false;renderDiag();}
+};
+connectInjectedBtn.onclick=async function(){
+  connectBaseBtn.disabled=true;connectInjectedBtn.disabled=true;
+  try{
+    setMsg("連接 App 內錢包中…");
+    var cand=null;
+    for(var i=0;i<announced.length;i++){if(announced[i].info&&/coinbase|base/i.test(announced[i].info.name||"")){cand=announced[i].provider;break;}}
+    if(!cand&&announced.length)cand=announced[0].provider;
+    if(!cand)cand=window.ethereum||null;
+    if(!cand){setMsg("這個瀏覽器沒有注入錢包（診斷欄 App內錢包：無）。請改按上方 Connect to Base，或用手機一般瀏覽器開這頁再按 Connect to Base。","err");return;}
+    provider=cand;route="App 內錢包";
+    var accts=await provider.request({method:"eth_accounts"}).catch(function(){return[]});
+    if(!accts||!accts.length)accts=await withTimeout(provider.request({method:"eth_requestAccounts"}),60000,"錢包 60 秒沒回應，請看有沒有待確認視窗；沒有的話改按 Connect to Base");
+    account=accts&&accts[0];
+    if(!account)throw new Error("錢包沒有回傳帳戶");
+    await afterConnect();
+  }catch(e){
+    if(e&&e.code===4001)setMsg("你取消了連接，沒送出任何東西。","err");
+    else setMsg("App 內錢包連接失敗："+((e&&e.message)||e)+"。先截圖（含下方診斷欄）回報，不要連續重按。","err");
+  }finally{connectBaseBtn.disabled=false;connectInjectedBtn.disabled=false;renderDiag();}
+};
+updateBtn.onclick=async function(){
+  updateBtn.disabled=true;connectBaseBtn.disabled=true;connectInjectedBtn.disabled=true;
+  try{
+    setMsg("錢包跳出來請核對：Base 網路、金額 0、對象 0xb200…9b7d，然後按確認。");
+    var tx=await provider.request({method:"eth_sendTransaction",params:[{from:ADMIN,to:TOKEN,value:"0x0",data:DATA}]});
+    msg.className="ok";
+    msg.innerHTML="已送出！交易：<a href='https://basescan.org/tx/"+tx+"' target='_blank' rel='noopener'>"+tx+"</a><br>等確認中，不要重按…";
+    for(var i=0;i<60;i++){
+      await new Promise(function(r){setTimeout(r,3000)});
+      var rc=await rpcCall("eth_getTransactionReceipt",[tx]).catch(function(){return null});
+      if(rc){
+        if(rc.status==="0x1"){msg.innerHTML="🎉 更新成功！metadata 網址已寫進代幣合約，錢包和瀏覽器重新抓之後就會出現圖片和說明。<br>交易：<a href='https://basescan.org/tx/"+tx+"' target='_blank' rel='noopener'>"+tx+"</a><br>把這頁截圖回報，我來驗證。不要再按。";}
+        else{msg.className="err";msg.innerHTML="交易失敗（revert），沒寫成。交易：<a href='https://basescan.org/tx/"+tx+"' target='_blank' rel='noopener'>"+tx+"</a><br>截圖回報，不要自己重試。";}
+        return;
+      }
+    }
+    msg.innerHTML="已送出但還沒等到確認，交易：<a href='https://basescan.org/tx/"+tx+"' target='_blank' rel='noopener'>"+tx+"</a><br>截圖回報，我來查。不要重按。";
+  }catch(e){
+    if(e&&e.code===4001){setMsg("你取消了，沒送出。可以再按一次確認更新。","err");updateBtn.disabled=false;}
+    else{setMsg("送出失敗："+((e&&e.message)||e)+"。先截圖回報，不要連續重按。","err");}
+  }finally{connectBaseBtn.disabled=false;connectInjectedBtn.disabled=false;}
+};
+</script></body></html>
+`;
+
 const MINT_SOL_GMEMO_HTML = `<!doctype html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -12295,6 +12508,9 @@ async function handleRequest(request, env, ctx) {
     if (path === "/grant-gmemo") {
       return new Response(GRANT_GMEMO_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
     }
+    if (path === "/gmemo-metadata") {
+      return new Response(GMEMO_METADATA_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
+    }
     if (path === "/mint-sol-gmemo") {
       return new Response(MINT_SOL_GMEMO_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
     }
@@ -12344,7 +12560,7 @@ async function handleRequest(request, env, ctx) {
           how_to_use: {
             pay: "Prediction full checks accept Solana USDC (402 lists all rails). Credits auto-apply on prediction/prediction_move while seeded credits remain and you hold >=10,000 SPL GMEMO.",
             bridge: ORIGIN + "/api/bridge/quote?from=solana&to=base&amount_usd=10&sender=" + address + "&recipient=<your Base wallet>",
-            opt_in_airdrop: ORIGIN + "/airdrop",
+            opt_in_airdrop: ORIGIN + "/airdrop", airdrop_radar: ORIGIN + "/airdrop-radar",
             no_pool: "GMEMO has no liquidity pool on either chain yet; no price/yield promised. USDC pay-per-call stays open to everyone." },
           disclaimer: "GMEMO may go to zero and may have no liquidity. Holding is not an investment; no yield or price is promised. " + DISCLAIMER }, 200, NO_STORE);
       }
@@ -12372,7 +12588,7 @@ async function handleRequest(request, env, ctx) {
           free_credit: "AUTO-APPLIED for airdrop recipients: call a US$0.002 full endpoint (gas/price/weather/prediction/prediction_move) and sign exactly as normal while holding >=10,000 GMEMO. The server verifies the signature, does NOT settle it, deducts 1 of 20 free credits and returns the full result - no extra parameter needed (legacy ?credit_wallet= still works). Credits are bound to the recipient wallet, non-transferable, GMEMO is not burned.",
           pay: "Call unpaid -> HTTP 402 -> sign exact-scheme Base USDC -> retry with PAYMENT-SIGNATURE. Failure = no charge.",
           refer: "Append ?ref=<your Base wallet> to any paid endpoint you recommend; 30% of settled calls accrues to you.",
-          opt_in_airdrop: ORIGIN + "/airdrop",
+          opt_in_airdrop: ORIGIN + "/airdrop", airdrop_radar: ORIGIN + "/airdrop-radar",
           no_pool: "GMEMO has no liquidity pool yet; no price/yield promised. USDC pay-per-call stays open to everyone."
         },
         disclaimer: "GMEMO may go to zero and may have no liquidity. Holding is not an investment; no yield or price is promised. " + DISCLAIMER }, 200, NO_STORE);
