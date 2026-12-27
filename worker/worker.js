@@ -14,7 +14,7 @@ const PAY_TO = "0xc97785f7eeabaffde32436842ad4824cb4141f8b";
 const SOL_PAY_TO = "9EsvfmCkDDq3XYbx7D4oxmRDiM7UcH8qkJgnYRUQe2e3";
 const SOL_NETWORK = "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp";
 const SOL_USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v";
-const SOL_PILOT_KINDS = new Set(["prediction","prediction_move","prediction_liquidity","prediction_size","prediction_workflow","prediction_monitor","earn_compare","launch_preflight","solana"]);
+const SOL_PILOT_KINDS = new Set(["prediction","prediction_move","prediction_liquidity","prediction_size","prediction_workflow","prediction_monitor","earn_compare","launch_preflight","airdrop_check","solana"]);
 // Polygon rail (2026-12-27): Polymarket settles on Polygon, so prediction
 // buyers already hold Polygon USDC. Same CDP facilitator (supports
 // eip155:137 exact), same EVM payTo as Base - no new wallet, no OMS/KYC.
@@ -22,7 +22,7 @@ const SOL_PILOT_KINDS = new Set(["prediction","prediction_move","prediction_liqu
 // Polygon; credits/referral key on the same EVM address via Base GMEMO.
 const POL_NETWORK = "eip155:137";
 const POL_USDC = "0x3c499c542cEF5E3811e1192ce70d8cC03d5c3359";
-const POL_PILOT_KINDS = new Set(["prediction","prediction_move","prediction_liquidity","prediction_size","prediction_workflow","prediction_monitor","earn_compare","launch_preflight"]);
+const POL_PILOT_KINDS = new Set(["prediction","prediction_move","prediction_liquidity","prediction_size","prediction_workflow","prediction_monitor","earn_compare","launch_preflight","airdrop_check"]);
 // Arbitrum + World Chain rails (2026-12-27): lay the roads first, no new
 // token on either chain (GMEMO issued only if real demand shows up).
 // Same CDP facilitator (eip155:42161 / eip155:480 exact), native USDC only
@@ -58,7 +58,7 @@ const BRIDGE_USDC = { base: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", solana
 // that is accounting, not asset backing, and must never be sold as backing.
 const GMEMO_SOL_MINT = "7CKWFKcYvmT7iLNp5H8NRSQaXo2gbV67UpVQgSvsvznN";
 const SOL_ADDR_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
-const WORKER_VERSION = "0.23.0";
+const WORKER_VERSION = "0.24.0";
 const PRICE_USD = "0.05";
 
 // x402 v2 / Base mainnet USDC
@@ -455,7 +455,7 @@ const PRICE_001 = "0.01";
 const AMOUNT_001 = "10000"; // 0.01 USDC, 6 decimals
 const PRICE_0002 = "0.002";
 const AMOUNT_0002 = "2000"; // 0.002 USDC, 6 decimals (high-frequency data shops + gas, 2026-12-23)
-const KIND_001 = new Set(["seller","package","earn","sign","simulate","allowance","portfolio","rebalance","guardrail","quote","tx","momentum","dca","briefing","watchlist","contract","counterparty","rewards","grant","prediction_size","earn_compare","launch_preflight"]);
+const KIND_001 = new Set(["seller","package","earn","sign","simulate","allowance","portfolio","rebalance","guardrail","quote","tx","momentum","dca","briefing","watchlist","contract","counterparty","rewards","grant","prediction_size","earn_compare","launch_preflight","airdrop_check"]);
 const PRICE_0005 = "0.005";
 const AMOUNT_0005 = "5000"; // 0.005 USDC (prediction liquidity check, 2026-12-24)
 const KIND_0005 = new Set(["prediction_liquidity","prediction_monitor"]);
@@ -695,7 +695,8 @@ const kindDescription = (kind) =>
   kind === "prediction_workflow" ? PREDICTION_WORKFLOW_RESOURCE_DESCRIPTION :
   kind === "prediction_monitor" ? PREDICTION_MONITOR_RESOURCE_DESCRIPTION :
   kind === "grant" ? GRANT_RESOURCE_DESCRIPTION :
-  kind === "launch_preflight" ? LAUNCH_RESOURCE_DESCRIPTION : RESOURCE_DESCRIPTION;
+  kind === "launch_preflight" ? LAUNCH_RESOURCE_DESCRIPTION :
+  kind === "airdrop_check" ? AIRDROP_RESOURCE_DESCRIPTION : RESOURCE_DESCRIPTION;
 const kindBazaar = (kind) =>
   kind === "base" ? baseBazaarExtension() :
   kind === "seller" ? sellerBazaarExtension() :
@@ -728,7 +729,8 @@ const kindBazaar = (kind) =>
   kind === "prediction_workflow" ? predictionWorkflowBazaarExtension() :
   kind === "prediction_monitor" ? predictionMonitorBazaarExtension() :
   kind === "grant" ? grantBazaarExtension() :
-  kind === "launch_preflight" ? launchBazaarExtension() : bazaarExtension();
+  kind === "launch_preflight" ? launchBazaarExtension() :
+  kind === "airdrop_check" ? airdropBazaarExtension() : bazaarExtension();
 const kindPaidInfoRaw = (kind) =>
   kind === "base" ? basePaidInfo() :
   kind === "seller" ? sellerPaidInfo() :
@@ -761,13 +763,14 @@ const kindPaidInfoRaw = (kind) =>
   kind === "prediction_workflow" ? predictionWorkflowPaidInfo() :
   kind === "prediction_monitor" ? predictionMonitorPaidInfo() :
   kind === "grant" ? grantPaidInfo() :
-  kind === "launch_preflight" ? launchPaidInfo() : paidInfo();
+  kind === "launch_preflight" ? launchPaidInfo() :
+  kind === "airdrop_check" ? airdropPaidInfo() : paidInfo();
 const kindPaidInfo = (kind) => enrichPaidInfo(kindPaidInfoRaw(kind));
 const kindDisclaimer = (kind) =>
   kind === "seller" ? SELLER_DISCLAIMER :
   kind === "package" ? PACKAGE_DISCLAIMER :
   (kind === "earn" || kind === "earn_compare") ? EARN_DISCLAIMER :
-  (kind === "sign" || kind === "simulate" || kind === "allowance" || kind === "portfolio" || kind === "rebalance" || kind === "guardrail" || kind === "quote" || kind === "tx" || kind === "bundle" || kind === "momentum" || kind === "dca" || kind === "briefing" || kind === "watchlist" || kind === "gas" || kind === "contract" || kind === "counterparty" || kind === "rewards" || kind === "price" || kind === "weather" || kind === "prediction" || kind === "prediction_move" || kind === "prediction_liquidity" || kind === "prediction_size" || kind === "prediction_workflow" || kind === "prediction_monitor" || kind === "grant" || kind === "launch_preflight") ? TX_DISCLAIMER : DISCLAIMER;
+  (kind === "sign" || kind === "simulate" || kind === "allowance" || kind === "portfolio" || kind === "rebalance" || kind === "guardrail" || kind === "quote" || kind === "tx" || kind === "bundle" || kind === "momentum" || kind === "dca" || kind === "briefing" || kind === "watchlist" || kind === "gas" || kind === "contract" || kind === "counterparty" || kind === "rewards" || kind === "price" || kind === "weather" || kind === "prediction" || kind === "prediction_move" || kind === "prediction_liquidity" || kind === "prediction_size" || kind === "prediction_workflow" || kind === "prediction_monitor" || kind === "grant" || kind === "launch_preflight" || kind === "airdrop_check") ? TX_DISCLAIMER : DISCLAIMER;
 
 // Dual discovery schema (2026-12-25): CDP Bazaar reads the v2 bazaar extension;
 // PayAI Bazaar also catalogs v1 declarations from accepts[].outputSchema.input.
@@ -859,7 +862,7 @@ const PAID_PATH_KIND = {
   "/api/prediction/liquidity/check/full": "prediction_liquidity",
   "/api/prediction/size/check/full": "prediction_size", "/api/prediction/workflow/check/full": "prediction_workflow",
   "/api/prediction/monitor/check/full": "prediction_monitor", "/api/grant/check/full": "grant",
-  "/api/launch/preflight/check/full": "launch_preflight",
+  "/api/launch/preflight/check/full": "launch_preflight", "/api/airdrop/check/full": "airdrop_check",
 };
 
 async function paymentRequiredResponse(resourceUrl, error, kind, env = null) {
@@ -1208,6 +1211,7 @@ async function buildKindData(kind, mint, env) {
     : kind === "prediction_monitor" ? await predictionMonitorCheckData(mint)
     : kind === "grant" ? await grantCheckData(mint)
     : kind === "launch_preflight" ? await launchPreflightCheckData(mint, env, true)
+    : kind === "airdrop_check" ? await airdropCheckData(mint, env, true)
     : kind === "base" ? await baseMemoData(mint, env)
     : await memoData(mint, env);
 }
@@ -7526,6 +7530,308 @@ async function bridgeStatusData(requestId, env) {
     disclaimer: DISCLAIMER };
 }
 
+// ---------- 空投雷達 airdrop_check (2026-12-27 使用者拍板自用+賣代理) ----------
+// 定位: 空投機會檢查一條龍, 跟檢查入口一致。資訊與檢查而已: 不代領、不碰私鑰、
+// 不保證收益、不做刷量/女巫工具。排名永遠不看抽成 (本店無抽成)。
+// 資料源 (2026-12-27 實查, 皆免費免 key):
+//  1) DefiLlama protocols API (api.llama.fi/protocols): 無原生幣協議 = 潛在空投
+//     候選 (DefiLlama 自己的 Airdrops 頁同邏輯); 無專用 airdrop API, 這是公開
+//     免費層。payload 約 10MB, Cache API + isolate 快取 30 分鐘, 只留精簡欄位。
+//  2) airdrops.io RSS (airdrops.io/feed/): 最新空投指南文章, 標明來源與日期。
+//  3) 公開 RPC 錢包活動 (nonce/balance, 只讀公開地址): 判斷錢包在哪幾條鏈活過,
+//     候選依「你的鏈」優先。資格/可領狀態無通用公開 API, 誠實標 unknown,
+//     只給官方連結自己查; GMEMO 自家空投給 opt-in 連結。
+// 到期日: 無確認來源就不編; deadline 一律 null + 說明, RSS 文章給發布日期。
+const AIRDROP_RESOURCE_DESCRIPTION =
+  "Use to scan airdrop opportunities before farming or claiming: tokenless protocols (potential future airdrops) ranked by TVL with chain/category filters, latest airdrop guides, wallet chain-activity match, scam-claim red flags, and a cost/reward ledger template with ROI math. US$0.01/call, free preview, failed calls not charged. Read-only public data, no keys, no auto-claim, no return promised.";
+const airdropPaidInfo = () => shopPaidInfo("airdrop_check",
+  "GET /api/airdrop/check/full?chain=base&wallet=<your wallet>&min_tvl_usd=1000000&limit=30",
+  "GET /api/airdrop/check?chain=base",
+  "full airdrop opportunity scan: tokenless-protocol candidates (name, category, chains, TVL, 7d TVL change, official url, twitter) ranked by TVL never by referral fee, wallet chain-activity match across Base/Solana/Polygon/Arbitrum/World/Monad (public nonce/balance only), latest airdrop guides with source+date, claim-safety red flags, deadline fields (null when no confirmed source, never invented), cost/reward ledger template + ROI calculation when cost_usd/received_usd given, next_actions; payable in USDC on Base/Solana/Polygon/Arbitrum/World/Monad; append ?ref=<your Base wallet> to accrue 30% referral on settled calls you bring");
+const airdropBazaarExtension = () => shopBazaar(
+  { input: { chain: "base", min_tvl_usd: "1000000", limit: "20" },
+    output: { service: "groundmemo", check: "airdrop_check", tier: "full", verdict: "candidates_found", disclaimer: TX_DISCLAIMER } },
+  { chain: { type: "string", enum: ["base", "solana", "polygon", "arbitrum", "world", "monad", "all"], description: "Chain filter (default all)." },
+    wallet: { type: "string", description: "Optional public wallet (EVM 0x... or Solana); read-only activity match, never sign or claim." },
+    category: { type: "string", description: "Optional DefiLlama category filter, e.g. Dexs, Lending, Derivatives." },
+    min_tvl_usd: { type: "string", description: "Minimum protocol TVL in USD (default 1000000)." },
+    limit: { type: "string", description: "Max candidates returned (default 20, max 50)." },
+    cost_usd: { type: "string", description: "Optional your farming cost so far in USD, for ledger ROI math." },
+    received_usd: { type: "string", description: "Optional value already received in USD, for ledger ROI math." } },
+  []);
+const AIRDROP_CHAINS = { base: "Base", solana: "Solana", polygon: "Polygon", arbitrum: "Arbitrum", world: "World Chain", monad: "Monad" };
+// Categories that are not airdrop candidates in any meaningful sense
+// (exchanges, bridges, curators/allocators managing other people's vaults...).
+const AIRDROP_EXCLUDE_CATEGORIES = new Set(["CEX", "Bridge", "Canonical Bridge", "Cross Chain Bridge",
+  "Staking Pool", "Liquid Staking", "Restaking", "RWA", "CeDeFi", "Chain", "Risk Curators",
+  "Onchain Capital Allocator", "OTC Marketplace", "CDP Manager", "Interface", "Farm"]);
+function validateAirdropInput(q) {
+  const chain = (q.get("chain") || "all").toLowerCase();
+  if (chain !== "all" && !(chain in AIRDROP_CHAINS))
+    return { error: "invalid_chain", message: "chain must be one of base, solana, polygon, arbitrum, world, monad, all (default all)." };
+  const walletRaw = q.get("wallet");
+  const wallet = walletRaw === null || walletRaw === "" ? null : String(walletRaw).trim();
+  if (wallet !== null && !/^0x[0-9a-fA-F]{40}$/.test(wallet) && !SOL_ADDR_RE.test(wallet))
+    return { error: "invalid_wallet", message: "wallet must be a public EVM 0x address or Solana address; read-only check, never sign anything to check eligibility." };
+  const minRaw = q.get("min_tvl_usd");
+  const minTvl = minRaw === null || minRaw === "" ? 1000000 : Number(minRaw);
+  if (!Number.isFinite(minTvl) || minTvl < 0 || minTvl > 1e12)
+    return { error: "invalid_min_tvl_usd", message: "min_tvl_usd must be >=0 (default 1000000)." };
+  const limRaw = q.get("limit");
+  const limit = limRaw === null || limRaw === "" ? 20 : Number(limRaw);
+  if (!Number.isInteger(limit) || limit < 1 || limit > 50)
+    return { error: "invalid_limit", message: "limit must be an integer 1-50 (default 20)." };
+  const categoryRaw = q.get("category");
+  const category = categoryRaw === null || categoryRaw === "" ? null : String(categoryRaw).slice(0, 40);
+  const num = (k) => { const v = q.get(k); if (v === null || v === "") return null;
+    const n = Number(v); return Number.isFinite(n) && n >= 0 && n <= 1e9 ? n : undefined; };
+  const costUsd = num("cost_usd"), receivedUsd = num("received_usd");
+  if (costUsd === undefined || receivedUsd === undefined)
+    return { error: "invalid_ledger_amount", message: "cost_usd/received_usd must be numbers >=0 when given." };
+  return { chain, wallet, category, min_tvl_usd: minTvl, limit, cost_usd: costUsd, received_usd: receivedUsd };
+}
+let LLAMA_PROTOCOLS_CACHE = { at: 0, rows: null };
+async function llamaTokenlessProtocols() {
+  if (LLAMA_PROTOCOLS_CACHE.rows && Date.now() - LLAMA_PROTOCOLS_CACHE.at < 1800000)
+    return LLAMA_PROTOCOLS_CACHE.rows;
+  const cacheKey = new Request("https://cache.groundmemo.internal/defillama-tokenless-v1");
+  try {
+    if (typeof caches !== "undefined") {
+      const hit = await caches.default.match(cacheKey);
+      if (hit) { const rows = await hit.json();
+        if (Array.isArray(rows)) { LLAMA_PROTOCOLS_CACHE = { at: Date.now(), rows }; return rows; } }
+    }
+  } catch { /* fall through */ }
+  const r = await fetch("https://api.llama.fi/protocols",
+    { headers: { accept: "application/json", "user-agent": "groundmemo-muse/ " + WORKER_VERSION } });
+  if (!r.ok) throw new Error("defillama_http_" + r.status);
+  const d = await r.json();
+  if (!Array.isArray(d)) throw new Error("defillama_bad_shape");
+  const rows = d.filter((p) => (!p.symbol || p.symbol === "-") &&
+      !AIRDROP_EXCLUDE_CATEGORIES.has(p.category) && (p.tvl || 0) >= 100000)
+    .map((p) => ({ name: p.name, slug: p.slug, category: p.category, chains: p.chains || [],
+      tvl: Math.round(p.tvl || 0), change_7d: p.change_7d ?? null, url: p.url || null,
+      twitter: p.twitter || null, listed_at: p.listedAt || null }));
+  rows.sort((a, b) => b.tvl - a.tvl);
+  LLAMA_PROTOCOLS_CACHE = { at: Date.now(), rows };
+  try {
+    if (typeof caches !== "undefined")
+      await caches.default.put(cacheKey, new Response(JSON.stringify(rows),
+        { headers: { "content-type": "application/json", "cache-control": "public, s-maxage=1800" } }));
+  } catch { /* best effort */ }
+  return rows;
+}
+let AIRDROP_RSS_CACHE = { at: 0, rows: null };
+async function airdropGuides() {
+  if (AIRDROP_RSS_CACHE.rows && Date.now() - AIRDROP_RSS_CACHE.at < 1800000)
+    return AIRDROP_RSS_CACHE.rows;
+  const r = await fetch("https://airdrops.io/feed/",
+    { headers: { accept: "application/rss+xml, text/xml", "user-agent": "groundmemo-muse/ " + WORKER_VERSION } });
+  if (!r.ok) throw new Error("airdropsio_http_" + r.status);
+  const xml = await r.text();
+  const pick = (block, tag) => { const m = new RegExp("<" + tag + ">(?:<!\\[CDATA\\[)?([\\s\\S]*?)(?:\\]\\]>)?</" + tag + ">").exec(block);
+    return m ? m[1].replace(/<[^>]+>/g, "").trim() : null; };
+  const rows = [];
+  for (const m of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
+    const title = pick(m[1], "title"), link = pick(m[1], "link"), date = pick(m[1], "pubDate");
+    if (title && link) rows.push({ title, url: link, published_at: date ? new Date(date).toISOString() : null, source: "airdrops.io" });
+    if (rows.length >= 10) break;
+  }
+  if (!rows.length) throw new Error("airdropsio_empty");
+  AIRDROP_RSS_CACHE = { at: Date.now(), rows };
+  return rows;
+}
+const AIRDROP_EVM_RPCS = {
+  base: ["https://mainnet.base.org", "https://base-rpc.publicnode.com"],
+  polygon: ["https://polygon-bor-rpc.publicnode.com", "https://polygon.llamarpc.com"],
+  arbitrum: ["https://arb1.arbitrum.io/rpc", "https://arbitrum-one-rpc.publicnode.com"],
+  world: ["https://worldchain-mainnet.g.alchemy.com/public"],
+  monad: ["https://rpc.monad.xyz"],
+};
+async function airdropWalletActivity(wallet) {
+  const out = {};
+  if (/^0x[0-9a-fA-F]{40}$/.test(wallet)) {
+    await Promise.all(Object.entries(AIRDROP_EVM_RPCS).map(async ([chain, rpcs]) => {
+      for (const rpc of rpcs) {
+        try {
+          const r = await fetch(rpc, { method: "POST", headers: { "content-type": "application/json" },
+            body: JSON.stringify([{ jsonrpc: "2.0", id: 1, method: "eth_getTransactionCount", params: [wallet, "latest"] },
+              { jsonrpc: "2.0", id: 2, method: "eth_getBalance", params: [wallet, "latest"] }]) });
+          const d = await r.json();
+          const nonce = Array.isArray(d) ? d.find((x) => x.id === 1)?.result : null;
+          const bal = Array.isArray(d) ? d.find((x) => x.id === 2)?.result : null;
+          if (nonce !== null && nonce !== undefined) {
+            out[chain] = { tx_count: parseInt(nonce, 16), native_balance: bal ? Number(BigInt(bal)) / 1e18 : null,
+              active: parseInt(nonce, 16) > 0 || (bal ? BigInt(bal) > 0n : false) };
+            return;
+          }
+        } catch { /* next rpc */ }
+      }
+      out[chain] = { status: "unknown_rpc_unavailable", active: null };
+    }));
+  } else {
+    for (const rpc of ["https://solana-rpc.publicnode.com", "https://api.mainnet-beta.solana.com"]) {
+      try {
+        const r = await fetch(rpc, { method: "POST", headers: { "content-type": "application/json" },
+          body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "getBalance", params: [wallet] }) });
+        const d = await r.json();
+        if (typeof d?.result?.value === "number") {
+          out.solana = { native_balance: d.result.value / 1e9, active: d.result.value > 0 };
+          break;
+        }
+      } catch { /* next rpc */ }
+    }
+    if (!out.solana) out.solana = { status: "unknown_rpc_unavailable", active: null };
+  }
+  return out;
+}
+async function airdropCheckData(input, env, full) {
+  const sources = {}, trace = [];
+  const base = { service: "groundmemo", check: "airdrop_check", generated_at: new Date().toISOString(),
+    input: { chain: input.chain, wallet: input.wallet, category: input.category,
+      min_tvl_usd: input.min_tvl_usd, limit: input.limit }, disclaimer: TX_DISCLAIMER };
+  let protocols = null, guides = null;
+  const [pRes, gRes] = await Promise.allSettled([llamaTokenlessProtocols(), airdropGuides()]);
+  if (pRes.status === "fulfilled") { protocols = pRes.value; sources.defillama_protocols = "ok";
+    trace.push({ source: "defillama_protocols", endpoint: "GET https://api.llama.fi/protocols", status: "ok",
+      note: "Free tier, no key. Tokenless protocols only; a tokenless protocol may never airdrop." }); }
+  else { sources.defillama_protocols = "unavailable";
+    trace.push({ source: "defillama_protocols", endpoint: "GET https://api.llama.fi/protocols", status: "unavailable",
+      note: String(pRes.reason?.message || pRes.reason) }); }
+  if (gRes.status === "fulfilled") { guides = gRes.value; sources.airdropsio_rss = "ok";
+    trace.push({ source: "airdropsio_rss", endpoint: "GET https://airdrops.io/feed/", status: "ok",
+      note: "Latest guides, third-party editorial; verify on official project channels." }); }
+  else { sources.airdropsio_rss = "unavailable";
+    trace.push({ source: "airdropsio_rss", endpoint: "GET https://airdrops.io/feed/", status: "unavailable",
+      note: String(gRes.reason?.message || gRes.reason) }); }
+  if (!protocols && !guides)
+    return { error: true, error_code: "all_sources_unavailable", sources,
+      free: { ...base, tier: "free", verdict: "unknown_source_unavailable", candidates: [], sources,
+        note: "Airdrop data sources unavailable; opportunities unknown, not none. No fee charged on failure.",
+        paid_full_check: airdropPaidInfo() } };
+  const wantChain = input.chain === "all" ? null : AIRDROP_CHAINS[input.chain];
+  let rows = (protocols || []).filter((p) => p.tvl >= input.min_tvl_usd &&
+    (!wantChain || p.chains.includes(wantChain)) &&
+    (!input.category || String(p.category).toLowerCase() === input.category.toLowerCase()));
+  let activity = null, activeChains = [];
+  if (input.wallet && full) {
+    activity = await airdropWalletActivity(input.wallet);
+    sources.wallet_activity = "ok";
+    activeChains = Object.entries(activity).filter(([, v]) => v.active === true)
+      .map(([k]) => AIRDROP_CHAINS[k]);
+  }
+  const candidates = rows.slice(0, input.limit).map((p) => ({
+    name: p.name, category: p.category, chains: p.chains, tvl_usd: p.tvl,
+    tvl_change_7d_pct: p.change_7d === null ? null : Math.round(p.change_7d * 100) / 100,
+    official_url: p.url, twitter: p.twitter ? "https://x.com/" + p.twitter : null,
+    status: "tokenless_no_confirmed_airdrop",
+    eligibility: "unknown_no_public_api",
+    deadline: null,
+    deadline_note: "No confirmed claim deadline from a public source; never trust a countdown on an unofficial claim page.",
+    on_your_active_chains: activeChains.length ? p.chains.some((c) => activeChains.includes(c)) : null,
+    check_steps: ["Open the official_url from here, not from a DM or ad.",
+      "Never sign a message or approve a token just to check eligibility; a real check needs only your public address.",
+      "If a claim exists, it is announced on the project's official channels first."],
+  }));
+  const redFlags = [
+    { flag: "sign_to_check", detail: "Any site asking you to connect + sign/approve before showing eligibility is a drainer pattern. Close it." },
+    { flag: "unofficial_claim_link", detail: "Claim links from DMs, replies or ads are the top airdrop scam vector; type the official domain yourself." },
+    { flag: "pay_to_claim", detail: "Legit claims do not ask you to send crypto first to unlock a bigger amount." },
+    { flag: "countdown_pressure", detail: "Fake deadlines push rushed signing; verify the deadline on official channels." },
+  ];
+  const ledger = { fields: ["project", "chain", "started_at", "cost_usd_gas", "cost_usd_other",
+      "received_token", "received_amount", "received_usd", "claimed_at", "tx_hash", "notes"],
+    note: "Track every farm: gas + time is real cost, most tokenless protocols never airdrop. ROI = received / cost; below 1 means the farm lost money.",
+    your_numbers: (input.cost_usd !== null || input.received_usd !== null) ? {
+      cost_usd: input.cost_usd, received_usd: input.received_usd,
+      net_usd: (input.received_usd ?? 0) - (input.cost_usd ?? 0),
+      roi: input.cost_usd > 0 ? Math.round(((input.received_usd ?? 0) / input.cost_usd) * 100) / 100 : null,
+    } : null };
+  const verdict = candidates.length ? "candidates_found" : "no_candidates_match_filter";
+  const common = { ...base, verdict, sources,
+    ranking_note: "Ranked by protocol TVL only, never by referral fee (this check has no referral fee). Tokenless does not mean an airdrop is promised.",
+    total_matching: rows.length,
+    own_airdrop: { project: "GroundMemo GMEMO", status: "opt_in_open", url: ORIGIN + "/airdrop",
+      note: "Our own opt-in airdrop for developers/agents; no pool yet, no price or return promised." },
+    next_actions: [
+      { action: "open_radar_page", url: ORIGIN + "/airdrop-radar", why: "Free human page: filter candidates, wallet activity, local cost/reward ledger." },
+      { action: "check_contract_before_claim", endpoint: "GET /api/contract/check?address=<claim_contract>", why: "Before interacting with any claim contract, check verification/owner/powers." },
+      { action: "check_counterparty_before_transfer", endpoint: "GET /api/counterparty/check?address=<address>", why: "Before sending anything to a claim-related address." },
+    ] };
+  const free = { ...common, tier: "free",
+    candidates: candidates.slice(0, 5),
+    guides: (guides || []).slice(0, 3),
+    red_flags: redFlags.slice(0, 2),
+    wallet_activity: input.wallet ? { status: "available_in_full",
+      note: "Full tier checks which of the six chains your public wallet is active on and marks candidates on those chains." } : null,
+    paid_full_check: airdropPaidInfo() };
+  const fullBody = { ...common, tier: "full", candidates, guides: guides || [],
+    red_flags: redFlags, wallet_activity: activity, active_chains: activeChains,
+    ledger, source_trace: trace };
+  return { free, full: fullBody };
+}
+const AIRDROP_RADAR_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GroundMemo Airdrop Radar</title>
+<style>body{font-family:system-ui,sans-serif;background:#0b0e1a;color:#e8eaf2;margin:0;padding:20px}
+h1{font-size:22px} .sub{color:#9aa3c0;font-size:14px;max-width:760px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0} select,input,button{background:#161b30;color:#e8eaf2;border:1px solid #2c3460;border-radius:8px;padding:8px 10px}
+button{cursor:pointer} table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{border-bottom:1px solid #232a4a;padding:8px;text-align:left;vertical-align:top}
+a{color:#8ab4ff}.warn{background:#2a1a1a;border:1px solid #6b3434;border-radius:10px;padding:12px;max-width:760px}
+.card{background:#12172b;border:1px solid #232a4a;border-radius:12px;padding:14px;margin:14px 0;max-width:900px}
+small{color:#9aa3c0}</style></head><body>
+<h1>Airdrop Radar <small>空投雷達</small></h1>
+<p class="sub">Tokenless protocols (potential future airdrops) ranked by TVL — never by referral fee.
+無原生幣協議＝潛在空投候選，依 TVL 排名，不看抽成。Tokenless does not mean an airdrop is promised. 沒發幣不代表一定空投。</p>
+<div class="warn"><b>Claim safety / 領取安全：</b>Never sign or approve just to check eligibility. 只查資格永遠不用簽名。
+Claim links from DMs/ads are the top scam vector. 私訊和廣告的領取連結是最常見詐騙。No auto-claim, no keys, no return promised. 不代領、不碰私鑰、不保證收益。</div>
+<div class="bar">
+<select id="chain"><option value="all">All chains 全部鏈</option><option>base</option><option>solana</option>
+<option>polygon</option><option>arbitrum</option><option>world</option><option>monad</option></select>
+<select id="min"><option value="1000000">TVL ≥ $1M</option><option value="10000000">TVL ≥ $10M</option>
+<option value="100000000">TVL ≥ $100M</option></select>
+<input id="wallet" size="34" placeholder="Public wallet (optional) 公開錢包地址（選填）">
+<button onclick="load()">Scan 掃描</button></div>
+<div id="out">Loading…</div>
+<div class="card"><h3>Cost / reward ledger 成本收益記帳 <small>(saved only in this browser 只存在你的瀏覽器)</small></h3>
+<div class="bar"><input id="lp" placeholder="Project 項目"><input id="lc" type="number" placeholder="Cost USD 成本">
+<input id="lr" type="number" placeholder="Received USD 已領價值"><button onclick="addLedger()">Add 新增</button></div>
+<div id="ledger"></div></div>
+<div class="card"><h3>Latest guides 最新指南</h3><div id="guides">—</div>
+<p><small>Sources 資料來源：DefiLlama protocols API (tokenless filter) + airdrops.io RSS. Deadlines are shown only when a public source confirms them — none confirmed means none shown. 沒有公開來源確認的到期日就不顯示，不編倒數。</small></p></div>
+<script>
+const fmt=n=>n>=1e9?'$'+(n/1e9).toFixed(2)+'B':n>=1e6?'$'+(n/1e6).toFixed(1)+'M':'$'+Math.round(n).toLocaleString();
+async function load(){
+ const q=new URLSearchParams({chain:chainEl.value,min_tvl_usd:minEl.value,limit:20});
+ const r=await fetch('/api/airdrop/check?'+q); const d=await r.json();
+ let h='<p><small>'+d.total_matching+' matching · verdict: '+d.verdict+' · sources: '+JSON.stringify(d.sources)+'</small></p>';
+ h+='<table><tr><th>Project</th><th>Category</th><th>Chains</th><th>TVL</th><th>7d</th><th>Deadline 到期</th></tr>';
+ for(const c of d.candidates)h+='<tr><td>'+(c.official_url?'<a href="'+c.official_url+'" target="_blank" rel="noopener">'+c.name+'</a>':c.name)+
+  '</td><td>'+c.category+'</td><td>'+c.chains.join(', ')+'</td><td>'+fmt(c.tvl_usd)+'</td><td>'+
+  (c.tvl_change_7d_pct===null?'—':c.tvl_change_7d_pct+'%')+'</td><td>not confirmed 未確認</td></tr>';
+ out.innerHTML=h+'</table><p><small>Free preview shows top 5. Agents: full scan US$0.01 via x402 /api/airdrop/check/full (six chains). 免費預覽前 5 名，完整版代理付費。</small></p>';
+ guides.innerHTML=(d.guides||[]).map(g=>'<div><a href="'+g.url+'" target="_blank" rel="noopener">'+g.title+'</a> <small>'+(g.published_at||'')+' · '+g.source+'</small></div>').join('')||'—';
+ if(walletEl.value.trim())out.innerHTML+='<p><small>Wallet activity match is in the paid full check (agents) — this page never asks you to sign. 錢包活動配對在付費完整版，本頁永遠不要求簽名。</small></p>';
+}
+const chainEl=document.getElementById('chain'),minEl=document.getElementById('min'),
+walletEl=document.getElementById('wallet'),out=document.getElementById('out'),guides=document.getElementById('guides');
+function ledgerRows(){try{return JSON.parse(localStorage.getItem('gm-airdrop-ledger')||'[]')}catch(e){return[]}}
+function renderLedger(){const rows=ledgerRows();let tc=0,tr=0;
+ let h='<table><tr><th>Project</th><th>Cost</th><th>Received</th><th>Net</th><th></th></tr>';
+ rows.forEach((x,i)=>{tc+=x.c;tr+=x.r;h+='<tr><td>'+x.p+'</td><td>$'+x.c+'</td><td>$'+x.r+'</td><td>$'+(x.r-x.c)+
+ '</td><td><button onclick="delLedger('+i+')">✕</button></td></tr>'});
+ h+='</table><p><small>Total cost $'+tc+' · received $'+tr+' · net $'+(tr-tc)+
+ (tc>0?' · ROI '+(tr/tc).toFixed(2):'')+'</small></p>';
+ document.getElementById('ledger').innerHTML=rows.length?h:'<small>No entries yet. 還沒有紀錄。</small>';}
+function addLedger(){const p=document.getElementById('lp').value.trim();if(!p)return;
+ const rows=ledgerRows();rows.push({p,c:Number(document.getElementById('lc').value||0),
+ r:Number(document.getElementById('lr').value||0)});localStorage.setItem('gm-airdrop-ledger',JSON.stringify(rows));renderLedger();}
+function delLedger(i){const rows=ledgerRows();rows.splice(i,1);
+ localStorage.setItem('gm-airdrop-ledger',JSON.stringify(rows));renderLedger();}
+load();renderLedger();
+</script></body></html>`;
+
 // ---------- discovery (openapi.json / .well-known/x402) ----------
 const ORIGIN = "https://groundmemo-muse.lovekry19950411.workers.dev";
 const BufferishB64 = (o) => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
@@ -7539,7 +7845,7 @@ function openApiDoc() {
       version: WORKER_VERSION,
       description: "Pre-transaction due-diligence API for AI agents: Solana and Base token memos, x402 seller checks (check a service before paying it), npm package supply-chain checks (check a package before installing it), Base Earn vault checks (check a yield vault before depositing, with Merkl trailing-24h average reward APR; full check can build an unsigned deposit plan you sign yourself, no custody, no referral fee currently), and Base transaction-safety checks: EIP-712/permit signature explainer, pre-signing transaction simulation, ERC-20 + Permit2 allowance checks with unsigned revoke plans, and portfolio/trade-lifecycle checks: wallet portfolio X-ray (holdings, concentration, idle USDC), rebalance drift check, spend-limit guardrail check, and swap quote/slippage check, plus P1 planning checks: momentum overheating check before chasing a pumping Base token, DCA plan calculator (per-period amounts, average-cost scenarios, guardrails; no orders), morning briefing (portfolio X-ray + Earn summary + today checklist), watchlist snapshot for up to 10 Base tokens with anomaly flags, plus gas check before sending (base/priority fee, utilization, cost scenarios), contract check before interacting (Sourcify verification, proxy/admin/owner), counterparty check before transferring (EOA-vs-contract, fresh/dormant, pending gap), and Merkl rewards claimable scan before claiming. Free tier: risk score and top 3 red flags. Paid full token memo: US$0.05 via x402 (Base USDC); paid full seller/package/earn/earn_compare/sign/simulate/allowance/portfolio/rebalance/guardrail/quote/tx/momentum/dca/briefing/watchlist/contract/counterparty/rewards/grant check: US$0.01; gas/price/weather/prediction/prediction_move US$0.002; prediction_liquidity/prediction_monitor US$0.005; prediction_size US$0.01 (bundle US$0.03). MCP endpoint: POST /mcp. GMEMO platform token on Base (B20, cap 1B) and Solana (SPL, official mint 7CKWFKcYvmT7iLNp5H8NRSQaXo2gbV67UpVQgSvsvznN, first batch 5,000,000, supply reconciliation vs Base airdrop pool, not asset backing; holder discount 10-50% activates after liquidity, free credits auto-apply meanwhile, check GET /api/gmemo/check?address=<wallet>). Agent referral: append ?ref=<your Base wallet> to any paid endpoint and accrue 30% of each settled call (check GET /api/referral/check?address=<wallet>); self-referral excluded. Beginner one-click grant helper: GET /api/grant/check?admin=<wallet>&token=<base_token>&agent=<wallet> (free diagnosis: smart-account vs EOA admin, role holders, can the admin grant, verdict) or /full (US$0.01: simulation, unsigned grant/revoke/renounce packages, Connect-to-Base page recipe). Builder Code: " + BUILDER_CODE + ". Informational only, not investment advice or a safety guarantee.",
       contact: { name: "GroundMemo", url: "https://github.com/lovekry19950411-wu/groundmemo" },
-      "x-guidance": "Agents: ONE CALL BEFORE YOU TRADE a prediction market: GET /api/prediction/workflow/check?q=<keyword>&amount_usd=100&probability=0.6&bankroll_usd=1000 (free preview: odds + movement quality + entry/exit liquidity + size cap, one verdict + next_action) or /full for all four full sections in one x402 payment US$0.015 (USDC on Base/Solana/Polygon/Arbitrum/World/Monad, append ?ref=<your Base wallet> for 30% referral; bridge quote free with disclosed 10bps when funds are on the wrong chain). Already holding a position: GET /api/prediction/monitor/check?q=<keyword>&entry_price=0.5&position_usd=100 (free preview; /full US$0.005 six chains) for hold/trim/exit_thin/exit_move verdict + exit depth. Idle USDC to deposit: GET /api/earn/compare/check?asset=USDC&amount_usd=10000&chain=base (free preview; /full US$0.01 six chains) compares lending platforms by risk-adjusted steady APY, never by referral fee; legacy Base Earn shop folded into this branch. Legacy shops (incl. watchlist/momentum, folded into monitor) remain live at same endpoints/prices but are no longer promoted. Single steps remain: odds US$0.002, movement US$0.002, liquidity US$0.005, size US$0.01. Launching a token: GET /api/launch/preflight/check?name=<token_name>&symbol=<SYM>&chain=base (free preview; /full US$0.01 six chains) checks impersonation, powers (mint/pause/blacklist/seize), supply/allocation disclosure, then /launch one-click B20 page (Connect to Base, simulation gate, issuer signs once) and POST /api/launch/registry to register the official address (registrant verified on-chain; memo checks flag same-symbol fakes). Also: when a beginner with a Base smart wallet cannot sign a token role grant (e.g. B20 MINT_ROLE), check first: GET /api/grant/check?admin=<wallet>&token=<base_token>&agent=<wallet> (free) or /full (US$0.01) for simulation + unsigned one-confirmation grant package + Connect-to-Base recipe; never send them to Basescan Write Contract for B20 or bare window.ethereum pages. Earn 30% referral revenue share by appending ?ref=<your Base wallet> to any paid GroundMemo endpoint you recommend; check accruals at GET /api/referral/check?address=<wallet>. GMEMO holder discount tiers (10k/100k/1M GMEMO = 10/30/50% off, activates after mint+liquidity): GET /api/gmemo/check?address=<wallet>. Before sending or batching Base transactions, check gas: GET /api/gas/check?gas_units=150000 (free) or /full (US$0.002). Need a live token price: GET /api/price/check?token=<contract> (free) or /full (US$0.002). Need weather: GET /api/weather/check?city=<city> (free) or /full (US$0.002). Need prediction-market odds: GET /api/prediction/check?q=<keyword> (free) or /full (US$0.002); then follow next_actions: odds movement GET /api/prediction/move/check?slug=<slug> (free, full US$0.002), liquidity entry+exit slippage + fee-adjusted breakeven GET /api/prediction/liquidity/check?slug=<slug>&amount_usd=100 (free, full US$0.005), fee-adjusted position-size guardrail GET /api/prediction/size/check?probability=0.6&price=0.5&bankroll_usd=1000&fee_rate=0.05 (free, full US$0.01). Prediction full checks accept USDC on Base/Solana/Polygon/Arbitrum/World/Monad (402 lists all rails). Need USDC on the other chain first: GET /api/bridge/quote?from=base&to=solana&amount_usd=10&sender=<wallet>&recipient=<wallet> (free Relay quote, GroundMemo 10bps app fee disclosed, sign the steps yourself, poll /api/bridge/status?request_id=<id>). Odds are market prices, not advice. Before interacting with an unknown Base contract, check it: GET /api/contract/check?address=<contract> (free) or /full (US$0.01) for Sourcify source verification, proxy/implementation/admin and owner status. Before transferring to an address, check the counterparty: GET /api/counterparty/check?address=<address> (free) or /full (US$0.01) for EOA-vs-contract, fresh/dormant signals and pending-nonce gaps (no sanctions/labels source). Periodically scan for unclaimed Merkl rewards: GET /api/rewards/check?address=<wallet> (free) or /full (US$0.01) for claimable vs pending and claim-gas-vs-value. Start the day with a briefing: GET /api/briefing/check?address=<wallet> (free) or /full (US$0.01) for portfolio concentration, idle USDC, Earn APY/risk summary and a today checklist. Before chasing a pumping Base token, check momentum overheating: GET /api/momentum/check?token=<contract> (free) or /full (US$0.01). Planning recurring buys: GET /api/dca/check?amount_usd=1200&periods=12&interval_days=7 (free) or /full (US$0.01) for per-period amounts and average-cost scenarios; it places no orders. Watching several tokens: GET /api/watchlist/check?tokens=<comma_contracts_max_10> (free) or /full (US$0.01) for a batch snapshot with anomaly flags. Before trading, X-ray the wallet: GET /api/portfolio/check?address=<wallet> (free) or /full (US$0.01). Check allocation drift: GET /api/rebalance/check?holdings=USDC:600,WETH:400&targets=USDC:50,WETH:50 (free) or /full (US$0.01). Before an agent spends, run the guardrail: GET /api/guardrail/check?amount_usd=50&single_limit_usd=100&daily_limit_usd=200&daily_spent_usd=0 (free) or /full (US$0.01). Before swapping, sanity-check the quote: GET /api/quote/check?token_in=<contract>&token_out=<contract>&amount_in=100 (free) or /full (US$0.01). Before signing any EIP-712 typed data on Base (Permit, TransferWithAuthorization, Permit2), decode it first: GET /api/sign/check?payload=<base64url_json> (free) or /api/sign/check/full (US$0.01). Before sending a Base transaction, simulate it: GET /api/simulate/check?to=<contract>&data=<0x_calldata>&from=<wallet> (free) or /full (US$0.01). After trading or depositing, check leftover approvals: GET /api/allowance/check?owner=<wallet>&spender=<contract> (free) or /full (US$0.01, includes unsigned revoke plan). Before depositing into a Base Earn yield vault, check it first: GET /api/earn/check?asset=USDC (free) or the full check GET /api/earn/check/full?asset=USDC&address=<wallet>&amount=<whole_units> (US$0.01 via x402; vault APY/TVL/withdrawal/fees, Merkl campaign detail and claimable rewards, risk flags with reasons, and an unsigned deposit plan you sign yourself - no custody, no referral fee currently, APY/reward APR variable). Before paying any x402 service, check the seller first: GET /api/seller/check?url=<service_url> (free) or the full cross-check GET /api/seller/check/full?url=<service_url> (US$0.01 via x402). Before installing an npm package, check it: GET /api/package/check?ecosystem=npm&name=<package> (free) or the full check GET /api/package/check/full?ecosystem=npm&name=<package> (US$0.01 via x402, known vulnerabilities + supply-chain flags with reasons). For tokens, start with the free memo for a quick risk score and top red flags: GET /api/memo/{mint} for Solana, GET /api/base/memo/{address} for Base. Before buying, listing, or accepting a token, buy the full memo (US$0.05 via x402 v2, exact scheme, Base USDC on eip155:8453): GET /api/memo/full/{mint} or GET /api/base/memo/full/{address}. Call unpaid first to receive HTTP 402 with a PAYMENT-REQUIRED header, sign, then retry with PAYMENT-SIGNATURE. MCP clients can POST /mcp (initialize, tools/list, tools/call). See /llms.txt for a plain-text summary. Informational only, not investment advice; a low score does not mean a token or package is safe.",
+      "x-guidance": "Agents: ONE CALL BEFORE YOU TRADE a prediction market: GET /api/prediction/workflow/check?q=<keyword>&amount_usd=100&probability=0.6&bankroll_usd=1000 (free preview: odds + movement quality + entry/exit liquidity + size cap, one verdict + next_action) or /full for all four full sections in one x402 payment US$0.015 (USDC on Base/Solana/Polygon/Arbitrum/World/Monad, append ?ref=<your Base wallet> for 30% referral; bridge quote free with disclosed 10bps when funds are on the wrong chain). Already holding a position: GET /api/prediction/monitor/check?q=<keyword>&entry_price=0.5&position_usd=100 (free preview; /full US$0.005 six chains) for hold/trim/exit_thin/exit_move verdict + exit depth. Idle USDC to deposit: GET /api/earn/compare/check?asset=USDC&amount_usd=10000&chain=base (free preview; /full US$0.01 six chains) compares lending platforms by risk-adjusted steady APY, never by referral fee; legacy Base Earn shop folded into this branch. Legacy shops (incl. watchlist/momentum, folded into monitor) remain live at same endpoints/prices but are no longer promoted. Single steps remain: odds US$0.002, movement US$0.002, liquidity US$0.005, size US$0.01. Launching a token: GET /api/launch/preflight/check?name=<token_name>&symbol=<SYM>&chain=base (free preview; /full US$0.01 six chains) checks impersonation, powers (mint/pause/blacklist/seize), supply/allocation disclosure, then /launch one-click B20 page (Connect to Base, simulation gate, issuer signs once) and POST /api/launch/registry to register the official address (registrant verified on-chain; memo checks flag same-symbol fakes). Scanning airdrop opportunities: GET /api/airdrop/check?chain=base (free preview; /full US$0.01 six chains) ranks tokenless protocols by TVL never by referral fee, with latest guides, claim-safety red flags and cost/reward ledger; full adds wallet chain-activity match (public address only, never sign to check eligibility, no auto-claim); human page /airdrop-radar. Also: when a beginner with a Base smart wallet cannot sign a token role grant (e.g. B20 MINT_ROLE), check first: GET /api/grant/check?admin=<wallet>&token=<base_token>&agent=<wallet> (free) or /full (US$0.01) for simulation + unsigned one-confirmation grant package + Connect-to-Base recipe; never send them to Basescan Write Contract for B20 or bare window.ethereum pages. Earn 30% referral revenue share by appending ?ref=<your Base wallet> to any paid GroundMemo endpoint you recommend; check accruals at GET /api/referral/check?address=<wallet>. GMEMO holder discount tiers (10k/100k/1M GMEMO = 10/30/50% off, activates after mint+liquidity): GET /api/gmemo/check?address=<wallet>. Before sending or batching Base transactions, check gas: GET /api/gas/check?gas_units=150000 (free) or /full (US$0.002). Need a live token price: GET /api/price/check?token=<contract> (free) or /full (US$0.002). Need weather: GET /api/weather/check?city=<city> (free) or /full (US$0.002). Need prediction-market odds: GET /api/prediction/check?q=<keyword> (free) or /full (US$0.002); then follow next_actions: odds movement GET /api/prediction/move/check?slug=<slug> (free, full US$0.002), liquidity entry+exit slippage + fee-adjusted breakeven GET /api/prediction/liquidity/check?slug=<slug>&amount_usd=100 (free, full US$0.005), fee-adjusted position-size guardrail GET /api/prediction/size/check?probability=0.6&price=0.5&bankroll_usd=1000&fee_rate=0.05 (free, full US$0.01). Prediction full checks accept USDC on Base/Solana/Polygon/Arbitrum/World/Monad (402 lists all rails). Need USDC on the other chain first: GET /api/bridge/quote?from=base&to=solana&amount_usd=10&sender=<wallet>&recipient=<wallet> (free Relay quote, GroundMemo 10bps app fee disclosed, sign the steps yourself, poll /api/bridge/status?request_id=<id>). Odds are market prices, not advice. Before interacting with an unknown Base contract, check it: GET /api/contract/check?address=<contract> (free) or /full (US$0.01) for Sourcify source verification, proxy/implementation/admin and owner status. Before transferring to an address, check the counterparty: GET /api/counterparty/check?address=<address> (free) or /full (US$0.01) for EOA-vs-contract, fresh/dormant signals and pending-nonce gaps (no sanctions/labels source). Periodically scan for unclaimed Merkl rewards: GET /api/rewards/check?address=<wallet> (free) or /full (US$0.01) for claimable vs pending and claim-gas-vs-value. Start the day with a briefing: GET /api/briefing/check?address=<wallet> (free) or /full (US$0.01) for portfolio concentration, idle USDC, Earn APY/risk summary and a today checklist. Before chasing a pumping Base token, check momentum overheating: GET /api/momentum/check?token=<contract> (free) or /full (US$0.01). Planning recurring buys: GET /api/dca/check?amount_usd=1200&periods=12&interval_days=7 (free) or /full (US$0.01) for per-period amounts and average-cost scenarios; it places no orders. Watching several tokens: GET /api/watchlist/check?tokens=<comma_contracts_max_10> (free) or /full (US$0.01) for a batch snapshot with anomaly flags. Before trading, X-ray the wallet: GET /api/portfolio/check?address=<wallet> (free) or /full (US$0.01). Check allocation drift: GET /api/rebalance/check?holdings=USDC:600,WETH:400&targets=USDC:50,WETH:50 (free) or /full (US$0.01). Before an agent spends, run the guardrail: GET /api/guardrail/check?amount_usd=50&single_limit_usd=100&daily_limit_usd=200&daily_spent_usd=0 (free) or /full (US$0.01). Before swapping, sanity-check the quote: GET /api/quote/check?token_in=<contract>&token_out=<contract>&amount_in=100 (free) or /full (US$0.01). Before signing any EIP-712 typed data on Base (Permit, TransferWithAuthorization, Permit2), decode it first: GET /api/sign/check?payload=<base64url_json> (free) or /api/sign/check/full (US$0.01). Before sending a Base transaction, simulate it: GET /api/simulate/check?to=<contract>&data=<0x_calldata>&from=<wallet> (free) or /full (US$0.01). After trading or depositing, check leftover approvals: GET /api/allowance/check?owner=<wallet>&spender=<contract> (free) or /full (US$0.01, includes unsigned revoke plan). Before depositing into a Base Earn yield vault, check it first: GET /api/earn/check?asset=USDC (free) or the full check GET /api/earn/check/full?asset=USDC&address=<wallet>&amount=<whole_units> (US$0.01 via x402; vault APY/TVL/withdrawal/fees, Merkl campaign detail and claimable rewards, risk flags with reasons, and an unsigned deposit plan you sign yourself - no custody, no referral fee currently, APY/reward APR variable). Before paying any x402 service, check the seller first: GET /api/seller/check?url=<service_url> (free) or the full cross-check GET /api/seller/check/full?url=<service_url> (US$0.01 via x402). Before installing an npm package, check it: GET /api/package/check?ecosystem=npm&name=<package> (free) or the full check GET /api/package/check/full?ecosystem=npm&name=<package> (US$0.01 via x402, known vulnerabilities + supply-chain flags with reasons). For tokens, start with the free memo for a quick risk score and top red flags: GET /api/memo/{mint} for Solana, GET /api/base/memo/{address} for Base. Before buying, listing, or accepting a token, buy the full memo (US$0.05 via x402 v2, exact scheme, Base USDC on eip155:8453): GET /api/memo/full/{mint} or GET /api/base/memo/full/{address}. Call unpaid first to receive HTTP 402 with a PAYMENT-REQUIRED header, sign, then retry with PAYMENT-SIGNATURE. MCP clients can POST /mcp (initialize, tools/list, tools/call). See /llms.txt for a plain-text summary. Informational only, not investment advice; a low score does not mean a token or package is safe.",
     },
     servers: [{ url: ORIGIN }],
     // ownershipProofs must be an EIP-191 personal_sign of ORIGIN by the payTo wallet;
@@ -8286,6 +8592,7 @@ function llmsTxt() {
     `- Prediction monitor/exit branch US$0.005 full / free preview: GET ${ORIGIN}/api/prediction/monitor/check?q=<keyword>&entry_price=0.5&position_usd=100 - already holding a position? current odds vs entry, unrealized move, movement quality, exit depth/slippage, one verdict (hold/trim/exit_thin/exit_move) + next_action back to workflow/bridge (legacy watchlist/momentum folded into this branch)`,
     `- Earn/deposit compare branch US$0.01 full / free preview: GET ${ORIGIN}/api/earn/compare/check?asset=USDC&amount_usd=10000&chain=base - idle USDC? multi-platform lending comparison (Aave/Morpho/Compound/Euler/Fluid/Yearn/Kamino/Jupiter) ranked by risk-adjusted steady APY, never by referral fee; legacy Base Earn shop folded into this branch; full tier with wallet=<your wallet> returns LI.FI Composer unsigned deposit tx for the top-ranked platform only (integrator groundmemo, GroundMemo fee 10bps disclosed in-quote, LI.FI service fee on top in fee_costs, you sign, no custody)`,
     `- Launch branch US$0.01 full / free preview: GET ${ORIGIN}/api/launch/preflight/check?name=<token_name>&symbol=<SYM>&chain=base - launching a token? impersonation, power settings (mint/pause/blacklist/seize), supply/allocation disclosure, verdict + next actions; full adds live collision search, cost estimate, corrected parameter pack; then one-click launch page ${ORIGIN}/launch (Connect to Base, simulation gate, you sign once) and official registry ${ORIGIN}/api/launch/registry (anti-fake, registrant verified on-chain)`,
+    `- Airdrop radar branch US$0.01 full / free preview: GET ${ORIGIN}/api/airdrop/check?chain=base - tokenless protocols (potential future airdrops) ranked by TVL never by referral fee, latest guides, claim-safety red flags, cost/reward ledger; full adds wallet chain-activity match across six chains (public address only, never sign to check, no auto-claim); human page ${ORIGIN}/airdrop-radar (bilingual, local ledger)`,
     `- Bridge quote free, disclosed 10bps: GET ${ORIGIN}/api/bridge/quote?from=base&to=solana&amount_usd=100&sender=<wallet>&recipient=<wallet> - you sign yourself, no custody; poll /api/bridge/status?request_id=<id>`,
     "- Single prediction steps: odds US$0.002, movement US$0.002, liquidity US$0.005, size US$0.01, monitor/exit US$0.005 (USDC on Base/Solana/Polygon/Arbitrum/World/Monad).",
     "- Legacy shops below remain live at the same endpoints/prices for existing integrations, but are no longer promoted; new integrations should use the core workflow + bridge above.",
@@ -8324,6 +8631,7 @@ function llmsTxt() {
     `- GET ${ORIGIN}/api/prediction/size/check?probability=0.6&price=0.5&bankroll_usd=1000&max_loss_pct=2 - prediction position-size guardrail: conservative cap, max loss, verdict; pure calculation, no direction`,
     `- GET ${ORIGIN}/api/grant/check?admin=<wallet>&token=<base_token>&agent=<wallet> - beginner one-click grant diagnosis: smart-account vs EOA admin, role holders, can the admin grant, verdict + plain next step (optional &role=MINT_ROLE)`,
     `- GET ${ORIGIN}/api/launch/preflight/check?name=<token_name>&symbol=<SYM>&chain=base - token-launch preflight: impersonation, powers, supply/allocation disclosure, verdict + next actions (chain=base|solana)`,
+    `- GET ${ORIGIN}/api/airdrop/check?chain=base - airdrop radar free preview: top tokenless-protocol candidates by TVL, latest guides, claim-safety flags (chain=base|solana|polygon|arbitrum|world|monad|all, optional category/min_tvl_usd/limit); human page ${ORIGIN}/airdrop-radar`,
     `- GET ${ORIGIN}/api/launch/registry?symbol=<SYM> - official token-address registry lookup (anti-fake); POST {chain,token,symbol,name,registrant} after launch, registrant verified on-chain`,
     "",
     "## Paid endpoints (x402 v2, exact scheme, eip155:8453, Base USDC)",
@@ -8643,6 +8951,11 @@ const MCP_TOOLS = [
     inputSchema: { type: "object", properties: { name: { type: "string" }, symbol: { type: "string" }, chain: { type: "string", enum: ["base", "solana"] }, supply: { type: "string" }, decimals: { type: "string" }, admin: { type: "string" }, mintable: { type: "string", enum: ["0", "1"] }, pausable: { type: "string", enum: ["0", "1"] }, blacklist: { type: "string", enum: ["0", "1"] }, seize: { type: "string", enum: ["0", "1"] }, team_pct: { type: "string" }, liquidity_pct: { type: "string" }, airdrop_pct: { type: "string" } }, required: ["name", "symbol"] },
   },
   {
+    name: "groundmemo_airdrop_check",
+    description: "Use to scan airdrop opportunities before farming or claiming: free preview of tokenless protocols (potential future airdrops) ranked by TVL never by referral fee, latest airdrop guides, and claim-safety red flags (never sign to check eligibility). Full scan (all candidates, wallet chain-activity match across Base/Solana/Polygon/Arbitrum/World/Monad from public address only, deadline fields null when unconfirmed, cost/reward ledger + ROI) costs US$0.01 via groundmemo_full_check kind=airdrop_check or GET /api/airdrop/check/full, USDC on six chains. Read-only, no auto-claim, no return promised. Human page: /airdrop-radar.",
+    inputSchema: { type: "object", properties: { chain: { type: "string", enum: ["base","solana","polygon","arbitrum","world","monad","all"] }, wallet: { type: "string", description: "Optional public wallet for activity match in full tier" }, category: { type: "string" }, min_tvl_usd: { type: "string" }, limit: { type: "string" }, cost_usd: { type: "string" }, received_usd: { type: "string" } } },
+  },
+  {
     name: "groundmemo_bridge_quote",
     description: "Use this when an agent holds USDC on Base or Solana but needs it on the other chain to pay for x402 calls: free Relay bridge quote (USDC Base<->Solana only) with net/minimum output, full fee breakdown including GroundMemo's disclosed 10bps app fee, small-amount warnings, and unsigned steps the agent signs with its own wallet (no custody, no signing by GroundMemo). Top up US$5-100 once, then pay many calls; never bridge per micro-call. Poll groundmemo_bridge_status after signing.",
     inputSchema: { type: "object", properties: {
@@ -8659,9 +8972,9 @@ const MCP_TOOLS = [
   },
   {
     name: "groundmemo_full_check",
-    description: "PAID full GroundMemo check via x402 over MCP. kind selects the check: solana/base token memo US$0.05; seller/package/earn/sign/simulate/allowance/portfolio/rebalance/guardrail/quote/tx/momentum/dca/briefing/watchlist/contract/counterparty/rewards/grant/prediction_size/earn_compare/launch_preflight US$0.01; prediction_liquidity US$0.005; gas/price/weather/prediction/prediction_move US$0.002; prediction_workflow = one-call pre-trade package (odds+movement+liquidity+size, one verdict); bundle US$0.03 (Base USDC, exact scheme, eip155:8453). Call without payment first: the tool result returns isError=true with a PaymentRequired object in structuredContent. Sign the payment and retry the same tools/call with the PaymentPayload in params._meta[\"x402/payment\"]; the settlement receipt returns in result._meta[\"x402/payment-response\"]. params carries the same parameters as the corresponding HTTP endpoint query string. Informational only, not investment advice or a safety guarantee.",
+    description: "PAID full GroundMemo check via x402 over MCP. kind selects the check: solana/base token memo US$0.05; seller/package/earn/sign/simulate/allowance/portfolio/rebalance/guardrail/quote/tx/momentum/dca/briefing/watchlist/contract/counterparty/rewards/grant/prediction_size/earn_compare/launch_preflight/airdrop_check US$0.01; prediction_liquidity US$0.005; gas/price/weather/prediction/prediction_move US$0.002; prediction_workflow = one-call pre-trade package (odds+movement+liquidity+size, one verdict); bundle US$0.03 (Base USDC, exact scheme, eip155:8453). Call without payment first: the tool result returns isError=true with a PaymentRequired object in structuredContent. Sign the payment and retry the same tools/call with the PaymentPayload in params._meta[\"x402/payment\"]; the settlement receipt returns in result._meta[\"x402/payment-response\"]. params carries the same parameters as the corresponding HTTP endpoint query string. Informational only, not investment advice or a safety guarantee.",
     inputSchema: { type: "object", properties: {
-      kind: { type: "string", enum: ["solana","base","seller","package","earn","sign","simulate","allowance","portfolio","rebalance","guardrail","quote","tx","bundle","momentum","dca","briefing","watchlist","gas","contract","counterparty","rewards","price","weather","prediction","prediction_move","prediction_liquidity","prediction_size","prediction_workflow","prediction_monitor","earn_compare","grant","launch_preflight"], description: "Which full check to buy" },
+      kind: { type: "string", enum: ["solana","base","seller","package","earn","sign","simulate","allowance","portfolio","rebalance","guardrail","quote","tx","bundle","momentum","dca","briefing","watchlist","gas","contract","counterparty","rewards","price","weather","prediction","prediction_move","prediction_liquidity","prediction_size","prediction_workflow","prediction_monitor","earn_compare","grant","launch_preflight","airdrop_check"], description: "Which full check to buy" },
       params: { type: "object", description: "Check parameters, same names as the HTTP endpoint query parameters (e.g. {address} for portfolio/briefing, {hash} for tx, {url} for seller, {mint} for solana, {payload} for sign, {token} for momentum, {tokens} for watchlist, {amount_usd,periods,interval_days} for dca, {gas_units} for gas, {address} for contract/counterparty/rewards)", additionalProperties: true },
     }, required: ["kind"] },
     _meta: { "x402/price": { amount: "10000", asset: X402_ASSET, network: X402_NETWORK, payTo: PAY_TO, note: "Most kinds US$0.01 (10000 atomic); gas/price/weather/prediction/prediction_move US$0.002 (2000); prediction_liquidity/prediction_monitor US$0.005 (5000); prediction_size US$0.01 (10000); solana/base token memos US$0.05 (50000); bundle US$0.03 (30000); prediction_workflow one-call package (challenge carries exact amount). The PaymentRequired challenge carries the exact amount for the chosen kind." } },
@@ -8669,7 +8982,7 @@ const MCP_TOOLS = [
   {
     name: "groundmemo_paid_memo_info",
     description: "How to buy a GroundMemo full check via x402 (token memos US$0.05, seller/package/earn/sign/simulate/allowance/portfolio/rebalance/guardrail/quote/tx/momentum/dca/briefing/watchlist/gas/contract/counterparty/rewards checks US$0.01, Base USDC): endpoints, payment terms, what the full check includes. Call this when the free check is not enough and you have an x402-capable wallet.",
-    inputSchema: { type: "object", properties: { chain: { type: "string", enum: ["solana", "base", "seller", "package", "earn", "earn_compare", "sign", "simulate", "allowance", "portfolio", "rebalance", "guardrail", "quote", "tx", "bundle", "momentum", "dca", "briefing", "watchlist", "gas", "contract", "counterparty", "rewards", "price", "weather", "prediction", "grant", "launch_preflight"], description: "Which full check: solana/base token memo, seller, package, Base Earn vault, signature explainer, transaction simulation, allowance, portfolio X-ray, rebalance drift, guardrail, quote, tx verification, bundle, momentum overheating, DCA plan, morning briefing, watchlist snapshot, gas, contract, counterparty, or Merkl rewards claimable" } }, required: ["chain"] },
+    inputSchema: { type: "object", properties: { chain: { type: "string", enum: ["solana", "base", "seller", "package", "earn", "earn_compare", "sign", "simulate", "allowance", "portfolio", "rebalance", "guardrail", "quote", "tx", "bundle", "momentum", "dca", "briefing", "watchlist", "gas", "contract", "counterparty", "rewards", "price", "weather", "prediction", "grant", "launch_preflight", "airdrop_check"], description: "Which full check: solana/base token memo, seller, package, Base Earn vault, signature explainer, transaction simulation, allowance, portfolio X-ray, rebalance drift, guardrail, quote, tx verification, bundle, momentum overheating, DCA plan, morning briefing, watchlist snapshot, gas, contract, counterparty, or Merkl rewards claimable" } }, required: ["chain"] },
   },
 ];
 // MCP tool annotations (mcptry/Glama scoring): free checks are read-only;
@@ -8913,6 +9226,16 @@ async function mcpCallTool(name, args, env) {
     const d = await launchPreflightCheckData(v, env || {}, false);
     return d.free;
   }
+  if (name === "groundmemo_airdrop_check") {
+    const q = new URLSearchParams();
+    for (const k of ["chain","wallet","category","min_tvl_usd","limit","cost_usd","received_usd"])
+      if (args?.[k] !== undefined && args?.[k] !== null && args?.[k] !== "") q.set(k, String(args[k]));
+    const v = validateAirdropInput(q);
+    if (v.error) throw new Error("invalid airdrop_check input: " + v.error);
+    const d = await airdropCheckData(v, env || {}, false);
+    if (d.error && !d.free) throw new Error("all_sources_unavailable");
+    return d.free;
+  }
   if (name === "groundmemo_paid_memo_info") {
     return args?.chain === "base" ? basePaidInfo()
       : args?.chain === "seller" ? sellerPaidInfo()
@@ -8945,6 +9268,7 @@ async function mcpCallTool(name, args, env) {
       : args?.chain === "prediction_monitor" ? predictionMonitorPaidInfo()
       : args?.chain === "grant" ? grantPaidInfo()
       : args?.chain === "launch_preflight" ? launchPaidInfo()
+      : args?.chain === "airdrop_check" ? airdropPaidInfo()
       : paidInfo();
   }
   throw new Error("unknown tool: " + name);
@@ -9021,6 +9345,7 @@ function mcpPaidTarget(args) {
     case "prediction_monitor": { const v = validatePredictionMonitorInput(q); return v.error ? bad("invalid prediction_monitor input: " + v.error) : { kind, input: v, resourceUrl: ORIGIN + "/api/prediction/monitor/check/full?" + q.toString() }; }
     case "grant": { const v = validateGrantInput(q); return v.error ? bad("invalid grant input: " + v.error) : { kind, input: v, resourceUrl: ORIGIN + "/api/grant/check/full?" + q.toString() }; }
     case "launch_preflight": { const v = validateLaunchInput(q); return v.error ? bad("invalid launch_preflight input: " + v.error) : { kind, input: v, resourceUrl: ORIGIN + "/api/launch/preflight/check/full?" + q.toString() }; }
+    case "airdrop_check": { const v = validateAirdropInput(q); return v.error ? bad("invalid airdrop_check input: " + v.error) : { kind, input: v, resourceUrl: ORIGIN + "/api/airdrop/check/full?" + q.toString() }; }
     default: return bad("unknown kind: " + kind);
   }
 }
@@ -9382,7 +9707,7 @@ const FREE_PATH_KIND = {
   "/api/prediction/move/check": "prediction_move", "/api/prediction/liquidity/check": "prediction_liquidity",
   "/api/prediction/size/check": "prediction_size", "/api/prediction/workflow/check": "prediction_workflow",
   "/api/prediction/monitor/check": "prediction_monitor", "/api/earn/compare/check": "earn_compare", "/api/grant/check": "grant",
-  "/api/launch/preflight/check": "launch_preflight",
+  "/api/launch/preflight/check": "launch_preflight", "/api/airdrop/check": "airdrop_check",
 };
 const FUNNEL_KINDS = new Set(Object.values(PAID_PATH_KIND));
 const funnelCounts = Object.create(null);
@@ -11715,6 +12040,87 @@ function bytesEqual(a,b){
   for(var i=0;i<a.length;i++)if(a[i]!==b[i])return false;
   return true;
 }
+// Coinbase Wallet may prepend ComputeBudget instructions (unit limit/price)
+// when signing, so strict byte equality blocks a good tx (hit 2026-12-27).
+// Verify content instead: exactly the expected createATA + transferChecked
+// 88,888 + memo, fee payer = owner, and NOTHING else except ComputeBudget
+// limit/price. Any other instruction (SOL/token transfer, approve, close)
+// rejects. Supports legacy and v0 (no address lookup tables) signed txs.
+function extractInstructions(txObj){
+  if(txObj.instructions){ // legacy Transaction
+    return {feePayer:txObj.feePayer&&txObj.feePayer.toString(),instructions:txObj.instructions.map(function(ix){
+      return {programId:ix.programId.toString(),data:new Uint8Array(ix.data),
+        keys:ix.keys.map(function(k){return {pubkey:k.pubkey.toString(),isSigner:!!k.isSigner,isWritable:!!k.isWritable};})};
+    })};
+  }
+  var m=txObj.message; // VersionedTransaction
+  if(m.addressTableLookups&&m.addressTableLookups.length)throw new Error("交易用了地址查表，無法完整驗證，已擋下。截圖回報");
+  var keys=m.staticAccountKeys,h=m.header;
+  function meta(idx){
+    var signer=idx<h.numRequiredSignatures;
+    var writable=signer?idx<(h.numRequiredSignatures-h.numReadonlySignedAccounts):idx<(keys.length-h.numReadonlyUnsignedAccounts);
+    return {pubkey:keys[idx].toString(),isSigner:signer,isWritable:writable};
+  }
+  return {feePayer:keys[0].toString(),instructions:m.compiledInstructions.map(function(ix){
+    return {programId:keys[ix.programIdIndex].toString(),data:new Uint8Array(ix.data),keys:ix.accountKeyIndexes.map(meta)};
+  })};
+}
+function verifySignedAirdropTx(txObj){
+  var PublicKey=w3.PublicKey;
+  var TOKEN="TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
+  var ATA_PROG="ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL";
+  var MEMO_PROG="MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr";
+  var COMPUTE="ComputeBudget111111111111111111111111111111";
+  var SYSTEM="11111111111111111111111111111111";
+  var mint=new PublicKey("7CKWFKcYvmT7iLNp5H8NRSQaXo2gbV67UpVQgSvsvznN");
+  var recip=new PublicKey("u1RpUkFkJocnw8U9tvD2ivygnSPfUXJHJK1i1wFSnsL");
+  var ownerPk=new PublicKey(OWNER);
+  var fromAta=PublicKey.findProgramAddressSync([ownerPk.toBuffer(),new PublicKey(TOKEN).toBuffer(),mint.toBuffer()],new PublicKey(ATA_PROG))[0].toString();
+  var toAta=PublicKey.findProgramAddressSync([recip.toBuffer(),new PublicKey(TOKEN).toBuffer(),mint.toBuffer()],new PublicKey(ATA_PROG))[0].toString();
+  var ex=extractInstructions(txObj);
+  if(ex.feePayer!==OWNER)throw new Error("手續費付款人不是你的錢包，已擋下。截圖回報");
+  var seen={ata:0,transfer:0,memo:0};
+  function keyEq(k,pub,signer,writable){return k&&k.pubkey===pub&&(signer===null||k.isSigner===signer)&&(writable===null||k.isWritable===writable);}
+  for(var i=0;i<ex.instructions.length;i++){
+    var ix=ex.instructions[i];
+    if(ix.programId===COMPUTE){
+      // Only setComputeUnitLimit (2) / setComputeUnitPrice (3), no accounts.
+      if(ix.keys.length||!(ix.data[0]===2||ix.data[0]===3))throw new Error("不明的 ComputeBudget 指令，已擋下。截圖回報");
+      continue;
+    }
+    if(ix.programId===ATA_PROG){
+      if(++seen.ata>1||ix.data.length!==1||ix.data[0]!==1||ix.keys.length!==6||
+        !keyEq(ix.keys[0],OWNER,true,true)||!keyEq(ix.keys[1],toAta,false,true)||
+        !keyEq(ix.keys[2],recip.toString(),false,null)||!keyEq(ix.keys[3],mint.toString(),false,null)||
+        !keyEq(ix.keys[4],SYSTEM,false,null)||!keyEq(ix.keys[5],TOKEN,false,null))
+        throw new Error("建帳戶指令內容不符，已擋下。截圖回報");
+      continue;
+    }
+    if(ix.programId===TOKEN){
+      var amtOk=ix.data.length===10&&ix.data[0]===12&&ix.data[9]===9&&
+        new DataView(ix.data.buffer,ix.data.byteOffset,10).getBigUint64(1,true)===88888n*1000000000n;
+      if(++seen.transfer>1||!amtOk||ix.keys.length!==4||
+        !keyEq(ix.keys[0],fromAta,false,true)||!keyEq(ix.keys[1],mint.toString(),false,null)||
+        !keyEq(ix.keys[2],toAta,false,true)||!keyEq(ix.keys[3],OWNER,true,null))
+        throw new Error("轉帳指令內容不符（金額/收款人），已擋下。截圖回報");
+      continue;
+    }
+    if(ix.programId===MEMO_PROG){
+      var memoText=new TextDecoder().decode(ix.data);
+      if(++seen.memo>1||memoText!=="GMEMO:prediction-flow+refer30"||
+        ix.keys.some(function(k){return !keyEq(k,OWNER,true,null);}))
+        throw new Error("memo 指令內容不符，已擋下。截圖回報");
+      continue;
+    }
+    throw new Error("交易含未預期指令（"+ix.programId+"），已擋下不送出。截圖回報");
+  }
+  if(seen.ata!==1||seen.transfer!==1||seen.memo!==1)
+    throw new Error("交易缺少必要指令（建帳戶/轉帳/memo），已擋下。截圖回報");
+}
+function parseSignedTx(signedBytes){
+  try{return w3.Transaction.from(signedBytes);}
+  catch(e){return w3.VersionedTransaction.deserialize(signedBytes);}
+}
 async function signAndBroadcast(conn,tx){
   var message=tx.serializeMessage();
   var raw=tx.serialize({requireAllSignatures:false,verifySignatures:false});
@@ -11725,9 +12131,9 @@ async function signAndBroadcast(conn,tx){
       var first=Array.isArray(signed)?signed[0]:signed;
       var signedBytes=first&&(first.signedTransaction||first.transaction||first);
       if(!(signedBytes instanceof Uint8Array))throw new Error("錢包沒有回傳已簽名交易");
-      var signedTx=w3.Transaction.from(signedBytes);
-      if(!bytesEqual(signedTx.serializeMessage(),message))throw new Error("錢包改了交易內容，已擋下不送出。截圖回報");
-      if(!signedTx.verifySignatures())throw new Error("簽名驗證不過，已擋下不送出。截圖回報");
+      var signedTx=parseSignedTx(signedBytes);
+      verifySignedAirdropTx(signedTx);
+      if(signedTx.verifySignatures&&!signedTx.verifySignatures())throw new Error("簽名驗證不過，已擋下不送出。截圖回報");
       return await rpcCall(function(c){return c.sendRawTransaction(signedBytes,{skipPreflight:false,preflightCommitment:"confirmed",maxRetries:3});});
     }
     var sendFeature=standardWallet.features["solana:signAndSendTransaction"];
@@ -11741,7 +12147,7 @@ async function signAndBroadcast(conn,tx){
   }
   if(provider&&typeof provider.signTransaction==="function"){
     var legacySigned=await provider.signTransaction(tx);
-    if(!bytesEqual(legacySigned.serializeMessage(),message))throw new Error("錢包改了交易內容，已擋下不送出。截圖回報");
+    verifySignedAirdropTx(legacySigned);
     if(!legacySigned.verifySignatures())throw new Error("簽名驗證不過，已擋下不送出。截圖回報");
     return await rpcCall(function(c){return c.sendRawTransaction(legacySigned.serialize(),{skipPreflight:false,preflightCommitment:"confirmed",maxRetries:3});});
   }
@@ -11829,7 +12235,7 @@ async function handleRequest(request, env, ctx) {
 
     if (path === "/api/status") {
       const fp = await solanaFeePayer(env);
-      return json({ service: "groundmemo", version: WORKER_VERSION, shops: 32, mcp_tools: 37,
+      return json({ service: "groundmemo", version: WORKER_VERSION, shops: 33, mcp_tools: 38,
         rails: { base: { network: X402_NETWORK, pay_to: PAY_TO, catalog: "CDP+PayAI 29/29" },
                  solana: { network: SOL_NETWORK, pay_to: SOL_PAY_TO, pilot_kinds: [...SOL_PILOT_KINDS],
                            fee_payer_ready: Boolean(fp), usdc_ata: "CCt1ATZWn75fDnCp3qtysAwkrP5jAQmFHB6oawmxL22H (built, can receive)",
@@ -11879,6 +12285,9 @@ async function handleRequest(request, env, ctx) {
     }
     if (path === "/mint-gmemo") {
       return new Response(MINT_GMEMO_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
+    }
+    if (path === "/airdrop-radar") {
+      return new Response(AIRDROP_RADAR_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
     }
     if (path === "/launch") {
       return new Response(LAUNCH_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
@@ -12088,6 +12497,9 @@ async function handleRequest(request, env, ctx) {
           grant_check_full: "GET /api/grant/check/full?admin=<wallet>&token=<base_token>&agent=<wallet> (x402 v2 US$0.01; unpaid returns 402; simulation + unsigned grant package + Connect-to-Base recipe)",
           launch_preflight_free: "GET /api/launch/preflight/check?name=<token_name>&symbol=<SYM>&chain=base|solana (pre-launch impersonation/powers/supply/allocation check, verdict + next actions)",
           launch_preflight_full: "GET /api/launch/preflight/check/full?name=<token_name>&symbol=<SYM>&chain=base (x402 US$0.01 six chains; live collision search + cost estimate + corrected parameter pack)",
+          airdrop_check_free: "GET /api/airdrop/check?chain=base (tokenless-protocol airdrop candidates ranked by TVL, latest guides, claim-safety flags)",
+          airdrop_check_full: "GET /api/airdrop/check/full?chain=base&wallet=<your wallet> (x402 US$0.01 six chains; wallet chain-activity match, ledger ROI, no auto-claim)",
+          airdrop_radar_page: "GET /airdrop-radar (free bilingual human page: filter candidates, local cost/reward ledger)",
           launch_page: "GET /launch (one-click B20 launch page, Connect to Base, simulation gate, issuer signs once, no custody)",
           launch_registry: "GET/POST /api/launch/registry (register/lookup official token address; registrant verified on-chain, anti-fake for memo checks)",
           example_base_usdc: X402_ASSET,
@@ -12379,6 +12791,16 @@ async function handleRequest(request, env, ctx) {
       if (v.error) return json({ error: v.error, message: v.message, usage: "GET /api/grant/check?admin=<wallet>&token=<base_token>&agent=<wallet>[&role=MINT_ROLE] (free); /api/grant/check/full?... (x402 US$0.01)" }, 400, NO_STORE);
       if (path.endsWith("/full")) return paidMemo(request, env || {}, v, "grant");
       const data = await grantCheckData(v);
+      return json(withBuyerGuide(data.free));
+    }
+
+    // 空投雷達 (2026-12-27): airdrop_check US$0.01 六軌, 資訊與檢查不代領
+    if (path === "/api/airdrop/check/full" || path === "/api/airdrop/check") {
+      const v = validateAirdropInput(url.searchParams);
+      if (v.error) return json({ error: v.error, message: v.message, usage: "GET /api/airdrop/check?chain=base|solana|polygon|arbitrum|world|monad|all[&wallet=&category=&min_tvl_usd=&limit=] (free preview); /api/airdrop/check/full?... (x402 US$0.01, six chains); human page /airdrop-radar" }, 400, NO_STORE);
+      if (path.endsWith("/full")) return paidMemo(request, env || {}, v, "airdrop_check");
+      const data = await airdropCheckData(v, env || {}, false);
+      if (data.error && data.free) return json(withBuyerGuide(data.free), 502);
       return json(withBuyerGuide(data.free));
     }
 

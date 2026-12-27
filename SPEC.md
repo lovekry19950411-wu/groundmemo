@@ -136,3 +136,10 @@
 - 通用鑄造頁 `/launch`（英文、參數預填）：表單名稱/代號/decimals/供應上限/初始鑄造/權力勾選（SEIZE 預設關），Connect to Base smartWalletOnly 主按鈕＋EIP-6963 次按鈕＋診斷欄，帳戶須等於 admin、模擬成功才開放簽、本人一次確認、receipt 輪詢、成功後一鍵登記。舊 /grant-gmemo、/mint-sol-gmemo 不動。Solana 頁面給 checklist 引導（通用 Sol 鑄造頁未做，不假裝）。
 - 登記防假幣 `/api/launch/registry`：POST {chain,token,symbol,name,registrant} 免費登記，registrant 鏈上驗證（Base hasRole DEFAULT_ADMIN 或 owner()、且 symbol() 須與宣稱一致；Solana mint authority），通過標 verified_admin_role、否則 self_declared 永不冒充官方、未驗證不能覆蓋已驗證。GET ?token=&chain= 或 ?symbol= 查詢。存 D1 meta（launchreg:*，KV fallback），寫入只在登記時。base/solana memo 與 contract 檢查附 official_registry；同 symbol 已有 verified 登記而地址不同 → possible_impersonator danger 旗標。
 - 誠實狀態：尚無真人開發者使用發幣一條龍、無收入；GMEMO 官方登記待部署後寫入生產 D1 並驗證。
+
+## 空投雷達 airdrop_check（2026-12-27 使用者拍板自用＋賣代理，0.24.0）
+- 定位：空投機會檢查一條龍（自家設計，不抄「撸毛助手」程式/文案）。資訊與檢查而已：不代領、不碰私鑰、不保證收益、不刷量不女巫；排名永遠不看抽成（本店無抽成）。
+- 資料源（實查免費免 key）：DefiLlama protocols API 無原生幣協議＝潛在空投候選（排除 CEX/Bridge/Curator 等類別、TVL≥10萬，Cache API＋isolate 快取 30 分鐘）；airdrops.io RSS 最新指南（標來源日期）；公開 RPC 錢包活動（六鏈 nonce/balance 只讀）。資格/可領無通用公開 API，誠實標 unknown；到期日無確認來源一律 null 不編倒數。單源失敗降級標 sources，全源失敗 502 不收費。
+- 新店 airdrop_check US$0.01 六軌（shops 33、mcp_tools 38）：免費 `GET /api/airdrop/check?chain=&wallet=&category=&min_tvl_usd=&limit=` 前 5 候選＋指南＋領取安全紅旗；付費 `/full` 全候選＋錢包六鏈活動配對＋成本收益記帳欄位/ROI（cost_usd/received_usd）＋next_actions（雷達頁/contract/counterparty 檢查）。
+- 免費頁 `/airdrop-radar`：中英雙語、鏈/TVL 篩選、候選表、最新指南、localStorage 本地記帳（只存使用者瀏覽器）。
+- discovery：llms/openapi Core、MCP groundmemo_airdrop_check＋full kind、root 同步。

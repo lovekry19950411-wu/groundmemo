@@ -755,3 +755,30 @@
 
 ## 2026-12-27 空投批次發放頁掛上 worker
 - 更新版空投批次 4 位真付費客人（Base 3 位＋Solana 首位，各 88,888 GMEMO＋20 次額度已寫入 D1 驗證 remaining=20，名單餘額 0 未領過，Base 三筆模擬成功）發放頁掛進 worker：/airdrop-batch-base（Connect to Base 一次確認批量送 3 筆 transferWithMemo）與 /airdrop-batch-solana（Base App 連接一次確認，ATA 租金約 0.00075 SOL 使用者出），皆 noindex。部署 D1 分段 staging:airdropbatch1227 chunk0-5+final（使用者逐卡核准），sha256 6c80c985…ee4b、secrets 六個全保留、D1 綁定完好。線上驗證兩頁 200 且與本機檔逐字相同、名單正確、/api/status 0.23.0/32 店/37 工具、/launch 200。尚未送幣，等使用者各按一次確認；送出驗證後才發 X 公告。
+
+## 2026-12-27 空投批次 Base 已送出驗證＋Solana 頁面修復
+- Base 三位已由使用者確認送出，tx 0x01903ca04ac2cc4d3946f4b4167de20feaca669b9775906f5368c38e62fe0ad6：BaseScan Status Success、3 筆 token transfers；gmemo/check 實查 0x8ec9…9d15／0x73cc…1ea4／0x7722…5e4a 各餘額 88,888 GMEMO、免費額度 remaining 20；管理員餘額 99,466,672（與預估一致）。
+- Solana 一位第一次被頁面擋下未送出（錢包改了交易內容）：原因是頁面逐位元組比對，Coinbase Wallet 簽名時加 ComputeBudget 指令就誤擋。已改內容驗證 verifySignedAirdropTx：只允許 ComputeBudget limit/price 額外指令，其餘必須恰為建 ATA idempotent＋transferChecked 88,888（正確 mint/收款 ATA/金額）＋memo，fee payer=使用者錢包，任何其他指令（SOL/代幣轉帳等）擋下；支援 legacy 與 v0（查表交易擋下）。本機模擬測試 8 項全過（原版/compute budget/v0 接受，改金額/多轉 SOL/錯收款/缺 memo 擋下）。
+- 部署 D1 分段 staging:solfix1227 chunk0-5＋final（使用者逐卡核准），sha256 ff1e2ddf…7345、put_success true、secrets 六個全保留、staging 已清。線上 /airdrop-batch-solana 200 且與本機檔逐字相同、含修復；/api/status 0.23.0/32 店/37 工具；Solana 收款人仍未領、額度 remaining 20。等使用者重新開頁按一次確認，代理未代送。
+- X 公告草稿已備（airdrop-batch-2026-12-27/x-announce-draft.md），Solana 送出驗證後才發，或使用者說先發 Base 版。
+
+## 2026-12-27 空投批次 Solana 已送出驗證（批次完成）
+- Solana 一位已由使用者確認送出，tx 3TUK8uyD2MUxfyHG7BEbs36gB9YW6c7T7JwdqvLegBw6futTAUnBPqVDzMr2qaqR2SwoYiKWwGD5btKUZPvD3iRX：RPC confirmed、err=null；收款人 u1Rp…FSnsL ATA 7N75vaLmfYkvvefXb2cAPg17wYbQdP9KDVZutoTyBKsd 餘額 88,888 GMEMO、mint 7CKWFKcYvmT7iLNp5H8NRSQaXo2gbV67UpVQgSvsvznN 正確；memo 指令 GMEMO:prediction-flow+refer30 在交易內；使用者錢包剩 4,911,112 GMEMO、0.102090275 SOL（ATA 租金 0.000754475＋fee 0.000007 SOL）。
+- 批次 4 位全數完成：Base 3 位＋Solana 1 位各 88,888 GMEMO＋20 次免費額度。X 公告完整版待發（文圖、不用影片，超字拆串文）。
+
+## 2026-12-27 目錄曝光補送（免費）
+- 實查：402index 公開 21 間（新店未進）、x402-trust 舊 29 間全在（新店未進）、x402dash 16 間（含 workflow）、PayAPI 0、Agent402 toolCount 95。
+- 已送：x402dash 補 earn_compare/launch_preflight/monitor 三間，皆 201 verified registered；402index 補同三間，皆 201 pending review。
+- x402-trust /submit 三間逾時、搜尋未出現，狀態未確認，不宣稱已送。
+- PayAPI（需 contact email 給第三方）與 MCP 新目錄表單（MCP Market/mcp.directory/PickAPlugin 等）本輪未送：核准逾時＋多需瀏覽器/登入，待在場處理。
+
+## 2026-12-27 PayAPI 送件（核准逾時，未執行）
+- 使用者核准 PayAPI Market 用 lovekey 信箱當 contact email。備好 13 條 urls 批次（前 10 間＋earn_compare/launch_preflight/monitor，誠實數字 32 店/37 工具/六鏈/9 筆 0.018）POST /api/agent/submit-listing，腳本 .scratch/payapi-submit.mjs。
+- 核准卡逾時未點，請求未執行、未送出，不自行重試。使用者在場時重跑同一腳本即可。
+
+## 2026-12-27 空投雷達 airdrop_check（本機完成 0.24.0，待部署）
+- 使用者看到撸毛助手類工具說我們也可做、自己用得到。定位空投機會檢查：不代領不碰私鑰不保證收益不刷量，排名不看抽成。
+- 資料源實查：DefiLlama 無專用 airdrop API，protocols 免費層無幣協議作候選（Base 篩選 42 家符合）；airdrops.io RSS 200 有指南；公開 RPC 六鏈活動（Polygon 官方 RPC 需 key 改 publicnode）。資格/到期無公開來源誠實 unknown/null。
+- 實作 kind=airdrop_check US$0.01 六軌（shops 33/tools 38）＋/airdrop-radar 雙語頁（篩選＋本地記帳）。test-airdrop-radar.mjs 全過（free 200、402 五 EVM 軌 10000 本機、Solana 軌待線上 feePayer、假簽名不結算、MCP 38、earn_compare 回歸）。備份 .scratch/worker-0.23.0-backup.js。
+- 部署完成 0.24.0（D1 分段 staging:airdrop240 chunk0-5＋final，使用者逐卡核准，sha256 d8daaac6…9b30、put_success true、secrets 六個全保留、staging 已清）：線上 /api/status 0.24.0/33 店/38 工具；免費掃描 200（Base 42 家符合、前五 CIAN Yield Layer 等、sources 雙 ok）；付費未付 402 六軌皆 10000；假簽名 402 不結算；/airdrop-radar 200；llms 含雷達；workflow 免費 200 回歸正常。未自付結算、未花錢。
+- 誠實狀態：尚無人付費使用 airdrop_check；付費完整版（錢包活動配對/記帳 ROI）線上未真付驗證（本機免費/402/假簽名驗證）；候選品質取決於 DefiLlama 無幣清單（多為 yield/dex 協議），資格與到期日無公開來源、誠實標 unknown/null，不宣稱能查可領金額。
