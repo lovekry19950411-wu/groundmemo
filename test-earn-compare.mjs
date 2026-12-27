@@ -8,7 +8,7 @@ async function call(path, headers = {}, method = "GET", body) {
 let fails = 0; const ok = (n, c) => { console.log(c ? "PASS" : "FAIL", n); if (!c) fails++; };
 
 let r = await call("/api/status");
-ok("status 0.21.0 shops31 tools36", r.s === 200 && r.b.version === "0.21.0" && r.b.shops === 31 && r.b.mcp_tools === 36);
+ok("status 0.22.2 shops31 tools36", r.s === 200 && r.b.version === "0.22.2" && r.b.shops === 31 && r.b.mcp_tools === 36);
 ok("status pilot includes earn_compare", JSON.stringify(r.b.rails).includes("earn_compare"));
 
 r = await call("/api/earn/compare/check?asset=USDC&amount_usd=10000&chain=base");
@@ -16,7 +16,7 @@ console.log("free base", r.s, r.b.verdict, r.b.compared_pools, JSON.stringify(r.
 ok("free 200 verdict", r.s === 200 && ["compare_ok","caution_thin","no_clear_winner","no_pools_found"].includes(r.b.verdict));
 ok("free ranking nonempty multi-platform", (r.b.ranking||[]).length >= 3 && new Set(r.b.ranking.map(x=>x.platform)).size >= 3);
 ok("ranking sorted by score desc", r.b.ranking.every((x,i,a)=>i===0 || (a[i-1].score??-1) >= (x.score??-1)));
-ok("next_action honest lifi pending, no fee claimed", r.b.next_action?.status === "placeholder_until_lifi_partner_key" && r.b.next_action?.referral_fee?.charged_now === false);
+ok("next_action lifi route, no fee on comparison", ["route_unavailable_no_key","route_available_in_full","route_unavailable_no_vault","route_unavailable_lifi_error"].includes(r.b.next_action?.status) && r.b.next_action?.referral_fee?.charged_now === false && r.b.deposit_route?.integrator_fee_bps === 10);
 ok("utilization unknown not guessed", r.b.ranking.every(x=>x.utilization===null));
 ok("paid info 0.01", r.b.paid_full_check?.price_usd === "0.01" || r.b.paid_price_usd === 0.01);
 

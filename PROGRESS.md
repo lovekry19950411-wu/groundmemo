@@ -733,3 +733,13 @@
 - LI.FI key：Partner Portal https://portal.li.fi/ 需使用者本人註冊登入，申請包 lifi-key-application-2026-12-27.md（integrator=groundmemo、fee wallet=Base 收款地址、key 只進 Worker Secret LIFI_API_KEY 附定位步驟）。未送申請、未花錢。
 - 下一步：D1 分段部署 0.21.0＋線上驗證六軌 402/free 200/假簽名；使用者申請 LI.FI key 後接 Earn+Composer 導流抽成（fee 10bps 揭露）。
 - 部署完成 0.21.0（D1 分段、sha dfb0efd8、secrets 五個保留）：線上 /api/status 0.21.0/31 店/36 工具；免費比價 200（Base 15 池、verdict no_clear_winner、Fluid 4.61%/TVL 600萬 領先）；付費 402 六軌皆 10000（Base/Solana/Polygon/Arbitrum/World/Monad）；假簽名 402 拒絕不結算；workflow 15000、monitor 5000、legacy earn 10000 不受影響。
+
+## 2026-12-27 LI.FI 存款導流抽成上線（0.22.2）＋免費額度修補
+- 使用者拍板：多間比價給最優解、排名不因抽成排前面、我們接導流抽成。LI.FI key 已由使用者存入 Worker Secret LIFI_API_KEY（值不記錄、舊 key 已刪）。
+- 官方文件確認（docs.li.fi monetizing-integration / Earn API guide / earn-openapi.yaml，2026-12-27 查）：Earn Data API earn.li.fi/v1/vaults（x-lifi-api-key 必帶、50 req/min/key、isComposerSupported 過濾）；Composer li.quest/v1/quote 以 vault 地址當 toToken 執行存款；fee 為 fromAmount 小數比例（0.001=10bps，與 bridge 一致）、integrator=groundmemo、EVM fee 由 FeeForwarder 在執行時直轉 Portal 設定之 fee wallet（Base 收款地址）；LI.FI 自有服務費另計、在 quote feeCosts 揭露。Vault 格式 protocol 為物件 {name,url}、analytics.tvl.usd 字串、apy.total 小數（0.22.1 修正匹配）。
+- 實作：earn_compare 付費完整版加 deposit_route——只導排名第一平台（無對應 Composer vault 就誠實降級、不導去低名次收費平台）、wallet 參數同呼叫回未簽名存款交易（買家自簽、不保管）、沒 wallet 回 quote 模板、fee 10bps 全揭露（est 金額、收款地址、LI.FI 服務費在 fee_costs）；key 缺失/LI.FI 失敗/Solana（EVM-only）degraded 比價照常。免費版只給路由摘要＋抽成揭露。
+- 免費額度修補（使用者提醒全程免費；盤點 Workers 17,271/日、D1 寫入 12,955 列/日第一先爆、CPU p99 12.1ms）：1) 漏斗/tracker 計數 isolate 聚合、滿 20 或 60 秒或 settled/credit 才一批次寫 D1（本機驗 25 次呼叫只 1 次 batch；isolate 死亡最多丟 <20 筆近似計數）；2) DefiLlama pools 加 Cache API 10 分鐘跨 isolate 快取；3) 免費預覽跳過 LI.FI Earn 發現（vault/quote 只在付費版）；4) bridge 免費報價 15 秒 isolate 短快取（命中看 isolate 重用，線上兩連打未命中不同 isolate，誠實記錄）。
+- 測試：test-lifi-earn-route.mjs 全過（mock LI.FI+facilitator：fee/integrator/header、quote_ready 未簽名 tx、免費零 LI.FI 呼叫不洩漏 tx、降級、Solana 誠實、bad wallet 400）；test-earn-compare.mjs、test-bridge-flow.mjs 全過。
+- 部署：D1 分段 staging:lifi220→221→222（使用者在場逐卡核准），final put_success、sha256 56ca97f7…0c61b、secrets 六個全保留（含 LIFI_API_KEY，只看名稱）、D1 綁定保留、staging 已清。
+- 線上驗證：/api/status 0.22.2/31 店/36 工具；免費比價 200（Base 14 池、Fluid 領先 4.61%、route_available_in_full、fee 10bps/est US$10 揭露、免費不帶 vault）；0.22.1 時免費版曾實測 LI.FI vault 對到四鏈（Base Fluid 0xf42f…9169 APY 4.74%/TVL 590萬、Polygon Aave、Arbitrum Fluid、Monad Euler，證明 key 與匹配真通）；付費未付 402 六軌皆 10000；假簽名 402 不結算；bridge 100 USDC 報價到帳 99.849913、app fee 0.1。
+- 誠實狀態：尚無 LI.FI 存款成交、抽成收入 0；付費版 quote_ready 線上未真付驗證（本機 mock 全過、vault 匹配線上實證、Composer quote 參數本機驗證），等第一位付費買家或之後代理自付 0.01 驗。下一步：使用者拍板接著做發幣＋智能合約檢查一條龍（launch_preflight、contract 做深、鑄造頁參數化、登記防假幣、影片推廣），prediction 仍主軸。

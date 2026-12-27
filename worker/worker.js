@@ -58,7 +58,7 @@ const BRIDGE_USDC = { base: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", solana
 // that is accounting, not asset backing, and must never be sold as backing.
 const GMEMO_SOL_MINT = "7CKWFKcYvmT7iLNp5H8NRSQaXo2gbV67UpVQgSvsvznN";
 const SOL_ADDR_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
-const WORKER_VERSION = "0.21.0";
+const WORKER_VERSION = "0.22.2";
 const PRICE_USD = "0.05";
 
 // x402 v2 / Base mainnet USDC
@@ -1152,12 +1152,12 @@ async function gmemoBalanceOf(wallet) {
   } catch { /* degraded */ }
   return null;
 }
-async function buildKindData(kind, mint) {
+async function buildKindData(kind, mint, env) {
   return kind === "base" ? await baseMemoData(mint)
     : kind === "seller" ? await sellerCheckData(mint)
     : kind === "package" ? await packageCheckData(mint.name, mint.ecosystem, mint.version)
     : kind === "earn" ? await earnCheckData(mint, true)
-    : kind === "earn_compare" ? await earnCompareCheckData(mint)
+    : kind === "earn_compare" ? await earnCompareCheckData(mint, env, true)
     : kind === "sign" ? await signCheckData(mint)
     : kind === "simulate" ? await simulateCheckData(mint)
     : kind === "allowance" ? await allowanceCheckData(mint)
@@ -1192,7 +1192,7 @@ async function executeFreeCredit(env, kind, mint, wallet) {
   if (!led || !led.eligible || led.remaining < creditCost(kind)) return null;
   const bal = await gmemoBalanceOf(wallet);
   if (bal === null || bal < 10000) return null;
-  const data = await buildKindData(kind, mint);
+  const data = await buildKindData(kind, mint, env);
   if (data.error) return { status: data.invalid ? 400 : data.not_found ? 404 : 502,
     body: { error: data.invalid || data.error_code || "all_sources_unavailable", message: "Free credit NOT consumed; data unavailable.", disclaimer: kindDisclaimer(kind) } };
   led.used += creditCost(kind); led.updated_at = new Date().toISOString();
@@ -1376,7 +1376,7 @@ async function executePaid(env, kind, mint, resourceUrl, payload, fingerprintExt
   }
 
   // Verified: build the memo before settling, so a data failure never charges.
-  const data = await buildKindData(kind, mint);
+  const data = await buildKindData(kind, mint, env);
   if (data.error) {
     if (data.invalid)
       return { status: 400, body: { error: data.invalid, target: mint, sources: data.sources, message: "Input is not valid for this check. Payment was verified but NOT settled; no fee was charged.", disclaimer: kindDisclaimer(kind) } };
@@ -6051,22 +6051,30 @@ async function predictionWorkflowCheckData(input) {
 // an ad, not a check). Ranking is by risk-adjusted score, NEVER by referral
 // fee: APY vs 30d mean, TVL depth, amount-vs-TVL exit share, reward-share
 // inflation. Utilization is not in the free DefiLlama tier -> labelled
-// unknown, never guessed. Deposit routing via LI.FI Composer integrator fee
-// needs the Partner Portal key + fee wallet; until then next_action is an
-// honest placeholder (no fake route, no fee claimed). Legacy Base Earn
+// unknown, never guessed. Deposit routing (0.22.0): LI.FI Earn vault
+// discovery (earn.li.fi, x-lifi-api-key from Worker Secret LIFI_API_KEY) +
+// Composer quote (li.quest/v1/quote, vault address as toToken) with
+// integrator=groundmemo and fee=0.001 (10bps of fromAmount, decimal format
+// per LI.FI docs; forwarded to the Partner Portal fee wallet = PAY_TO).
+// Ranking NEVER uses the fee; route is built only for the top-ranked
+// platform, never steered to a lower rank that pays. LI.FI charges its own
+// service fee on top, shown in the quote feeCosts. Key missing / LI.FI
+// failure degrades to comparison-only with degraded flag, never a fake
+// route. Legacy Base Earn
 // shop (/api/earn/check) stays live, folded into this branch.
 const EARN_COMPARE_RESOURCE_DESCRIPTION =
   "Use when an agent has idle USDC to deposit: one call compares deposit APY across lending platforms (Aave, Morpho, Compound, Euler, Fluid, Yearn, Kamino, Jupiter and more) with TVL, 30-day mean APY, reward-inflation and exit-depth flags, one ranked verdict and next action. Ranking never by referral fee. Pay USDC on Base/Solana/Polygon/Arbitrum/World/Monad. APY variable, not advice. Free preview, failed calls not charged.";
 const earnComparePaidInfo = () => shopPaidInfo("earn_compare",
   "GET /api/earn/compare/check/full?asset=USDC&amount_usd=10000&chain=base",
   "GET /api/earn/compare/check?asset=USDC&amount_usd=10000&chain=base",
-  "full multi-platform deposit comparison: ranked table across whitelisted lending platforms (APY now vs 30-day mean, base vs reward APY split, TVL, your amount as share of pool TVL, estimated yearly yield at current APY, per-platform risk flags with reasons and score), verdict (compare_ok/caution_thin/no_clear_winner) + next_action deposit routing status (LI.FI Composer integrator route pending Partner Portal key; no referral fee charged or claimed until live and disclosed gross/net), degraded sources marked, source trace; payable in USDC on Base/Solana/Polygon/Arbitrum/World/Monad; append ?ref=<your Base wallet> to accrue 30% referral on settled calls you bring");
+  "full multi-platform deposit comparison: ranked table across whitelisted lending platforms (APY now vs 30-day mean, base vs reward APY split, TVL, your amount as share of pool TVL, estimated yearly yield at current APY, per-platform risk flags with reasons and score), verdict (compare_ok/caution_thin/no_clear_winner) + next_action + deposit_route: LI.FI Composer unsigned deposit quote for the top-ranked platform only (pass wallet=<your wallet> on the full call to get the signable transactionRequest in the same call; GroundMemo integrator fee 10bps of deposit disclosed in-quote, ranking never by referral fee, you sign, no custody), degraded sources marked, source trace; payable in USDC on Base/Solana/Polygon/Arbitrum/World/Monad; append ?ref=<your Base wallet> to accrue 30% referral on settled calls you bring");
 const earnCompareBazaarExtension = () => shopBazaar(
   { input: { asset: "USDC", amount_usd: "10000", chain: "base" },
     output: { service: "groundmemo", check: "earn_compare", tier: "full", verdict: "compare_ok", disclaimer: EARN_DISCLAIMER } },
   { asset: { type: "string", pattern: "^[A-Za-z][A-Za-z0-9]{0,15}$", description: "Deposit asset symbol, default USDC." },
     amount_usd: { type: "string", description: "Deposit amount in USD (default 10000); used for exit-share and yield estimate." },
-    chain: { type: "string", enum: ["base", "solana", "polygon", "arbitrum", "world", "monad", "all"], description: "Chain to compare on (default base); all = six chains together." } },
+    chain: { type: "string", enum: ["base", "solana", "polygon", "arbitrum", "world", "monad", "all"], description: "Chain to compare on (default base); all = six chains together." },
+    wallet: { type: "string", description: "Optional depositor wallet (EVM 0x... or Solana). On the full call, returns the LI.FI Composer unsigned deposit transaction for this wallet." } },
   []);
 const EARN_COMPARE_CHAINS = { base: "Base", solana: "Solana", polygon: "Polygon", arbitrum: "Arbitrum", world: "World Chain", monad: "Monad" };
 // Whitelisted lending/vault platforms only: RWA funds, DEX LPs and CeDeFi
@@ -6084,25 +6092,157 @@ function validateEarnCompareInput(q) {
   const chain = (q.get("chain") || "base").toLowerCase();
   if (chain !== "all" && !(chain in EARN_COMPARE_CHAINS))
     return { error: "invalid_chain", message: "chain must be one of base, solana, polygon, arbitrum, world, monad, all (default base)." };
-  return { asset, amount_usd: amountUsd, chain };
+  const walletRaw = q.get("wallet");
+  const wallet = walletRaw === null || walletRaw === "" ? null : String(walletRaw).trim();
+  if (wallet !== null && !/^0x[0-9a-fA-F]{40}$/.test(wallet) && !SOL_ADDR_RE.test(wallet))
+    return { error: "invalid_wallet", message: "wallet must be an EVM 0x address or a Solana address; it is only used as the deposit from/to address in the unsigned LI.FI quote." };
+  return { asset, amount_usd: amountUsd, chain, wallet };
 }
 let LLAMA_POOLS_CACHE = { at: 0, rows: null };
 async function llamaPools() {
   if (LLAMA_POOLS_CACHE.rows && Date.now() - LLAMA_POOLS_CACHE.at < 600000) return LLAMA_POOLS_CACHE.rows;
+  // Cache API layer (0.22.2 quota guard): the pools payload is large and
+  // parsing it per isolate burns CPU; share a 10-minute edge copy across
+  // isolates. Best-effort: any Cache API failure falls through to fetch.
+  const cacheKey = new Request("https://cache.groundmemo.internal/defillama-yields-pools");
+  try {
+    if (typeof caches !== "undefined") {
+      const hit = await caches.default.match(cacheKey);
+      if (hit) {
+        const d = await hit.json();
+        const rows = Array.isArray(d?.data) ? d.data : null;
+        if (rows) { LLAMA_POOLS_CACHE = { at: Date.now(), rows }; return rows; }
+      }
+    }
+  } catch { /* fall through */ }
   const r = await fetch("https://yields.llama.fi/pools", { headers: { accept: "application/json", "user-agent": "groundmemo-muse earn-compare" } });
   if (!r.ok) throw new Error("defillama_http_" + r.status);
-  const d = await r.json();
+  const text = await r.text();
+  let d = null; try { d = JSON.parse(text); } catch { /* bad shape below */ }
   const rows = Array.isArray(d?.data) ? d.data : null;
   if (!rows) throw new Error("defillama_bad_shape");
   LLAMA_POOLS_CACHE = { at: Date.now(), rows };
+  try {
+    if (typeof caches !== "undefined")
+      await caches.default.put(cacheKey, new Response(text,
+        { headers: { "content-type": "application/json", "cache-control": "public, s-maxage=600" } }));
+  } catch { /* best effort */ }
   return rows;
 }
 const r2 = (x) => x === null || x === undefined || !Number.isFinite(x) ? null : Math.round(x * 100) / 100;
-async function earnCompareCheckData(input) {
+
+// LI.FI deposit routing (official docs checked 2026-12-27):
+// Earn Data API https://earn.li.fi/v1/vaults (x-lifi-api-key required,
+// 50 req/min/key) for vault discovery; Composer GET https://li.quest/v1/quote
+// with vault address as toToken executes the deposit. fee is a decimal
+// fraction of fromAmount (0.001 = 10bps = 0.1%), integrator identifies the
+// fee account; EVM fees are forwarded at execution to the fee wallet
+// configured in the Partner Portal (PAY_TO). LI.FI also charges its own
+// service fee, itemised in estimate.feeCosts. No custody: buyer signs.
+const LIFI_INTEGRATOR = "groundmemo";
+const LIFI_FEE_DECIMAL = 0.001; // 10bps, same as bridge app fee
+const LIFI_CHAIN_ID = { base: 8453, polygon: 137, arbitrum: 42161, world: 480, monad: 143 };
+const LIFI_CHAIN_KEY = { Base: "base", Polygon: "polygon", Arbitrum: "arbitrum", "World Chain": "world", Monad: "monad" };
+// DefiLlama project slug -> LI.FI Earn protocol name (normalized compare).
+const lifiProtocolKey = (x) => String(x || "").toLowerCase().replace(/[^a-z0-9]/g, "")
+  .replace(/(v[0-9]+|blue|midnight|lending|lend|finance)$/, "");
+let LIFI_VAULT_CACHE = { at: 0, key: "", rows: null };
+async function lifiVaults(env, chainKey, asset) {
+  const cacheKey = chainKey + ":" + asset;
+  if (LIFI_VAULT_CACHE.rows && LIFI_VAULT_CACHE.key === cacheKey && Date.now() - LIFI_VAULT_CACHE.at < 600000)
+    return LIFI_VAULT_CACHE.rows;
+  const url = "https://earn.li.fi/v1/vaults?chainId=" + LIFI_CHAIN_ID[chainKey] +
+    "&asset=" + encodeURIComponent(asset) + "&isComposerSupported=true&sortBy=tvl&limit=100";
+  const r = await fetch(url, { headers: { accept: "application/json", "x-lifi-api-key": env.LIFI_API_KEY,
+    "user-agent": "groundmemo-muse/" + WORKER_VERSION } });
+  if (!r.ok) throw new Error("lifi_earn_http_" + r.status);
+  const d = await r.json();
+  const rows = Array.isArray(d?.data) ? d.data : Array.isArray(d?.vaults) ? d.vaults : Array.isArray(d) ? d : null;
+  if (!rows) throw new Error("lifi_earn_bad_shape");
+  LIFI_VAULT_CACHE = { at: Date.now(), key: cacheKey, rows };
+  return rows;
+}
+async function lifiDepositRoute(env, input, top, wantQuote) {
+  const feeDisclosure = {
+    integrator: LIFI_INTEGRATOR, integrator_fee_bps: 10, integrator_fee_decimal: LIFI_FEE_DECIMAL,
+    integrator_fee_usd_est: r2(input.amount_usd * LIFI_FEE_DECIMAL),
+    fee_recipient: PAY_TO,
+    note: "GroundMemo earns 10bps (0.1%) of the deposit amount via LI.FI integrator fee, forwarded to the fee wallet above at execution. LI.FI charges its own service fee on top, itemised in the quote fee_costs. Ranking above never uses referral fee; this route is built only for the top-ranked platform. No custody: you sign the transaction yourself.",
+  };
+  const chainKey = LIFI_CHAIN_KEY[top.chain] || null;
+  if (!chainKey) return { status: "route_unavailable_chain", degraded: true, ...feeDisclosure,
+    detail: "LI.FI Earn/Composer deposit routing is EVM-only in this integration; top-ranked pool is on " + top.chain + ". Deposit directly with the platform; no GroundMemo deposit fee is charged on a direct deposit." };
+  // Quota guard (0.22.2): free preview never calls LI.FI Earn discovery
+  // (50 req/min/key + CPU); vault match + quote happen in the paid full tier.
+  if (!wantQuote) return { status: "route_available_in_full", ...feeDisclosure,
+    detail: "LI.FI Composer deposit routing for the top-ranked platform is built in the paid full tier: buy /full with wallet=<your wallet> appended and the same call verifies a Composer-supported vault for this platform and returns the unsigned deposit transaction (or an honest degraded status if none exists; no fee then). Fee disclosed above before you pay." };
+  if (!env?.LIFI_API_KEY) return { status: "route_unavailable_no_key", degraded: true, ...feeDisclosure,
+    detail: "LI.FI API key not configured on the server; comparison only, no deposit route, no fee charged or claimed." };
+  let vault = null;
+  try {
+    const rows = await lifiVaults(env, chainKey, input.asset);
+    const want = lifiProtocolKey(top.platform);
+    // Earn OpenAPI: protocol is an object {name,url}; analytics.tvl.usd is a
+    // decimal string; analytics.apy.total is a decimal (0.0534 = 5.34%).
+    const protoName = (v) => (typeof v?.protocol === "object" ? v.protocol?.name : v?.protocol) || v?.protocolName || "";
+    const vaultTvl = (v) => Number(v?.analytics?.tvl?.usd ?? v?.tvl?.usd ?? v?.tvlUsd ?? 0) || 0;
+    const matches = rows.filter((v) => v?.address && /^0x[0-9a-fA-F]{40}$/.test(v.address) &&
+      lifiProtocolKey(protoName(v)) === want);
+    matches.sort((a, b) => vaultTvl(b) - vaultTvl(a));
+    vault = matches[0] || null;
+    if (!vault) return { status: "route_unavailable_no_vault", degraded: true, ...feeDisclosure,
+      detail: "No LI.FI Composer-supported " + input.asset + " vault matched the top-ranked platform (" + top.platform + ") on " + top.chain + ". We do not steer you to a lower-ranked platform that pays a fee; deposit directly or re-run chain=all. No fee charged or claimed." };
+  } catch (e) {
+    return { status: "route_unavailable_lifi_error", degraded: true, ...feeDisclosure,
+      detail: "LI.FI Earn vault lookup failed (" + String(e?.message || e) + "); comparison above stands, no deposit route, no fee charged or claimed." };
+  }
+  const apyRaw = vault.analytics?.apy?.total ?? vault.apy?.total ?? null;
+  const vaultInfo = { address: vault.address,
+    protocol: (typeof vault.protocol === "object" ? vault.protocol?.name : vault.protocol) || vault.protocolName || top.platform,
+    name: vault.name || vault.slug || null, chain: top.chain, chain_id: LIFI_CHAIN_ID[chainKey],
+    apy_pct: apyRaw === null ? null : r2(apyRaw <= 1 ? apyRaw * 100 : apyRaw),
+    tvl_usd: Number(vault.analytics?.tvl?.usd ?? vault.tvl?.usd ?? 0) ? Math.round(Number(vault.analytics?.tvl?.usd ?? vault.tvl?.usd)) : null };
+  const fromAmount = String(Math.round(input.amount_usd * 1e6)); // USDC 6 decimals
+  const quoteParams = { fromChain: String(LIFI_CHAIN_ID[chainKey]), toChain: String(LIFI_CHAIN_ID[chainKey]),
+    fromToken: BRIDGE_USDC[chainKey], toToken: vault.address, fromAmount,
+    integrator: LIFI_INTEGRATOR, fee: String(LIFI_FEE_DECIMAL) };
+  if (!input.wallet || !/^0x[0-9a-fA-F]{40}$/.test(input.wallet)) return { status: "quote_requires_wallet", ...feeDisclosure, vault: vaultInfo,
+    quote_request: { method: "GET", url: "https://li.quest/v1/quote?" + new URLSearchParams({ ...quoteParams, fromAddress: "<your_wallet>", toAddress: "<your_wallet>" }).toString(),
+      note: "Re-call this full endpoint with wallet=<your EVM wallet> to get the signable unsigned transaction, or call LI.FI directly with integrator=groundmemo&fee=0.001 (fee disclosed above)." } };
+  try {
+    const url = "https://li.quest/v1/quote?" + new URLSearchParams({ ...quoteParams,
+      fromAddress: input.wallet, toAddress: input.wallet }).toString();
+    const r = await fetch(url, { headers: { accept: "application/json", "x-lifi-api-key": env.LIFI_API_KEY,
+      "user-agent": "groundmemo-muse/" + WORKER_VERSION } });
+    const d = await r.json().catch(() => null);
+    if (!r.ok || !d?.transactionRequest) return { status: "quote_failed", degraded: true, ...feeDisclosure, vault: vaultInfo,
+      detail: "LI.FI Composer quote failed (HTTP " + r.status + (d?.message ? ": " + String(d.message).slice(0, 200) : "") + "); comparison above stands, no fee charged or claimed. Deposit directly with the platform if you proceed." };
+    const est = d.estimate || {};
+    return { status: "quote_ready", ...feeDisclosure, vault: vaultInfo,
+      quote: { tool: d.tool || null, from_amount: fromAmount, from_token: BRIDGE_USDC[chainKey],
+        to_amount_min: est.toAmountMin || null, to_amount_est: est.toAmount || null,
+        approval_address: est.approvalAddress || null,
+        fee_costs: Array.isArray(est.feeCosts) ? est.feeCosts.map((f) => ({ name: f.name || null,
+          amount_usd: f.amountUSD || null, percentage: f.percentage || null, included: f.included ?? null })) : [],
+        gas_costs: Array.isArray(est.gasCosts) ? est.gasCosts.map((g) => ({ amount_usd: g.amountUSD || null })) : [],
+        steps: Array.isArray(d.includedSteps) ? d.includedSteps.map((st) => st.tool || st.type || null) : [] },
+      unsigned_transaction: { to: d.transactionRequest.to, value: d.transactionRequest.value || "0x0",
+        data: d.transactionRequest.data, chain_id: d.transactionRequest.chainId || LIFI_CHAIN_ID[chainKey],
+        gas_limit: d.transactionRequest.gasLimit || null },
+      sign_steps: ["If your USDC allowance to approval_address is below from_amount, approve first (your wallet, your signature).",
+        "Review the quote fee_costs (GroundMemo 10bps + LI.FI service fee) and to_amount_min before signing.",
+        "Sign and send unsigned_transaction yourself; GroundMemo never holds funds or keys.",
+        "Verify the vault share balance after confirmation; APY is variable."] };
+  } catch (e) {
+    return { status: "quote_failed", degraded: true, ...feeDisclosure, vault: vaultInfo,
+      detail: "LI.FI Composer quote error (" + String(e?.message || e) + "); comparison above stands, no fee charged or claimed." };
+  }
+}
+async function earnCompareCheckData(input, env, wantRoute) {
   const t0 = Date.now();
   const trace = [], sources = {};
   const base = { service: "groundmemo", check: "earn_compare", generated_at: new Date().toISOString(),
-    input: { asset: input.asset, amount_usd: input.amount_usd, chain: input.chain }, disclaimer: EARN_DISCLAIMER };
+    input: { asset: input.asset, amount_usd: input.amount_usd, chain: input.chain, wallet: input.wallet || null }, disclaimer: EARN_DISCLAIMER };
   let pools = null;
   try {
     pools = await llamaPools();
@@ -6162,12 +6302,24 @@ async function earnCompareCheckData(input) {
     : top.risk_score >= 40 ? "caution_thin"
     : second && Math.abs((top.score ?? 0) - (second.score ?? 0)) < 0.25 ? "no_clear_winner"
     : "compare_ok";
+  const depositRoute = top ? await lifiDepositRoute(env || {}, input, top, !!wantRoute) : null;
+  if (depositRoute && !depositRoute.degraded) sources.lifi_earn_composer = "ok";
+  else if (depositRoute) sources.lifi_earn_composer = depositRoute.status;
+  trace.push({ source: "lifi_earn_composer", endpoint: "GET https://earn.li.fi/v1/vaults + GET https://li.quest/v1/quote",
+    status: depositRoute ? depositRoute.status : "no_top_platform",
+    note: "Integrator groundmemo, fee 0.001 (10bps) disclosed; route only for top-ranked platform; ranking never uses fee." });
   const nextAction = top ? {
-    action: "deposit_route_pending_lifi_key",
+    action: depositRoute?.status === "quote_ready" ? "sign_lifi_deposit_quote"
+      : depositRoute?.status === "route_available_in_full" ? "buy_full_with_wallet_for_lifi_deposit_quote"
+      : depositRoute?.status === "quote_requires_wallet" ? "recall_full_with_wallet_for_lifi_deposit_quote"
+      : "deposit_directly_no_route",
     platform: top.platform, chain: top.chain, pool_id: top.pool_id,
-    status: "placeholder_until_lifi_partner_key",
-    detail: "Deposit routing with disclosed integrator fee goes live after the LI.FI Partner Portal key + fee wallet are configured (application prepared, owner sign-in pending). Until then GroundMemo charges no deposit referral fee and claims none; deposit directly with the platform using your own wallet after reviewing contract, withdrawal mode and current rate. Never sign a deposit you have not verified.",
-    referral_fee: { charged_now: false, planned: "LI.FI Composer integrator fee, disclosed gross/net in the quote before signing; ranking above never uses referral fee" },
+    status: depositRoute ? depositRoute.status : "no_route",
+    detail: depositRoute?.detail || (depositRoute?.status === "quote_ready"
+      ? "Unsigned LI.FI Composer deposit transaction is in deposit_route (full tier). Review fee_costs, approve if needed, sign yourself. GroundMemo integrator fee 10bps disclosed; ranking never by referral fee."
+      : "See deposit_route for routing status. Never sign a deposit you have not verified."),
+    referral_fee: { charged_now: false, integrator_fee_bps: 10,
+      note: "Charged only inside a LI.FI Composer deposit you sign (10bps of deposit, disclosed in deposit_route); no fee on comparison, no fee claimed until a deposit actually executes." },
     alternative_now: input.chain === "base" || input.chain === "all"
       ? "Base Earn vault detail + unsigned deposit plan: GET /api/earn/check/full?asset=USDC&address=<wallet>&amount=<whole_units> (legacy shop, US$0.01)"
       : "Re-run with chain=all to compare across the six chains before bridging; bridge quote free with disclosed 10bps at GET /api/bridge/quote",
@@ -6177,10 +6329,13 @@ async function earnCompareCheckData(input) {
     ranking_basis: "risk-adjusted steady APY (min of current and 30-day mean, discounted by TVL/reward-inflation/exit-share risk). Referral fee is never a ranking input.",
     top_platform: top ? { platform: top.platform, chain: top.chain, apy_pct: top.apy_pct, apy_mean_30d_pct: top.apy_mean_30d_pct, tvl_usd: top.tvl_usd, score: top.score } : null,
     next_action: nextAction, sources,
-    disclosures: ["APY variable, not guaranteed; ranking is a snapshot at generated_at.", "Utilization/withdrawable liquidity unknown on free data; TVL is not exit liquidity.", "Smart-contract and protocol risk differ per platform and are not fully scored here.", "No deposit referral fee is charged or claimed until LI.FI routing is live and disclosed in-quote."] };
+    disclosures: ["APY variable, not guaranteed; ranking is a snapshot at generated_at.", "Utilization/withdrawable liquidity unknown on free data; TVL is not exit liquidity.", "Smart-contract and protocol risk differ per platform and are not fully scored here.", "Deposit routing via LI.FI Composer: GroundMemo integrator fee 10bps of deposit, disclosed in deposit_route before signing; LI.FI service fee on top itemised in quote fee_costs. No fee is charged on the comparison itself, and none is claimed until a deposit actually executes."] };
+  const { unsigned_transaction, quote, sign_steps, quote_request, ...routeSummary } = depositRoute || {};
   return { error: false,
-    free: { ...common, tier: "free", ranking: summary, paid_full_check: earnComparePaidInfo() },
-    full: { ...common, tier: "full", ranking: scored.slice(0, 15), source_trace: trace,
+    free: { ...common, tier: "free", ranking: summary,
+      deposit_route: depositRoute ? { ...routeSummary, unsigned_transaction: "full tier only: buy /full with wallet=<your wallet>" } : null,
+      paid_full_check: earnComparePaidInfo() },
+    full: { ...common, tier: "full", ranking: scored.slice(0, 15), deposit_route: depositRoute, source_trace: trace,
       latency_ms: Date.now() - t0,
       degraded_sources: Object.entries(sources).filter(([, v]) => v !== "ok").map(([k, v]) => ({ source: k, status: v })) } };
 }
@@ -6643,7 +6798,11 @@ function validateBridgeInput(q) {
   if (!okAddr(to, recipient)) return { error: "invalid_recipient", message: "recipient must be a valid " + to + " address (owner wallet, not a token account)." };
   return { from, to, amountUsd, sender, recipient };
 }
+const BRIDGE_QUOTE_CACHE = new Map(); // 0.22.2 quota guard: 15s isolate cache
 async function bridgeQuoteData(v, env) {
+  const cacheKey = [v.from, v.to, v.amountUsd, v.sender, v.recipient].join("|");
+  const hit = BRIDGE_QUOTE_CACHE.get(cacheKey);
+  if (hit && Date.now() - hit.at < 15000) return { ...hit.data, cached: true, quote_age_ms: Date.now() - hit.at };
   const amountAtomic = String(Math.round(v.amountUsd * 1e6));
   let d = null, status = 0;
   try {
@@ -6682,7 +6841,7 @@ async function bridgeQuoteData(v, env) {
   const warnings = [];
   if (v.amountUsd < 5) warnings.push("amount_below_recommended_minimum: fixed bridge cost is a large share under US$5 (a US$0.10 test arrived as 0.022246). Top up once, then pay many x402 calls; never bridge per US$0.002 call.");
   if (!(appFeeUsd > 0)) warnings.push("app_fee_not_collected_on_this_quote: fees.app is 0, so GroundMemo earns nothing on this route; the quote is still valid for you.");
-  return {
+  const result = {
     service: "groundmemo", tool: "bridge_quote", provider: "relay",
     route: { from: v.from, to: v.to, token: "USDC", origin_currency: BRIDGE_USDC[v.from], destination_currency: BRIDGE_USDC[v.to],
       sender: v.sender, recipient: v.recipient },
@@ -6707,6 +6866,9 @@ async function bridgeQuoteData(v, env) {
     ],
     disclaimer: "Bridge execution is by Relay solvers, not GroundMemo. Minimum_out is the quote floor; arrival above it is not promised. " + DISCLAIMER,
   };
+  if (BRIDGE_QUOTE_CACHE.size > 100) BRIDGE_QUOTE_CACHE.clear();
+  BRIDGE_QUOTE_CACHE.set(cacheKey, { at: Date.now(), data: result });
+  return result;
 }
 async function bridgeAppFeeActual(requestId, env) {
   if (!env || !env.RELAY_API_KEY) return null;
@@ -7481,7 +7643,7 @@ function llmsTxt() {
     "## Core (start here)",
     `- Prediction workflow US$0.015 full / free preview: GET ${ORIGIN}/api/prediction/workflow/check?q=<keyword>&amount_usd=100&probability=0.6&bankroll_usd=1000 (add funds_chain/trade_chain/sender/recipient and next_action prefills a bridge quote when your USDC is on the wrong chain; rejected verdicts do not push the bridge)`,
     `- Prediction monitor/exit branch US$0.005 full / free preview: GET ${ORIGIN}/api/prediction/monitor/check?q=<keyword>&entry_price=0.5&position_usd=100 - already holding a position? current odds vs entry, unrealized move, movement quality, exit depth/slippage, one verdict (hold/trim/exit_thin/exit_move) + next_action back to workflow/bridge (legacy watchlist/momentum folded into this branch)`,
-    `- Earn/deposit compare branch US$0.01 full / free preview: GET ${ORIGIN}/api/earn/compare/check?asset=USDC&amount_usd=10000&chain=base - idle USDC? multi-platform lending comparison (Aave/Morpho/Compound/Euler/Fluid/Yearn/Kamino/Jupiter) ranked by risk-adjusted steady APY, never by referral fee; legacy Base Earn shop folded into this branch; deposit routing via LI.FI pending partner key, no referral fee charged or claimed until live and disclosed`,
+    `- Earn/deposit compare branch US$0.01 full / free preview: GET ${ORIGIN}/api/earn/compare/check?asset=USDC&amount_usd=10000&chain=base - idle USDC? multi-platform lending comparison (Aave/Morpho/Compound/Euler/Fluid/Yearn/Kamino/Jupiter) ranked by risk-adjusted steady APY, never by referral fee; legacy Base Earn shop folded into this branch; full tier with wallet=<your wallet> returns LI.FI Composer unsigned deposit tx for the top-ranked platform only (integrator groundmemo, GroundMemo fee 10bps disclosed in-quote, LI.FI service fee on top in fee_costs, you sign, no custody)`,
     `- Bridge quote free, disclosed 10bps: GET ${ORIGIN}/api/bridge/quote?from=base&to=solana&amount_usd=100&sender=<wallet>&recipient=<wallet> - you sign yourself, no custody; poll /api/bridge/status?request_id=<id>`,
     "- Single prediction steps: odds US$0.002, movement US$0.002, liquidity US$0.005, size US$0.01, monitor/exit US$0.005 (USDC on Base/Solana/Polygon/Arbitrum/World/Monad).",
     "- Legacy shops below remain live at the same endpoints/prices for existing integrations, but are no longer promoted; new integrations should use the core workflow + bridge above.",
@@ -7827,8 +7989,8 @@ const MCP_TOOLS = [
   },
   {
     name: "groundmemo_earn_compare_check",
-    description: "Use when an agent has idle USDC to deposit: free multi-platform deposit comparison across lending platforms (Aave/Morpho/Compound/Euler/Fluid/Yearn/Kamino/Jupiter) ranked by risk-adjusted steady APY (TVL, reward-inflation, exit-share flags), never by referral fee, with verdict and next_action. Full comparison (ranked table, per-platform flags) costs US$0.01 via groundmemo_full_check kind=earn_compare or GET /api/earn/compare/check/full, USDC on Base/Solana/Polygon/Arbitrum/World/Monad. APY variable, not advice, no custody.",
-    inputSchema: { type: "object", properties: { asset: { type: "string" }, amount_usd: { type: "string" }, chain: { type: "string", enum: ["base","solana","polygon","arbitrum","world","monad","all"] } } },
+    description: "Use when an agent has idle USDC to deposit: free multi-platform deposit comparison across lending platforms (Aave/Morpho/Compound/Euler/Fluid/Yearn/Kamino/Jupiter) ranked by risk-adjusted steady APY (TVL, reward-inflation, exit-share flags), never by referral fee, with verdict and next_action. Full comparison (ranked table, per-platform flags) costs US$0.01 via groundmemo_full_check kind=earn_compare or GET /api/earn/compare/check/full, USDC on Base/Solana/Polygon/Arbitrum/World/Monad; full tier with wallet returns the LI.FI Composer unsigned deposit transaction for the top-ranked platform (GroundMemo integrator fee 10bps disclosed, ranking never by fee, you sign). APY variable, not advice, no custody.",
+    inputSchema: { type: "object", properties: { asset: { type: "string" }, amount_usd: { type: "string" }, chain: { type: "string", enum: ["base","solana","polygon","arbitrum","world","monad","all"] }, wallet: { type: "string", description: "Optional depositor wallet; full tier returns unsigned LI.FI deposit tx for it" } } },
   },
   {
     name: "groundmemo_bridge_quote",
@@ -8077,10 +8239,10 @@ async function mcpCallTool(name, args, env) {
   }
   if (name === "groundmemo_earn_compare_check") {
     const q = new URLSearchParams();
-    for (const k of ["asset","amount_usd","chain"]) if (args?.[k] !== undefined && args?.[k] !== null && args?.[k] !== "") q.set(k, String(args[k]));
+    for (const k of ["asset","amount_usd","chain","wallet"]) if (args?.[k] !== undefined && args?.[k] !== null && args?.[k] !== "") q.set(k, String(args[k]));
     const v = validateEarnCompareInput(q);
     if (v.error) throw new Error("invalid earn_compare input: " + v.error);
-    const d = await earnCompareCheckData(v);
+    const d = await earnCompareCheckData(v, env || {}, false);
     if (d.error && !d.free) throw new Error("all_sources_unavailable");
     return d.free;
   }
@@ -8469,33 +8631,55 @@ btn.onclick=async()=>{
 const TRACK_EVENTS = new Set(["page_view","connect_wallet","earn_check","onramp_click","onramp_not_configured","deposit_plan","deposit_sign_click"]);
 const trackCounts = Object.create(null);
 let trackSince = null;
+// Quota guard (0.22.2): D1 writes are the first free-tier wall (peak
+// ~12,955 rows/day vs 100k). Funnel/tracker counts aggregate in isolate
+// memory and flush as ONE D1 batch when 20 events pend, 60s pass, or a
+// settled/credit event lands. Counts were already labelled approximate;
+// an isolate dying loses at most the pending tail (<20 events).
+const counterPending = new Map(); // key -> {type, day, kind, stage, event, n}
+let counterPendingTotal = 0, counterPendingSince = 0;
+function flushCounters(env, ctx, force) {
+  if (!counterPendingTotal) return;
+  if (!force && counterPendingTotal < 20 && Date.now() - counterPendingSince < 60000) return;
+  const entries = [...counterPending.values()];
+  counterPending.clear(); counterPendingTotal = 0; counterPendingSince = 0;
+  const now = new Date().toISOString();
+  const job = (async () => {
+    try {
+      if (hasDB(env)) {
+        const stmts = entries.map((e) => e.type === "funnel"
+          ? env.DB.prepare("INSERT INTO counters (day,kind,stage,count,updated_at) VALUES (?,?,?,?,?) ON CONFLICT(day,kind,stage) DO UPDATE SET count=count+excluded.count,updated_at=excluded.updated_at")
+              .bind(e.day, e.kind, e.stage, e.n, now)
+          : env.DB.prepare("INSERT INTO tracker_events (event,count,first_seen,updated_at) VALUES (?,?,?,?) ON CONFLICT(event) DO UPDATE SET count=count+excluded.count,updated_at=excluded.updated_at")
+              .bind(e.event, e.n, trackSince || now, now));
+        if (trackSince) stmts.push(env.DB.prepare("INSERT OR IGNORE INTO meta (key,value) VALUES (?,?)").bind("since", trackSince));
+        if (typeof env.DB.batch === "function") await env.DB.batch(stmts);
+        else for (const st of stmts) await st.run();
+      } else if (env && env.TRACKER) {
+        for (const e of entries) {
+          const k = e.type === "funnel" ? `funnel:${e.day}:${e.stage}:${e.kind}` : "count:" + e.event;
+          const cur = parseInt((await env.TRACKER.get(k)) || "0", 10) || 0;
+          await env.TRACKER.put(k, String(cur + e.n));
+        }
+        if (trackSince && !(await env.TRACKER.get("since"))) await env.TRACKER.put("since", trackSince);
+      }
+    } catch { /* counters must never break a call; pending tail is approximate */ }
+  })();
+  if (ctx && ctx.waitUntil) ctx.waitUntil(job);
+}
+function pendCounter(entry, env, ctx, force) {
+  const key = entry.type === "funnel" ? `f:${entry.day}:${entry.stage}:${entry.kind}` : "t:" + entry.event;
+  const cur = counterPending.get(key);
+  if (cur) cur.n += 1; else counterPending.set(key, { ...entry, n: 1 });
+  if (!counterPendingTotal) counterPendingSince = Date.now();
+  counterPendingTotal += 1;
+  flushCounters(env, ctx, force);
+}
 function trackEvent(name, env, ctx) {
   if (!TRACK_EVENTS.has(name)) return false;
   if (!trackSince) trackSince = new Date().toISOString();
   trackCounts[name] = (trackCounts[name] || 0) + 1;
-  console.log(JSON.stringify({ t: "groundmemo_track", event: name, count: trackCounts[name] }));
-  if (hasDB(env)) {
-    // Atomic UPSERT increment in D1; no read-modify-write race, no KV quota.
-    const job = (async () => {
-      try {
-        await env.DB.prepare("INSERT INTO tracker_events (event,count,first_seen,updated_at) VALUES (?,1,?,?) ON CONFLICT(event) DO UPDATE SET count=count+1,updated_at=excluded.updated_at")
-          .bind(name, trackSince, new Date().toISOString()).run();
-        await env.DB.prepare("INSERT OR IGNORE INTO meta (key,value) VALUES (?,?)").bind("since", trackSince).run();
-      } catch { /* tracker must never break the page */ }
-    })();
-    if (ctx && ctx.waitUntil) ctx.waitUntil(job);
-  } else if (env && env.TRACKER) {
-    const kv = env.TRACKER;
-    // Fire-and-forget KV increment (read-modify-write; small race acceptable for counters).
-    const job = (async () => {
-      try {
-        const cur = parseInt((await kv.get("count:" + name)) || "0", 10) || 0;
-        await kv.put("count:" + name, String(cur + 1));
-        if (!(await kv.get("since"))) await kv.put("since", trackSince);
-      } catch { /* tracker must never break the page */ }
-    })();
-    if (ctx && ctx.waitUntil) ctx.waitUntil(job);
-  }
+  pendCounter({ type: "tracker", event: name }, env, ctx, false);
   return true;
 }
 async function trackStats(env) {
@@ -8547,25 +8731,8 @@ function countFunnel(stage, kind, env, ctx) {
   const day = funnelDay();
   const key = `funnel:${day}:${stage}:${kind}`;
   funnelCounts[key] = (funnelCounts[key] || 0) + 1;
-  if (hasDB(env)) {
-    // Atomic UPSERT increment in D1; no read-modify-write race, no KV quota.
-    const job = (async () => {
-      try {
-        await env.DB.prepare("INSERT INTO counters (day,kind,stage,count,updated_at) VALUES (?,?,?,1,?) ON CONFLICT(day,kind,stage) DO UPDATE SET count=count+1,updated_at=excluded.updated_at")
-          .bind(day, kind, stage, new Date().toISOString()).run();
-      } catch { /* counter must never break a call */ }
-    })();
-    if (ctx && ctx.waitUntil) ctx.waitUntil(job);
-  } else if (env && env.TRACKER) {
-    const kv = env.TRACKER;
-    const job = (async () => {
-      try {
-        const cur = parseInt((await kv.get(key)) || "0", 10) || 0;
-        await kv.put(key, String(cur + 1));
-      } catch { /* counter must never break a call */ }
-    })();
-    if (ctx && ctx.waitUntil) ctx.waitUntil(job);
-  }
+  // Settled/credit are rare and decision-grade: flush immediately.
+  pendCounter({ type: "funnel", day, kind, stage }, env, ctx, stage === "settled" || stage === "credit");
   return true;
 }
 async function funnelStats(env) {
@@ -10393,7 +10560,7 @@ async function handleRequest(request, env, ctx) {
           prediction_workflow_check_full: "GET /api/prediction/workflow/check/full?q=<keyword>&amount_usd=100&probability=0.6&bankroll_usd=1000 (x402 US$0.015 six chains; unpaid returns 402)",
           prediction_monitor_check_free: "GET /api/prediction/monitor/check?q=<keyword>&entry_price=0.5&position_usd=100 (position monitor/exit branch, hold/trim/exit verdict)",
           earn_compare_check_free: "GET /api/earn/compare/check?asset=USDC&amount_usd=10000&chain=base (multi-platform deposit comparison, ranked by risk-adjusted steady APY, never by referral fee)",
-          earn_compare_check_full: "GET /api/earn/compare/check/full?asset=USDC&amount_usd=10000&chain=base (x402 US$0.01 six chains; unpaid returns 402)",
+          earn_compare_check_full: "GET /api/earn/compare/check/full?asset=USDC&amount_usd=10000&chain=base&wallet=<your wallet> (x402 US$0.01 six chains; unpaid returns 402; with wallet returns LI.FI Composer unsigned deposit tx, GroundMemo 10bps integrator fee disclosed)",
           prediction_monitor_check_full: "GET /api/prediction/monitor/check/full?q=<keyword>&entry_price=0.5&position_usd=100 (x402 US$0.005 six chains; unpaid returns 402)",
           grant_check_free: "GET /api/grant/check?admin=<wallet>&token=<base_token>&agent=<wallet> (beginner one-click grant diagnosis: smart-account vs EOA admin, role holders, verdict)",
           grant_check_full: "GET /api/grant/check/full?admin=<wallet>&token=<base_token>&agent=<wallet> (x402 v2 US$0.01; unpaid returns 402; simulation + unsigned grant package + Connect-to-Base recipe)",
@@ -10663,7 +10830,7 @@ async function handleRequest(request, env, ctx) {
       const v = validateEarnCompareInput(url.searchParams);
       if (v.error) return json({ error: v.error, message: v.message, usage: "GET /api/earn/compare/check?asset=USDC&amount_usd=10000&chain=base|solana|polygon|arbitrum|world|monad|all (free preview); /api/earn/compare/check/full?... (x402 US$0.01, six chains)" }, 400, NO_STORE);
       if (path.endsWith("/full")) return paidMemo(request, env || {}, v, "earn_compare");
-      const data = await earnCompareCheckData(v);
+      const data = await earnCompareCheckData(v, env || {}, false);
       if (data.error && data.error_code === "all_sources_unavailable" && data.free) return json(withBuyerGuide(data.free), 502);
       return json(withBuyerGuide(data.free));
     }
