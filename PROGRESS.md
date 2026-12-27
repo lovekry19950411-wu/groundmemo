@@ -710,3 +710,7 @@
 - 使用者核准送最後一張核准卡；部署前重組分段包驗 sha256 eb97d9fa…a73c 與紀錄一致、線上仍 0.19.0。final 部署核准通過，put_success true、secrets 5 個全保留、staging:monitor200 已清（D1 查 0 筆）。
 - 線上驗證：/api/status 0.20.0/30 店/35 工具；monitor 免費 200（bitcoin 實例 verdict exit_thin）；monitor 付費未付 402 六軌皆 5000（Base/Solana/Polygon/Arbitrum/World/Monad）；假簽名 CDP 回 invalid_exact_evm_payload_signature 不結算未收費；workflow 402 六軌 15000、prediction 402 六軌 2000、watchlist 402 10000 皆未受影響。未花錢、未自付結算。
 - 下一步：拉客看 monitor 支線與 workflow 回購，兩週看真數字；其餘支線（掃描/總覽/跟單/領獎）等監控有回音再折。
+
+## 2026-12-27 Git 同步＋社群貼文包
+- 使用者指示把至目前進度更新進 Git＋社群貼文進度。GitHub main 已推送 commit 2a0fa7192cf7f626e78e33712f8d63e951a91e97（worker.js/PROGRESS/SPEC/DECISIONS/grants-multichain-2026-12-27.md/outreach-log.md/五支測試 polygon/wld-arb/monad/monitor/bridge-flow），遠端 head 已驗證。binary 圖檔（太陽圖/支線圖）snapshot push 不支援，留在本機 groundmemo-build/。
+- 社群貼文包 social-post-2026-12-27.md：X 英文日更文案（誠實數字、Solana 補助已送審非核准、#x402 #AIAgents @CoinbaseDev @baseposting）配六鏈太陽圖，待瀏覽器登入 @OpenBotHQ 送出；TG /announce 英文文案備好，待老闆本人下指令。
