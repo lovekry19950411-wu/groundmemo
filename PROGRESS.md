@@ -717,3 +717,7 @@
 
 ## 2026-12-27 前端門面更新到最新
 - 使用者拍板修門面。docs/index.html（紫金設計不動、只改內容）：30 店/35 MCP 工具、prediction 核心六鏈（Base/Solana/Polygon/Arbitrum/World/Monad）、workflow US$0.015 一次呼叫、monitor 支線 US$0.005（新增第 30 張店卡）、bridge 六鏈 10bps 揭露、誠實數字 6 筆/0.012 USDC/5 人、Solana 補助已送審（非核准）、Base 主戰場歸因敘事。新增 Support 區塊（開源三 repo、Giveth 頁準備中不捏造連結、捐款不換任何回報）；GMEMO 空投區塊從首屏下移到誠實數字區並註明與捐款無關。meta/og/JSON-LD 同步。commit 95edffb65db8409616ed096b6c6a41ceaf53d5f7 已推送 main。
+
+## 2026-12-27 Giveth 專案發布＋門面連結接上
+- Giveth 專案已發布：https://giveth.io/project/groundmemo-open-checks-for-ai-agents （Active、捐款開啟、listing Not Reviewed）。文案走開源公共財角度，不提 GMEMO/空投/捐款回報。
+- 前端 Support 區塊「準備中」換成 Giveth 真連結，README 加 Support 段。使用者指示今天先這樣、不追加，X 日更明日再發 Giveth 連結（GIVbacks 歸屬證明屆時一併）。
