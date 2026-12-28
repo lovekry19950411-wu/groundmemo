@@ -800,3 +800,15 @@
 ## 2026-12-28 ARD 代理發現清單上線（0.24.3）
 - /.well-known/ai-catalog.json 與 /.well-known/ard.json 雙路徑公開，13 entries（MCP 入口＋12 核心店），每項 representativeQueries。部署 D1 分段 staging:ard243 chunk0-5＋final（final 版本檢查誤寫 0.24.2 已修正 0.24.3 重跑），sha256 90ef75e5…d030、put_success true、secrets 六個全保留。
 - 公開驗證：兩路徑 200、content-type 正確（ai-catalog+json / ard+json）、13 entries；/api/status 0.24.3/33 店/38 工具；workflow 免費 200 回歸。不宣稱已被登錄收錄或帶來流量。
+
+## 2026-12-28 空投表單加速（0.24.4）
+- /airdrop 簡化到最少必要欄位：信箱/X/錢包/身分/轉發證明/同意（移除 endpoint/referrer/updates 選填，後端仍相容舊欄位）；表單加三級金額 developer 88,888 / agent user 28,888 / community 8,888（標題列＋身分選項），與門面一致，門面 claim 連結實查可達表單。
+- 部署 D1 分段 staging:airdrop244 chunk0-5＋final（使用者逐卡核准，sha256 d7a83e32…6e2d、secrets 六個保留、含 0.24.3 ARD 清單 ai-catalog 200）。線上 0.24.4、表單 200 三級金額各 2 處、prediction 免費回歸 200。
+- 申請人數實查 D1 airdrop_entries = 0。測試送出用 honeypot 標記（不入庫）＋壞輸入 400 驗證，未混入正式名單。
+- 第一則每週 X 公告草稿備好等核准未發；每週一中午備草稿排程 airdrop-weekly-announce-draft 已建。
+
+## 2026-12-28 gas/weather 判斷升級＋新客人空投頁（0.24.6）
+- 新客人 0xeda6…d776 連買 prediction/gas/weather 各 0.002（gas/weather 首次外部付費），累計外部 12 筆 0.024 USDC；gas/weather 從凍結升回保留。
+- gas 加 send_now verdict（send_now_cheap/ok_but_elevated/wait_if_not_urgent）＋等一等預估省多少（近 20 區塊最低 base fee 情境、明示非預測），next_actions 串 bridge/earn_compare/simulate；weather 加極端天氣旗標＋prediction 天氣市場提示，next_actions 串 prediction/workflow；prediction next_actions 補 workflow/monitor/gas/weather 互導。同價 0.002。
+- 新客人空投發放頁 /airdrop-batch-20261228（88,888 GMEMO＋20 次額度已寫 D1 驗證 eligible，Connect to Base 一次確認、防重送、模擬成功才開放），等使用者按一次確認送出，未送幣。
+- 部署合併版 0.24.6（D1 分段 staging:airdropbatch1228 chunk0/3/4/5+final 補跑，使用者在場逐卡核准，sha256 b0de316f…63c9、put_success true、secrets 六個全保留、D1 綁定保留；gw245 final 不可再跑會倒退）。線上驗證：/api/status 0.24.6/33 店/38 工具；gas 免費 200 send_now_cheap、weather 免費 200 extreme_flags+prediction_market_hint；雙店付費未付 402 皆 2000；空投頁 200；prediction 免費 200 回歸；ai-catalog 200。
