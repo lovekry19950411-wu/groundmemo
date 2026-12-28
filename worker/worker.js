@@ -58,7 +58,7 @@ const BRIDGE_USDC = { base: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", solana
 // that is accounting, not asset backing, and must never be sold as backing.
 const GMEMO_SOL_MINT = "7CKWFKcYvmT7iLNp5H8NRSQaXo2gbV67UpVQgSvsvznN";
 const SOL_ADDR_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
-const WORKER_VERSION = "0.24.3";
+const WORKER_VERSION = "0.24.6";
 const PRICE_USD = "0.05";
 
 // x402 v2 / Base mainnet USDC
@@ -4610,7 +4610,7 @@ async function watchlistCheckData(input) {
 // 不保管、不代簽、不代領、不給投資建議; 單源失敗降級標明, 免費版仍回降級簡報,
 // 付費版在核心資料源全失敗時不結算 (data.error, executePaid 在 settle 前擋下)。
 const GAS_RESOURCE_DESCRIPTION =
-  "Use when sending or batching Base transactions. One call returns base/priority fee, block utilization, fee trend and L2 cost scenarios in ETH/USD - no fee-history math. L1 data fee excluded. US$0.002/call, free preview, failed calls not charged.";
+  "Use when sending or batching Base transactions. One call returns base/priority fee, block utilization, fee trend, L2 cost scenarios in ETH/USD, a send-now-or-wait verdict and estimated savings from waiting - no fee-history math. L1 data fee excluded. US$0.002/call, free preview, failed calls not charged.";
 const gasPaidInfo = () => shopPaidInfo("gas",
   "GET /api/gas/check/full[?gas_units=150000&amount_usd=100]", "GET /api/gas/check[?gas_units=150000]",
   "base/priority/suggested fees, block utilization and age, 20-block fee trend, cost scenarios (transfer/approve/swap/complex/custom) in ETH and USD, fee share of trade amount, all red flags with reasons, source trace");
@@ -4728,11 +4728,12 @@ async function gasCheckData(input) {
     else if (blockAgeSec !== null && blockAgeSec > 10)
       addFlag("aging_latest_block", "info", `Latest block seen via RPC is about ${blockAgeSec}s old; figures may lag slightly.`, "base_rpc", 5);
   }
-  let trend = null;
+  let trend = null, feeHistMinGwei = null;
   if (historyR.ok && Array.isArray(historyR.result?.baseFeePerGas) && historyR.result.baseFeePerGas.length >= 2) {
     const fees = historyR.result.baseFeePerGas.map(hexBig).filter((x) => x !== null);
     if (fees.length >= 2 && fees[0] > 0n) {
       const changePct = round2((Number(fees[fees.length - 1]) / Number(fees[0]) - 1) * 100);
+      feeHistMinGwei = gweiOf(fees.reduce((a, b) => (b < a ? b : a)));
       trend = { blocks: fees.length - 1, base_fee_start_gwei: gweiOf(fees[0]), base_fee_end_gwei: gweiOf(fees[fees.length - 1]), change_pct: changePct };
       if (changePct > 100)
         addFlag("base_fee_rising_fast", "warn", `Base fee roughly doubled over the last ${trend.blocks} blocks (${trend.base_fee_start_gwei} -> ${trend.base_fee_end_gwei} gwei). Fees set from a stale quote may underprice and stall.`, "fee_history", 15);
@@ -4772,12 +4773,33 @@ async function gasCheckData(input) {
   } : null;
   sortFlags(flags);
   const score = scoreOf(flags);
+  // Judgment layer (0.24.5): send now or wait, with honest savings scenario.
+  const refGwei = gasGwei === null ? null
+    : Math.min(gasGwei, Math.max(0.005, feeHistMinGwei ?? 0.01));
+  const waitSaveUsd = (refGwei === null || ethPrice === null || gasGwei === null) ? null
+    : Math.round(Math.max(0, (gasGwei - refGwei)) * 1e-9 * focus.gas_units * ethPrice * 1e6) / 1e6;
+  const sendVerdict = gasGwei === null ? "unknown"
+    : (gasGwei > 0.1 || (utilization !== null && utilization > 90) || (feeSharePct !== null && feeSharePct > 5)) ? "wait_if_not_urgent"
+    : (gasGwei <= 0.03 && (utilization === null || utilization < 70)) ? "send_now_cheap"
+    : "ok_but_elevated";
+  const sendNow = { verdict: sendVerdict,
+    reason: sendVerdict === "send_now_cheap" ? `Gas about ${gasGwei} gwei is in Base's quiet range; waiting is unlikely to save a meaningful amount.`
+      : sendVerdict === "wait_if_not_urgent" ? `Gas about ${gasGwei} gwei${utilization !== null ? `, block ${utilization}% full` : ""}; non-urgent transactions likely save by waiting for congestion to clear.`
+      : sendVerdict === "ok_but_elevated" ? `Gas about ${gasGwei} gwei is above the quiet range but not extreme; send if timing matters, wait if it does not.`
+      : "Gas price unknown; do not assume cheap.",
+    wait_savings_estimate: { reference_gwei: refGwei, basis: feeHistMinGwei !== null ? "lowest base fee in last 20 blocks (floor 0.005 gwei)" : "typical quiet 0.01 gwei",
+      gas_units: focus.gas_units, estimated_saving_usd: waitSaveUsd,
+      note: "Scenario only: saving if base fee returns to the reference level. Not a prediction that it will, and L1 data fee excluded." },
+    next_actions: [
+      { action: "bridge_quote_before_crossing", method: "GET", endpoint: "/api/bridge/quote?from=base&to=solana&amount_usd=100&sender=<wallet>&recipient=<wallet>", free: true, why: "Moving funds cross-chain? Free Relay quote, disclosed 10bps, you sign yourself." },
+      { action: "earn_compare_before_deposit", method: "GET", endpoint: "/api/earn/compare/check?asset=USDC&amount_usd=10000&chain=base", free: true, paid_full: "/api/earn/compare/check/full?asset=USDC&amount_usd=10000&chain=base", price_usd: "0.01", why: "Idle USDC after this transaction? Compare deposit platforms, ranking never by referral fee." },
+      { action: "simulate_before_signing", method: "GET", endpoint: "/api/simulate/check?to=<contract>&data=<calldata>", free: true, paid_full: "/api/simulate/check/full?to=<contract>&data=<calldata>", price_usd: "0.01", why: "Per-transaction gas estimate and revert check before signing." } ] };
   const fields = { chain: "base", chain_id: 8453, generated_at: new Date().toISOString(),
     block_number: blockNumber, block_age_seconds: blockAgeSec, block_utilization_pct: utilization,
     gas_price_gwei: gasGwei, base_fee_gwei: baseGwei, priority_fee_gwei: priorityGwei,
     suggested_fees: suggested, eth_price_usd: ethPrice,
     focus_estimate: { ...focus, basis: input.gas_units ? "your_gas_units" : "swap_typical_150000", amount_usd: input.amount_usd, fee_share_of_amount_pct: feeSharePct },
-    fee_trend_20_blocks: trend, risk_score: score,
+    fee_trend_20_blocks: trend, send_now: sendNow, next_actions: sendNow.next_actions, risk_score: score,
     score_note: "Gas risk score 0-100, transparent additive points for elevated fees, full blocks, stale RPC view and fee share of amount (higher = worse time / pricier to send). It is a timing signal, not a prediction.",
     l1_fee_note: "Estimates cover Base L2 execution gas only (eth_gasPrice). Base transactions also pay an L1 data fee that varies with calldata size and Ethereum conditions; total cost will be higher than these figures.",
     sources, disclaimer: TX_DISCLAIMER };
@@ -5268,7 +5290,7 @@ const priceBazaarExtension = () => shopBazaar(
   { token: { type: "string", description: "Base token contract (0x+40hex) or symbol ETH/USDC/WETH/cbETH/cbBTC." } },
   ["token"]);
 const WEATHER_RESOURCE_DESCRIPTION =
-  "Use when an agent needs current weather or a short forecast for a place. One call returns temperature, humidity, wind and condition now, plus 24h hourly and 7-day daily from Open-Meteo - no API key or schema wrangling. City or lat/lon. US$0.002/call, free preview, failed calls not charged.";
+  "Use when an agent needs current weather or a short forecast for a place. One call returns temperature, humidity, wind and condition now, extreme-weather flags, prediction-market impact hint, plus 24h hourly and 7-day daily from Open-Meteo - no API key or schema wrangling. City or lat/lon. US$0.002/call, free preview, failed calls not charged.";
 const weatherPaidInfo = () => shopPaidInfo("weather",
   "GET /api/weather/check/full?city=<city>", "GET /api/weather/check?city=<city>",
   "current conditions, next-24h hourly forecast, 7-day daily forecast with precipitation probability, location/timezone detail, source trace");
@@ -5410,7 +5432,34 @@ async function weatherCheckData(input) {
     wind_speed_kmh: cur.wind_speed_10m ?? null, wind_direction_deg: cur.wind_direction_10m ?? null,
     is_day: cur.is_day === 1, weather_code: cur.weather_code ?? null,
     condition: WMO_CONDITIONS[cur.weather_code] || "unknown" };
-  const fields = { ...base, timezone: d.timezone || null, elevation_m: d.elevation ?? null, current };
+  // Judgment layer (0.24.5): extreme-weather flags + prediction-market hint.
+  const extremeFlags = [];
+  const code = current.weather_code;
+  if ([65, 82].includes(code)) extremeFlags.push({ flag: "heavy_rain_now", detail: current.condition });
+  if ([95, 96, 99].includes(code)) extremeFlags.push({ flag: "thunderstorm_now", detail: current.condition });
+  if ([75, 86].includes(code)) extremeFlags.push({ flag: "heavy_snow_now", detail: current.condition });
+  if (current.temperature_c !== null && current.temperature_c >= 35) extremeFlags.push({ flag: "extreme_heat_now", detail: `${current.temperature_c}C` });
+  if (current.temperature_c !== null && current.temperature_c <= 0) extremeFlags.push({ flag: "freezing_now", detail: `${current.temperature_c}C` });
+  if (current.wind_speed_kmh !== null && current.wind_speed_kmh >= 60) extremeFlags.push({ flag: "damaging_wind_now", detail: `${current.wind_speed_kmh} km/h` });
+  const dailyCodes = Array.isArray(d.daily?.weather_code) ? d.daily.weather_code : [];
+  const dailyWind = Array.isArray(d.daily?.wind_speed_10m_max) ? d.daily.wind_speed_10m_max : [];
+  const dailyPrecip = Array.isArray(d.daily?.precipitation_probability_max) ? d.daily.precipitation_probability_max : [];
+  const dailyTmax = Array.isArray(d.daily?.temperature_2m_max) ? d.daily.temperature_2m_max : [];
+  if (dailyCodes.some((c) => [65, 82, 95, 96, 99, 75].includes(c))) extremeFlags.push({ flag: "severe_weather_in_7d_forecast", detail: "heavy rain/thunderstorm/heavy snow in daily forecast" });
+  if (dailyWind.some((w) => Number(w) >= 60)) extremeFlags.push({ flag: "high_wind_in_7d_forecast", detail: `max ${Math.max(...dailyWind.map(Number))} km/h` });
+  if (dailyTmax.some((t) => Number(t) >= 35)) extremeFlags.push({ flag: "heatwave_in_7d_forecast", detail: `max ${Math.max(...dailyTmax.map(Number))}C` });
+  if (dailyPrecip.some((x) => Number(x) >= 80)) extremeFlags.push({ flag: "very_likely_rain_in_7d_forecast", detail: `precipitation probability up to ${Math.max(...dailyPrecip.map(Number))}%` });
+  const placeName = place?.name || input.city || "this location";
+  const weatherJudgment = { extreme_weather: extremeFlags.length > 0, extreme_flags: extremeFlags,
+    prediction_market_hint: extremeFlags.length
+      ? `Extreme/severe weather signals for ${placeName} (${extremeFlags.map((f) => f.flag).join(", ")}). Weather, climate and event-disruption prediction markets may reprice; check odds and movement before acting. Forecast is a model, not an official warning.`
+      : `No extreme-weather signals for ${placeName} in current conditions or the 7-day forecast; weather-driven prediction markets have no obvious catalyst from this snapshot.`,
+    next_actions: [
+      { action: "check_weather_prediction_markets", method: "GET", endpoint: "/api/prediction/check?q=" + encodeURIComponent("weather " + placeName), free: true, paid_full: "/api/prediction/check/full?q=" + encodeURIComponent("weather " + placeName), price_usd: "0.002", why: "Odds on weather/climate markets for this place." },
+      { action: "prediction_workflow_before_trading", method: "GET", endpoint: "/api/prediction/workflow/check?q=" + encodeURIComponent("weather " + placeName) + "&amount_usd=100&probability=0.6&bankroll_usd=1000", free: true, paid_full: "/api/prediction/workflow/check/full?q=" + encodeURIComponent("weather " + placeName) + "&amount_usd=100&probability=0.6&bankroll_usd=1000", price_usd: "0.015", why: "One-call odds + movement + liquidity + size verdict before trading a weather market." } ] };
+  const fields = { ...base, timezone: d.timezone || null, elevation_m: d.elevation ?? null, current,
+    extreme_weather: weatherJudgment.extreme_weather, extreme_flags: extremeFlags,
+    prediction_market_hint: weatherJudgment.prediction_market_hint, next_actions: weatherJudgment.next_actions };
   const free = { ...fields, tier: "free", paid_full_check: weatherPaidInfo() };
   const nowIdx = Array.isArray(d.hourly?.time) ? Math.max(0, d.hourly.time.findIndex((t) => t >= cur.time)) : 0;
   const hourly = Array.isArray(d.hourly?.time) ? d.hourly.time.slice(nowIdx, nowIdx + 24).map((t, i) => ({
@@ -5529,7 +5578,11 @@ async function predictionCheckData(input) {
   const nextActions = views.filter((m) => m.slug).slice(0, 3).flatMap((m) => [
     { action: "check_odds_movement", method: "GET", endpoint: `/api/prediction/move/check?slug=${encodeURIComponent(m.slug)}`, free: true, paid_full: `/api/prediction/move/check/full?slug=${encodeURIComponent(m.slug)}`, price_usd: "0.002", why: "Is this market's odds moving (1h/24h/7d, spike grade)?" },
     { action: "check_liquidity_slippage", method: "GET", endpoint: `/api/prediction/liquidity/check?slug=${encodeURIComponent(m.slug)}&amount_usd=100`, free: true, paid_full: `/api/prediction/liquidity/check/full?slug=${encodeURIComponent(m.slug)}&amount_usd=100`, price_usd: "0.005", why: "Can an order actually fill here, and at what slippage vs mid?" },
-  ]).concat([{ action: "check_position_size_guardrail", method: "GET", endpoint: "/api/prediction/size/check?probability=0.6&price=0.5&bankroll_usd=1000&max_loss_pct=2", free: true, paid_full: "/api/prediction/size/check/full?probability=0.6&price=0.5&bankroll_usd=1000&max_loss_pct=2", price_usd: "0.01", why: "Risk-cap the position size before acting (your probability, no direction given)." }]);
+  ]).concat([{ action: "check_position_size_guardrail", method: "GET", endpoint: "/api/prediction/size/check?probability=0.6&price=0.5&bankroll_usd=1000&max_loss_pct=2", free: true, paid_full: "/api/prediction/size/check/full?probability=0.6&price=0.5&bankroll_usd=1000&max_loss_pct=2", price_usd: "0.01", why: "Risk-cap the position size before acting (your probability, no direction given)." },
+  { action: "prediction_workflow_one_call", method: "GET", endpoint: "/api/prediction/workflow/check?q=" + encodeURIComponent(input.q || "bitcoin") + "&amount_usd=100&probability=0.6&bankroll_usd=1000", free: true, paid_full: "/api/prediction/workflow/check/full?q=" + encodeURIComponent(input.q || "bitcoin") + "&amount_usd=100&probability=0.6&bankroll_usd=1000", price_usd: "0.015", why: "All four steps in one call with one verdict." },
+  { action: "prediction_monitor_if_holding", method: "GET", endpoint: "/api/prediction/monitor/check?q=" + encodeURIComponent(input.q || "bitcoin") + "&entry_price=0.5&position_usd=100", free: true, paid_full: "/api/prediction/monitor/check/full?q=" + encodeURIComponent(input.q || "bitcoin") + "&entry_price=0.5&position_usd=100", price_usd: "0.005", why: "Already holding? Hold/trim/exit verdict." },
+  { action: "check_gas_before_sending", method: "GET", endpoint: "/api/gas/check?gas_units=150000", free: true, paid_full: "/api/gas/check/full?gas_units=150000", price_usd: "0.002", why: "Send-now-or-wait gas verdict before funding on Base." },
+  { action: "check_weather_catalyst", method: "GET", endpoint: "/api/weather/check?city=Taipei", free: true, paid_full: "/api/weather/check/full?city=Taipei", price_usd: "0.002", why: "Extreme-weather flags for weather/event markets (set your city)." }]);
   const free = { ...fields, tier: "free",
     markets: views.map((m) => ({ question: m.question, slug: m.slug,
       outcomes: m.outcomes.map(({ outcome, price, implied_probability_pct }) => ({ outcome, price, implied_probability_pct })),
@@ -5658,6 +5711,10 @@ const predictionNextActions = (slug) => ([
   { action: "check_odds_movement", method: "GET", endpoint: `/api/prediction/move/check?slug=${encodeURIComponent(slug || "")}`, free: true, paid_full: `/api/prediction/move/check/full?slug=${encodeURIComponent(slug || "")}`, price_usd: "0.002" },
   { action: "check_liquidity_slippage", method: "GET", endpoint: `/api/prediction/liquidity/check?slug=${encodeURIComponent(slug || "")}&amount_usd=100`, free: true, paid_full: `/api/prediction/liquidity/check/full?slug=${encodeURIComponent(slug || "")}&amount_usd=100`, price_usd: "0.005" },
   { action: "check_position_size_guardrail", method: "GET", endpoint: "/api/prediction/size/check?probability=0.6&price=0.5&bankroll_usd=1000&max_loss_pct=2", free: true, paid_full: "/api/prediction/size/check/full?probability=0.6&price=0.5&bankroll_usd=1000&max_loss_pct=2", price_usd: "0.01" },
+  { action: "prediction_workflow_one_call", method: "GET", endpoint: `/api/prediction/workflow/check?slug=${encodeURIComponent(slug || "")}&amount_usd=100&probability=0.6&bankroll_usd=1000`, free: true, paid_full: `/api/prediction/workflow/check/full?slug=${encodeURIComponent(slug || "")}&amount_usd=100&probability=0.6&bankroll_usd=1000`, price_usd: "0.015", why: "All four steps in one call with one verdict." },
+  { action: "prediction_monitor_if_holding", method: "GET", endpoint: `/api/prediction/monitor/check?slug=${encodeURIComponent(slug || "")}&entry_price=0.5&position_usd=100`, free: true, paid_full: `/api/prediction/monitor/check/full?slug=${encodeURIComponent(slug || "")}&entry_price=0.5&position_usd=100`, price_usd: "0.005", why: "Already holding? Hold/trim/exit verdict with exit depth." },
+  { action: "check_gas_before_sending", method: "GET", endpoint: "/api/gas/check?gas_units=150000", free: true, paid_full: "/api/gas/check/full?gas_units=150000", price_usd: "0.002", why: "Send-now-or-wait gas verdict before funding or settling on Base." },
+  { action: "check_weather_catalyst", method: "GET", endpoint: "/api/weather/check?city=Taipei", free: true, paid_full: "/api/weather/check/full?city=Taipei", price_usd: "0.002", why: "Extreme-weather flags that can move weather/event markets (set your city)." },
 ]);
 
 async function predictionMoveCheckData(input) {
@@ -9508,18 +9565,17 @@ const AIRDROP_HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"
 <style>body{font-family:system-ui,sans-serif;margin:0;background:linear-gradient(180deg,#060d2c,#02040f);color:#eef2ff;line-height:1.55}.wrap{max-width:640px;margin:0 auto;padding:28px 18px 64px}.card{background:#fff;color:#14204a;border-radius:20px;padding:24px;margin-top:18px}h1{font-size:30px;line-height:1.15;margin:8px 0}p{margin:8px 0}label{display:block;font-weight:650;margin:16px 0 6px}input,select{width:100%;box-sizing:border-box;padding:12px;border:1px solid #c9d2ee;border-radius:10px;font-size:16px}.chk{display:flex;gap:10px;align-items:flex-start;font-weight:500}.chk input{width:auto;margin-top:4px}button{width:100%;margin-top:20px;padding:15px;border:0;border-radius:12px;background:#0052ff;color:#fff;font-size:17px;font-weight:700}button:disabled{background:#999}.note{font-size:14px;color:#4a587f}#st{margin-top:16px;padding:12px;border-radius:12px;background:#fff7e0;display:none;white-space:pre-wrap}.hp{position:absolute;left:-9999px}a{color:#8fb3ff}.card a{color:#0052ff}</style></head>
 <body><div class="wrap"><p>GROUNDMEMO · BASE · X402</p><h1>GMEMO Airdrop — Opt-in</h1>
 <p>Developers first. We will not spam wallets: only people who opt in receive GMEMO.</p>
+<p><b>Developer</b> (x402 / MCP / agent builder): <b>88,888 GMEMO</b> &nbsp;·&nbsp; <b>Agent user</b>: <b>28,888 GMEMO</b> &nbsp;·&nbsp; <b>Community</b>: <b>8,888 GMEMO</b></p>
+<p class="note" style="color:#c9d2ee">Reviewed in batches, developers first. No liquidity pool or market price yet; no price or return is promised.</p>
 <p><b>1.</b> Follow <a href="https://x.com/OpenBotHQ">@OpenBotHQ</a> &nbsp;<b>2.</b> Like + repost the airdrop post &nbsp;<b>3.</b> Submit this form</p>
 <div class="card"><form id="f">
 <label>Email *</label><input name="email" type="email" required maxlength="120" autocomplete="email" placeholder="you@example.com">
 <label>X handle *</label><input name="x_handle" required maxlength="30" placeholder="@yourhandle">
 <label>Base wallet *</label><input name="wallet" required maxlength="42" placeholder="0x..." pattern="0x[0-9a-fA-F]{40}">
-<label>I am a *</label><select name="role" required><option value="">Choose one</option><option value="developer">Developer (x402 / MCP / agent builder)</option><option value="agent_user">Agent user / payer</option><option value="community">Community</option></select>
+<label>I am a *</label><select name="role" required><option value="">Choose one</option><option value="developer">Developer — 88,888 GMEMO</option><option value="agent_user">Agent user — 28,888 GMEMO</option><option value="community">Community — 8,888 GMEMO</option></select>
 <label>Proof of repost (link) *</label><input name="repost_url" type="url" required maxlength="300" placeholder="https://x.com/...">
-<label>x402 endpoint / MCP / GitHub (developers, optional)</label><input name="endpoint" maxlength="300" placeholder="https://...">
-<label>Referrer X handle or wallet (optional)</label><input name="referrer" maxlength="80">
 <input class="hp" name="website" tabindex="-1" autocomplete="off">
 <label class="chk"><input type="checkbox" name="consent" required><span>I understand: GMEMO has no liquidity pool or market price yet, and no price or return is promised. One entry per person.</span></label>
-<label class="chk"><input type="checkbox" name="updates"><span>Email me GroundMemo updates (optional).</span></label>
 <button id="b" type="submit">Submit opt-in</button>
 <p class="note">Never enter a seed phrase or private key — we will never ask. Hold GMEMO = 10-50% off GroundMemo checks. Refer an agent = 30% of settled calls. Token: 0xb200000000000000000000d4ed7f7c4ee59f9b7d</p>
 <div id="st"></div></form></div></div>
@@ -12015,6 +12071,207 @@ grantBtn.onclick=async function(){
 };
 </script></body></html>
 `;
+const AIRDROP_BATCH_20261228_HTML = `<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>空投 88,888 GMEMO — GroundMemo</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#eef1ff;font-family:-apple-system,system-ui,"Segoe UI","PingFang TC","Microsoft JhengHei",sans-serif;background:radial-gradient(900px 600px at 82% -10%,rgba(37,72,190,.55),transparent 60%),linear-gradient(180deg,#08102a,#03050e);min-height:100vh}
+.wrap{max-width:560px;margin:0 auto;padding:28px 18px 60px}
+.brand{letter-spacing:.22em;font-size:11px;color:#aebadd;text-align:center}
+h1{font-family:Georgia,"Songti TC",serif;font-weight:500;font-size:34px;text-align:center;margin:18px 0 6px}
+.sub{text-align:center;color:#b9c4e4;font-size:14px;line-height:1.9;margin:0 0 22px}
+.card{background:linear-gradient(180deg,#fdfdff,#f3f5fb);color:#141a2e;border-radius:26px;padding:24px 22px;box-shadow:0 24px 54px rgba(0,0,12,.58)}
+.row{display:flex;justify-content:space-between;gap:14px;padding:10px 0;border-top:1px solid #e3e8f4;font-size:14px}
+.row:first-child{border-top:0}.k{color:#7a84a3;flex:0 0 auto}.v{font-weight:700;text-align:right;word-break:break-all}
+.mono{font-family:ui-monospace,Menlo,monospace;font-size:12px;font-weight:600}
+.warn{border-left:3px solid #e8a13a;background:#fdf6e9;border-radius:12px;padding:12px 14px;margin:16px 0;font-size:13.5px;line-height:1.8;color:#333}
+button{width:100%;padding:16px;border:0;border-radius:999px;background:linear-gradient(180deg,#1d2c63,#111c47);color:#fff;font-size:16px;font-weight:700;letter-spacing:.06em;margin-top:14px;cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.secondary{background:#fff;color:#1d2c63;border:2px solid #1d2c63}
+#diag{margin:12px 2px 0;padding:10px 12px;border-radius:12px;background:#f4f6fc;color:#55608a;font-size:12px;line-height:1.8;word-break:break-all;font-family:ui-monospace,Menlo,monospace}
+#msg{margin:16px 2px 0;padding:13px 15px;border-radius:14px;background:#eef3ff;color:#2b3a6e;font-size:14px;line-height:1.8;word-break:break-all}
+#msg.err{background:#fdf0f0;color:#8c2b2b}#msg.ok{background:#e9f7ef;color:#14663f}
+.step{display:flex;gap:10px;align-items:flex-start;margin:10px 0;font-size:14px;line-height:1.7;color:#333}
+.dot{flex:0 0 22px;height:22px;border-radius:50%;background:#e8ecf8;color:#2b3a6e;display:grid;place-items:center;font-size:12px;font-weight:800}
+.dot.done{background:#0a8a5f;color:#fff}.dot.bad{background:#e05252;color:#fff}
+a{color:#2456c9}footer{color:#8b97bd;font-size:12px;line-height:1.9;text-align:center;margin-top:26px}
+</style></head><body><div class="wrap">
+<div class="brand">GROUNDMEMO</div>
+<h1>空投新客批次（Base）</h1>
+<p class="sub">1 位真付費新客人（12/27 prediction、12/28 gas、weather 三筆），88,888 GMEMO＋20 次免費額度（額度已開好）。<br>一次確認送出，附鏈上 memo 說明用途。</p>
+<div class="card">
+<div class="row"><span class="k">每個地址</span><span class="v">88,888 GMEMO</span></div>
+<div class="row"><span class="k">總共</span><span class="v">88,888 GMEMO</span></div>
+<div class="row"><span class="k">收款（12/27–12/28 三筆付費）</span><span class="v mono">0xeda6e1203f26d0e68a0d57c10317ae03a093d776</span></div>
+<div class="row"><span class="k">鏈上 memo</span><span class="v mono">GMEMO:prediction-flow+refer30</span></div>
+<div class="row"><span class="k">用途</span><span class="v">20 次免費額度自動套用＋推薦 agent 賺 30%</span></div>
+<div class="row"><span class="k">你的地址</span><span class="v mono">0xc97785f7eeabaffde32436842ad4824cb4141f8b</span></div>
+<div class="row"><span class="k">代幣 / 網路</span><span class="v mono">0xb200000000000000000000d4ed7f7c4ee59f9b7d / Base</span></div>
+<div class="warn">只按一次確認，錢包送 1 筆。送出不可逆。GMEMO 尚無流動性池、沒有市場價、不承諾收益；88,888 顆接近 10 萬顆 30% 折扣級距。頁面會先查餘額與模擬，收款地址已持有 88,888 以上就擋下防重送。</div>
+<div class="step"><span class="dot" id="d1">1</span><span id="s1">連接錢包（Connect to Base）</span></div>
+<div class="step"><span class="dot" id="d2">2</span><span id="s2">檢查帳戶、網路、餘額、防重送</span></div>
+<div class="step"><span class="dot" id="d3">3</span><span id="s3">先模擬，成功才開放按鈕</span></div>
+<button id="connectBaseBtn" type="button">Connect to Base（官方連接）</button>
+<button id="connectInjectedBtn" type="button" class="secondary">用 App 內錢包連接</button>
+<button id="grantBtn" type="button" disabled>確認一次送出空投</button>
+<div id="msg">載入官方 SDK 中… 載入好會顯示在下方診斷欄。</div>
+<div id="diag">診斷：準備中…</div>
+</div>
+<footer>用手機一般瀏覽器開這頁，按 Connect to Base，用 Base App 同一個 passkey 登入。<br>金額 0 ETH，另加幾分錢 gas。錢包跳危險警告先停下截圖，不要硬簽。</footer>
+</div>
+<script>
+var ADMIN="0xc97785f7eeabaffde32436842ad4824cb4141f8b";
+var TOKEN="0xb200000000000000000000d4ed7f7c4ee59f9b7d";
+var RECIPIENTS=["0xeda6e1203f26d0e68a0d57c10317ae03a093d776"];
+var CALLDATA=["0x95777d59000000000000000000000000eda6e1203f26d0e68a0d57c10317ae03a093d7760000000000000000000000000000000000000000000012d2a0cd7b3129e000000000000000000000000000000000000000000000000000000000000000000060000000000000000000000000000000000000000000000000000000000000001d474d454d4f3a70726564696374696f6e2d666c6f772b72656665723330000000"];
+var AMOUNT=88888n*10n**18n;
+var provider=null,account=null,route="未連接",sdkState="載入中";
+var msg=document.getElementById("msg"),diag=document.getElementById("diag");
+var connectBaseBtn=document.getElementById("connectBaseBtn"),connectInjectedBtn=document.getElementById("connectInjectedBtn"),grantBtn=document.getElementById("grantBtn");
+function setMsg(t,cls){msg.className=cls||"";msg.textContent=t;renderDiag();}
+function setStep(n,state,text){var d=document.getElementById("d"+n);d.className="dot"+(state?" "+state:"");d.textContent=state==="done"?"✓":String(n);if(text)document.getElementById("s"+n).textContent=text;}
+function renderDiag(){
+  var inj=window.ethereum?("有"+(window.ethereum.isCoinbaseWallet?"（Coinbase）":"")):"無";
+  diag.textContent="診斷｜SDK："+sdkState+"｜App內錢包："+inj+"｜路線："+route+"｜帳戶："+(account||"未連接")+"｜需要：0xc977…f8b";
+}
+function withTimeout(p,ms,t){return Promise.race([p,new Promise(function(_,rej){setTimeout(function(){rej(new Error(t))},ms)})]);}
+async function rpcCall(method,params){
+  var r=await fetch("https://mainnet.base.org",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:1,method:method,params:params})});
+  var j=await r.json();
+  if(j.error)throw new Error(j.error.message||JSON.stringify(j.error));
+  return j.result;
+}
+// EIP-6963: collect announced providers
+var announced=[];
+window.addEventListener("eip6963:announceProvider",function(e){if(e.detail&&e.detail.provider)announced.push(e.detail);renderDiag();});
+try{window.dispatchEvent(new Event("eip6963:requestProvider"));}catch(e){}
+// Preload official Coinbase Wallet SDK so the click keeps its user gesture for the popup/passkey.
+var sdkPromise=(async function(){
+  var sources=["https://esm.sh/@coinbase/wallet-sdk@4.3.0","https://cdn.jsdelivr.net/npm/@coinbase/wallet-sdk@4.3.0/+esm"];
+  var lastErr=null;
+  for(var i=0;i<sources.length;i++){
+    try{
+      var mod=await import(sources[i]);
+      var factory=mod.createCoinbaseWalletSDK||(mod.default&&mod.default.createCoinbaseWalletSDK);
+      if(!factory)throw new Error("SDK 模組缺少 createCoinbaseWalletSDK");
+      sdkState="已載入 ✓";
+      setMsg("官方 SDK 已載入。按上方「Connect to Base（官方連接）」。","ok");
+      return factory;
+    }catch(e){lastErr=e;}
+  }
+  sdkState="載入失敗："+((lastErr&&lastErr.message)||lastErr);
+  setMsg("官方 SDK 載入失敗（網路或 CDN）。可以改按「用 App 內錢包連接」，或重新整理再試。","err");
+  throw lastErr;
+})();
+sdkPromise.catch(function(){});
+renderDiag();
+async function checkAll(){
+  grantBtn.disabled=true;
+  var chain=null;
+  try{chain=await provider.request({method:"eth_chainId"});}catch(e){}
+  if(chain&&chain!=="0x2105"){
+    setStep(2,"bad","網路不是 Base，正在幫你切換…");
+    try{await withTimeout(provider.request({method:"wallet_switchEthereumChain",params:[{chainId:"0x2105"}]}),30000,"切換 Base 逾時");}
+    catch(e){setStep(2,"bad","切不到 Base，請在錢包手動切到 Base 再連一次");setMsg("網路不對，已擋下，不會送出。","err");return;}
+  }
+  if(!account||account.toLowerCase()!==ADMIN){
+    setStep(2,"bad","帳戶不對：現在是 "+(account||"無"));
+    setMsg("連到的不是管理員帳戶（需要 0xc977…f8b）。請換同一個 passkey／帳戶再連。帳戶不對，已擋下，不會送出。","err");return;
+  }
+  function balData(a){return "0x70a08231"+a.slice(2).toLowerCase().padStart(64,"0");}
+  var adminBal=BigInt(await rpcCall("eth_call",[{to:TOKEN,data:balData(ADMIN)},"latest"]));
+  if(adminBal<AMOUNT){setStep(2,"bad","你的 GMEMO 餘額不足 88,888");setMsg("餘額不足，已擋下，不會送出。","err");return;}
+  for(var i=0;i<RECIPIENTS.length;i++){
+    var rb=BigInt(await rpcCall("eth_call",[{to:TOKEN,data:balData(RECIPIENTS[i])},"latest"]));
+    if(rb>=AMOUNT){setStep(2,"bad","收款地址 "+(i+1)+" 已持有 88,888 以上，可能已送過");setMsg("防重送已擋下，不會送出。截圖回報。","err");return;}
+  }
+  setStep(2,"done","帳戶正確、網路 Base、餘額足夠、未重送 ✓");
+  setStep(3,"","模擬中…");
+  try{
+    for(var j=0;j<CALLDATA.length;j++) await rpcCall("eth_call",[{from:ADMIN,to:TOKEN,value:"0x0",data:CALLDATA[j]},"latest"]);
+    setStep(3,"done","模擬成功 ✓");
+    grantBtn.disabled=false;
+    setMsg("全部檢查通過。按「確認一次送出空投」，錢包跳出來核對後按確認。","ok");
+  }catch(e){
+    setStep(3,"bad","模擬失敗，先不要簽，截圖回報");
+    setMsg("模擬失敗："+((e&&e.message)||e)+"。已擋下，不會送出。","err");
+  }
+}
+async function afterConnect(){
+  setStep(1,"done","已連接（"+route+"）："+account);
+  renderDiag();
+  if(provider&&provider.on){
+    provider.on("accountsChanged",function(a){account=a&&a[0];renderDiag();checkAll().catch(function(e){setMsg(String((e&&e.message)||e),"err")});});
+    provider.on("chainChanged",function(){checkAll().catch(function(e){setMsg(String((e&&e.message)||e),"err")});});
+  }
+  await checkAll();
+}
+connectBaseBtn.onclick=async function(){
+  connectBaseBtn.disabled=true;connectInjectedBtn.disabled=true;
+  try{
+    setMsg("開啟官方 Connect to Base… 若跳出登入視窗，用你 Base App 同一個 passkey 確認。");
+    var factory=await withTimeout(sdkPromise,30000,"SDK 載入逾時，請重新整理或改用 App 內錢包連接");
+    var sdk=factory({appName:"GroundMemo",appChainIds:[8453],preference:{options:"smartWalletOnly"}});
+    provider=sdk.getProvider();
+    route="Connect to Base（SDK）";
+    var accts=await withTimeout(provider.request({method:"eth_requestAccounts"}),180000,"Connect to Base 3 分鐘沒回應。請確認登入視窗有沒有被擋，或截圖下方診斷欄回報，不要連續重按");
+    account=accts&&accts[0];
+    if(!account)throw new Error("錢包沒有回傳帳戶");
+    await afterConnect();
+  }catch(e){
+    if(e&&e.code===4001)setMsg("你取消了連接，沒送出任何東西。可以再按一次 Connect to Base。","err");
+    else setMsg("Connect to Base 失敗："+((e&&e.message)||e)+"。先截圖（含下方診斷欄）回報，不要連續重按。","err");
+  }finally{connectBaseBtn.disabled=false;connectInjectedBtn.disabled=false;renderDiag();}
+};
+connectInjectedBtn.onclick=async function(){
+  connectBaseBtn.disabled=true;connectInjectedBtn.disabled=true;
+  try{
+    setMsg("連接 App 內錢包中…");
+    var cand=null;
+    for(var i=0;i<announced.length;i++){if(announced[i].info&&/coinbase|base/i.test(announced[i].info.name||"")){cand=announced[i].provider;break;}}
+    if(!cand&&announced.length)cand=announced[0].provider;
+    if(!cand)cand=window.ethereum||null;
+    if(!cand){setMsg("這個瀏覽器沒有注入錢包（診斷欄 App內錢包：無）。請改按上方 Connect to Base，或用手機一般瀏覽器開這頁再按 Connect to Base。","err");return;}
+    provider=cand;route="App 內錢包";
+    var accts=await provider.request({method:"eth_accounts"}).catch(function(){return[]});
+    if(!accts||!accts.length)accts=await withTimeout(provider.request({method:"eth_requestAccounts"}),60000,"錢包 60 秒沒回應，請看有沒有待確認視窗；沒有的話改按 Connect to Base");
+    account=accts&&accts[0];
+    if(!account)throw new Error("錢包沒有回傳帳戶");
+    await afterConnect();
+  }catch(e){
+    if(e&&e.code===4001)setMsg("你取消了連接，沒送出任何東西。","err");
+    else setMsg("App 內錢包連接失敗："+((e&&e.message)||e)+"。先截圖（含下方診斷欄）回報，不要連續重按。","err");
+  }finally{connectBaseBtn.disabled=false;connectInjectedBtn.disabled=false;renderDiag();}
+};
+grantBtn.onclick=async function(){
+  grantBtn.disabled=true;connectBaseBtn.disabled=true;connectInjectedBtn.disabled=true;
+  try{
+    setMsg("錢包跳出來請核對：Base、1 筆、88,888 GMEMO、memo GMEMO:prediction-flow+refer30，然後按確認。");
+    var calls=CALLDATA.map(function(d){return {to:TOKEN,value:"0x0",data:d};});
+    var id=await provider.request({method:"wallet_sendCalls",params:[{version:"2.0.0",chainId:"0x2105",from:ADMIN,atomicRequired:true,calls:calls}]});
+    var batchId=(id&&id.id)||id;
+    msg.className="ok";msg.textContent="已送出批量交易，等待確認，不要重按… 編號："+batchId;
+    for(var i=0;i<60;i++){
+      await new Promise(function(r){setTimeout(r,3000)});
+      var st=null;
+      try{st=await provider.request({method:"wallet_getCallsStatus",params:[batchId]});}catch(e){}
+      if(st&&(st.status===200||st.status==="CONFIRMED"||st.status===100)){
+        var receipts=st.receipts||[];var links=receipts.map(function(r){return "<a href='https://basescan.org/tx/"+r.transactionHash+"' target='_blank' rel='noopener'>"+r.transactionHash+"</a>";}).join("<br>");
+        msg.innerHTML="🎉 空投送出完成！88,888 GMEMO。<br>"+(links||("編號："+batchId))+"<br>截圖回報，我來驗證並發 X。不要再按。";return;
+      }
+      if(st&&(st.status>=400)){msg.className="err";msg.textContent="批量交易失敗，狀態 "+st.status+"。截圖回報，不要自己重試。";return;}
+    }
+    msg.textContent="已送出但還沒等到確認，編號："+batchId+"。截圖回報，我來查。不要重按。";
+  }catch(e){
+    if(e&&e.code===4001){setMsg("你取消了，沒送出。可以再按一次確認。","err");grantBtn.disabled=false;}
+    else{setMsg("送出失敗："+((e&&e.message)||e)+"。先截圖回報，不要連續重按。","err");}
+  }finally{connectBaseBtn.disabled=false;connectInjectedBtn.disabled=false;}
+};
+</script></body></html>
+`;
+
 const AIRDROP_BATCH_SOLANA_HTML = `<!doctype html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -12587,6 +12844,9 @@ async function handleRequest(request, env, ctx) {
     }
     if (path === "/airdrop-batch-solana") {
       return new Response(AIRDROP_BATCH_SOLANA_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
+    }
+    if (path === "/airdrop-batch-20261228") {
+      return new Response(AIRDROP_BATCH_20261228_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
     }
     if (path === "/airdrop") {
       return new Response(AIRDROP_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
