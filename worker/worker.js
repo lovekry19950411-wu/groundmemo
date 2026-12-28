@@ -58,7 +58,7 @@ const BRIDGE_USDC = { base: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", solana
 // that is accounting, not asset backing, and must never be sold as backing.
 const GMEMO_SOL_MINT = "7CKWFKcYvmT7iLNp5H8NRSQaXo2gbV67UpVQgSvsvznN";
 const SOL_ADDR_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
-const WORKER_VERSION = "0.24.6";
+const WORKER_VERSION = "0.24.7";
 const PRICE_USD = "0.05";
 
 // x402 v2 / Base mainnet USDC
@@ -12767,7 +12767,7 @@ async function handleRequest(request, env, ctx) {
         rails: { base: { network: X402_NETWORK, pay_to: PAY_TO, catalog: "CDP+PayAI 29/29" },
                  solana: { network: SOL_NETWORK, pay_to: SOL_PAY_TO, pilot_kinds: [...SOL_PILOT_KINDS],
                            fee_payer_ready: Boolean(fp), usdc_ata: "CCt1ATZWn75fDnCp3qtysAwkrP5jAQmFHB6oawmxL22H (built, can receive)",
-                           gmemo_spl_mint: GMEMO_SOL_MINT, note: "Same shops/prices. SPL GMEMO live (official mint above, first batch 5,000,000, supply reconciliation vs Base airdrop pool, not asset backing). Solana credits + airdrop candidates live. First x402 Sol settlement intentionally deferred." },
+                           gmemo_spl_mint: GMEMO_SOL_MINT, note: "Same shops/prices. SPL GMEMO live (official mint above, first batch 5,000,000, supply reconciliation vs Base airdrop pool, not asset backing). Solana credits + airdrop candidates live. First external x402 Solana settlement received 2026-12-27." },
                  polygon: { network: POL_NETWORK, pay_to: PAY_TO, asset: POL_USDC, pilot_kinds: [...POL_PILOT_KINDS],
                            facilitator: "CDP (same as Base)", note: "Same EVM payTo as Base; native USDC only. GMEMO not issued on Polygon - credits/referral key on the same EVM address. First Polygon settlement not yet verified." },
                  arbitrum: { network: ARB_NETWORK, pay_to: PAY_TO, asset: ARB_USDC, pilot_kinds: [...EVM_PILOT_KINDS],
@@ -12778,9 +12778,9 @@ async function handleRequest(request, env, ctx) {
                            facilitator: "CDP (same as Base)", note: "Same EVM payTo as Base; native USDC only (EIP-712 name USDC). GMEMO not issued on Monad - roads first, token only if real demand. First Monad settlement not yet verified. Completes the six CDP facilitator mainnets; Base remains attribution main battlefield." },
                  bridge: { provider: "relay", route: "USDC base/solana/polygon/arbitrum/world/monad", app_fee_bps: BRIDGE_APP_FEE_BPS, app_fee_recipient: PAY_TO,
                            quote: ORIGIN + "/api/bridge/quote", status: ORIGIN + "/api/bridge/status", relay_api_key_set: Boolean(env && env.RELAY_API_KEY) } },
-        external_revenue: { payments: 6, usdc: 0.012, payers: 5 },
-        grants_waiting: ["Founders Fuel","Morpho Actions","AppWorks #34","16VC","CDP Paymaster","Sentient"],
-        updated: "2026-12-27" }, 200, NO_STORE);
+        external_revenue: { payments: 12, usdc: 0.024, payers: 8 },
+        grants_waiting: ["Founders Fuel","Morpho Actions","AppWorks #34","16VC","CDP Paymaster","Sentient","Solana Foundation"],
+        updated: "2026-12-28" }, 200, NO_STORE);
     }
     if (path === "/status") {
       return new Response(STATUS_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
