@@ -796,3 +796,7 @@
 - 部署：D1 分段 staging:gateway242 首次部署成功（sha e168c1af、secrets 六個保留），但隨即被並行 metadata 輪 0.24.1 部署覆蓋（線上現 0.24.1/33/38，metadata 頁 200，互導部分不在線上）；重部署時 chunk3 核准逾時未執行，待使用者在場核准重跑 chunk3+final。
 - 目錄：airdrop_check 補送 x402dash 201 verified registered（19→20 間）、402index 201 pending review。
 - 文案備好未發：gateway-announce-copy-2026-12-27.md（TG /announce 英文、X 日更串文+圖建議），等使用者點頭。
+
+## 2026-12-28 ARD 代理發現清單上線（0.24.3）
+- /.well-known/ai-catalog.json 與 /.well-known/ard.json 雙路徑公開，13 entries（MCP 入口＋12 核心店），每項 representativeQueries。部署 D1 分段 staging:ard243 chunk0-5＋final（final 版本檢查誤寫 0.24.2 已修正 0.24.3 重跑），sha256 90ef75e5…d030、put_success true、secrets 六個全保留。
+- 公開驗證：兩路徑 200、content-type 正確（ai-catalog+json / ard+json）、13 entries；/api/status 0.24.3/33 店/38 工具；workflow 免費 200 回歸。不宣稱已被登錄收錄或帶來流量。
