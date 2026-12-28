@@ -812,3 +812,12 @@
 - gas 加 send_now verdict（send_now_cheap/ok_but_elevated/wait_if_not_urgent）＋等一等預估省多少（近 20 區塊最低 base fee 情境、明示非預測），next_actions 串 bridge/earn_compare/simulate；weather 加極端天氣旗標＋prediction 天氣市場提示，next_actions 串 prediction/workflow；prediction next_actions 補 workflow/monitor/gas/weather 互導。同價 0.002。
 - 新客人空投發放頁 /airdrop-batch-20261228（88,888 GMEMO＋20 次額度已寫 D1 驗證 eligible，Connect to Base 一次確認、防重送、模擬成功才開放），等使用者按一次確認送出，未送幣。
 - 部署合併版 0.24.6（D1 分段 staging:airdropbatch1228 chunk0/3/4/5+final 補跑，使用者在場逐卡核准，sha256 b0de316f…63c9、put_success true、secrets 六個全保留、D1 綁定保留；gw245 final 不可再跑會倒退）。線上驗證：/api/status 0.24.6/33 店/38 工具；gas 免費 200 send_now_cheap、weather 免費 200 extreme_flags+prediction_market_hint；雙店付費未付 402 皆 2000；空投頁 200；prediction 免費 200 回歸；ai-catalog 200。
+
+## 2026-12-28 門面 hero 換動態檢查層（GitHub Pages）
+- 使用者核准：動態原型嵌進正式門面。docs/dynamic-hero.html（立體 Logo 光球＋射線、漸進開機約 5.4 秒、hover 只亮相關路由、點卡片免費預覽抽屜標 EXAMPLE、定價單一資料源 PRICING、bridge/deposit route 10 bps 與固定價 chip 分開）以 iframe 嵌在 index 導覽下方當 hero，原 hero/sandbox/#gateways/pipeline/33 店/integrate/support 內容全保留在下方。
+- 誠實數字更新：12 筆外部付款／8 位付款者／0.024 USDC（meta/og/twitter/JSON-LD 同步），gateways 版本標 v0.24.6。舊 index 備份 .scratch/index-backup-2026-12-28.html（與推送前線上 sha256 一致）。
+- commit 6462f5efa57f79e20084bee0e8986d0369bf0d16，Pages 已上線驗證：index 含 dynamic-hero、dynamic-hero.html 200 含定價資料源。未動 worker/後端、未花錢。
+
+## 2026-12-28 /api/status 對齊修正（0.24.7）
+- external_revenue 更新 12 筆／0.024 USDC／8 位付款者（與門面一致）；Solana note 改首筆外部結算已於 2026-12-27 發生；grants_waiting 補 Solana Foundation；updated 2026-12-28。
+- 部署 D1 分段 staging:status247 chunk0-5＋final（使用者在場逐卡核准，sha256 f4cbd044…c125、put_success true、secrets 六個全保留、staging 已清）。線上 /api/status 實查 0.24.7 三處全對上。
