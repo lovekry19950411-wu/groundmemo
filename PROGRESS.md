@@ -821,3 +821,13 @@
 ## 2026-12-28 /api/status 對齊修正（0.24.7）
 - external_revenue 更新 12 筆／0.024 USDC／8 位付款者（與門面一致）；Solana note 改首筆外部結算已於 2026-12-27 發生；grants_waiting 補 Solana Foundation；updated 2026-12-28。
 - 部署 D1 分段 staging:status247 chunk0-5＋final（使用者在場逐卡核准，sha256 f4cbd044…c125、put_success true、secrets 六個全保留、staging 已清）。線上 /api/status 實查 0.24.7 三處全對上。
+
+## 2026-12-29 prediction 各店主推 workflow/monitor（本機完成 0.24.8，部署 final 核准逾時未上線）
+- 線上實查 0.24.7 缺口：odds next_actions workflow 第 8 位/monitor 第 9 位（前三市場 move/liquidity 重複排前面）；move/liquidity/size workflow 第 5 位/monitor 第 6 位，why 只寫 All four steps、沒寫省 US$0.004/省 3 次往返；workflow 店完全沒提 monitor（monitor 出現 0 次）；size 店 next_actions 的 slug 是空的（slug=，帶 slug 參數也被忽略）。
+- 本機修好 0.24.8（備份 .scratch/worker-0.24.7-backup.js）：odds/move/liquidity/size 的 next_actions 改 workflow US$0.015 第一位（recommended/rank 1、separate_steps_total 0.019、saves_usd 0.004、calls_saved 3）、monitor US$0.005 第二位（already_holding），單步店標 Single step only 排後面；odds 用第一名市場 slug 預填；size 接受 slug/q 並帶進 next_actions、無 slug 時用 q=bitcoin 不再給空 slug；workflow 加 next_actions（verdict next_action＋monitor）、quote.monitor_branch 與 note 主推 monitor；monitor 加 next_actions（workflow＋monitor recheck）、workflow why 補省錢賣點；prediction_flow 加 workflow_package/monitor_branch（各店免費預覽都看得到）；降級/查無的免費預覽也帶 next_actions。不改價格/host/payTo、不開新店。
+- 本機測試：自寫 /tmp/test-pred-promo.mjs 全過（六店免費 200 排序正確、402 金額 2000/2000/5000/10000/15000/5000 不變、status 0.24.8/33 店/38 工具）；test-prediction-workflow.mjs 全過；test-prediction-monitor.mjs 僅 2 個舊版本計數斷言過期（寫死 0.20.0/30 店/35 工具，非本次造成）其餘全過。未自付結算、未花錢。
+- 部署：D1 分段 staging:predpromo248 chunk0-5 已核准上傳成功，final 核准卡逾時未執行（approval_expired、未重試）；線上實查仍 0.24.7/33/38。分段包 .scratch/predpromo248/（sha256 641da1a1…df40），使用者在場時只送 final 一張卡即可部署，再線上驗證六店免費排序/402 同價/workflow 200，之後才更新本段為已上線並 Git 同步（main 只放已驗證版，故本次未推 Git）。
+
+## 2026-12-29 0.24.8 上線＋互導信第二批寄出
+- 使用者在場重跳 final 核准卡部署成功（sha256 641da1a1…df40、secrets 六個保留）。線上驗證：/api/status 0.24.8/33 店/38 工具；odds/move/liquidity/size 免費 next_actions 第一 workflow、第二 monitor；workflow 免費 200；odds 付費未付 402。
+- 互導信第二批已寄：Glyphcall support@glyphcall.com、XSI-AI bilal@xsi-ai.com（使用者核准照寄）；WalletLens 無公開 email 未寄。等回覆，兩週無效不追纏。

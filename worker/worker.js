@@ -58,7 +58,7 @@ const BRIDGE_USDC = { base: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", solana
 // that is accounting, not asset backing, and must never be sold as backing.
 const GMEMO_SOL_MINT = "7CKWFKcYvmT7iLNp5H8NRSQaXo2gbV67UpVQgSvsvznN";
 const SOL_ADDR_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
-const WORKER_VERSION = "0.24.7";
+const WORKER_VERSION = "0.24.8";
 const PRICE_USD = "0.05";
 
 // x402 v2 / Base mainnet USDC
@@ -497,8 +497,34 @@ const PREDICTION_FLOW = {
     { step: "liquidity_slippage", endpoint: "/api/prediction/liquidity/check/full", price_usd: 0.005 },
     { step: "position_size_guardrail", endpoint: "/api/prediction/size/check/full", price_usd: 0.01 },
   ],
-  note: "Whole flow if every full step is bought: US$0.019. Each step has a free preview and can be skipped or stopped at; failed calls are not charged.",
+  workflow_package: { endpoint: "/api/prediction/workflow/check/full", free_preview: "/api/prediction/workflow/check",
+    price_usd: 0.015, separate_steps_total_usd: 0.019, saves_usd: 0.004, calls_saved: 3,
+    note: "Recommended first call before trading: all four steps in one call, one verdict (US$0.015 vs US$0.019 bought separately)." },
+  monitor_branch: { endpoint: "/api/prediction/monitor/check/full", free_preview: "/api/prediction/monitor/check",
+    price_usd: 0.005, when: "already_holding",
+    note: "After entry / already holding: hold/trim/exit verdict + exit depth (US$0.005)." },
+  note: "Recommended: workflow package US$0.015 = all four full steps in one call (separately US$0.019, saves US$0.004 and 3 round trips). Already holding: monitor branch US$0.005. Each step also has a free preview and can be bought separately or skipped; failed calls are not charged.",
 };
+// Ranked promotion actions shared by every prediction shop (2026-12-29):
+// workflow first (one call, saves money+round trips), monitor second
+// (already-holding branch). Facts/numbers only, no direction given.
+function predictionWorkflowAction(slug, query) {
+  const target = slug ? "slug=" + encodeURIComponent(slug) : "q=" + encodeURIComponent(query || "bitcoin");
+  const qs = target + "&amount_usd=100&probability=0.6&bankroll_usd=1000";
+  return { action: "prediction_workflow_one_call", recommended: true, rank: 1, method: "GET",
+    endpoint: "/api/prediction/workflow/check?" + qs, free: true,
+    paid_full: "/api/prediction/workflow/check/full?" + qs, price_usd: "0.015",
+    separate_steps_total_usd: 0.019, saves_usd: 0.004, calls_saved: 3,
+    why: "Recommended first call before trading: odds + movement quality + entry/exit liquidity + size cap in ONE call with one verdict. US$0.015 vs US$0.019 for the four full steps separately (saves US$0.004, 3 fewer round trips). Free preview first; replace probability=0.6 with your own estimate." };
+}
+function predictionMonitorAction(slug, query) {
+  const target = slug ? "slug=" + encodeURIComponent(slug) : "q=" + encodeURIComponent(query || "bitcoin");
+  const qs = target + "&entry_price=0.5&position_usd=100";
+  return { action: "prediction_monitor_if_holding", recommended: true, rank: 2, when: "already_holding", method: "GET",
+    endpoint: "/api/prediction/monitor/check?" + qs, free: true,
+    paid_full: "/api/prediction/monitor/check/full?" + qs, price_usd: "0.005",
+    why: "Already holding (or after entry)? Hold/trim/exit verdict + exit depth/slippage in one call, US$0.005 full. Set entry_price/position_usd to your position." };
+}
 const PREDICTION_CHECKS = new Set(["prediction_markets", "prediction_odds_movement", "prediction_liquidity", "prediction_position_size", "prediction_workflow", "prediction_monitor"]);
 function withBuyerGuide(free) {
   if (!free || typeof free !== "object" || free.tier !== "free") return free;
@@ -5569,18 +5595,18 @@ async function predictionCheckData(input) {
     query: input.q, sources, disclaimer: TX_DISCLAIMER };
   if (sources.polymarket_gamma !== "ok") {
     return { error: true, sources,
-      free: { ...base, tier: "free", markets: [], degraded: true, note: "Prediction-market source unavailable; odds are unknown, not 50/50. Retry later.", paid_full_check: predictionPaidInfo() },
+      free: { ...base, tier: "free", markets: [], degraded: true, note: "Prediction-market source unavailable; odds are unknown, not 50/50. Retry later.", next_actions: [predictionWorkflowAction(null, input.q), predictionMonitorAction(null, input.q)], paid_full_check: predictionPaidInfo() },
       full: { ...base, tier: "full", markets: [], source_trace: trace } };
   }
   const views = markets.slice(0, input.limit).map(predictionMarketView);
   const fields = { ...base, market_count: views.length,
     note: "Outcome prices are Polymarket market prices (implied probabilities before fees/spread); they move and can be wrong. Not investment advice or a recommendation to bet." };
-  const nextActions = views.filter((m) => m.slug).slice(0, 3).flatMap((m) => [
+  const topSlug = views.find((m) => m.slug)?.slug || null;
+  const nextActions = [predictionWorkflowAction(topSlug, input.q), predictionMonitorAction(topSlug, input.q)]
+    .concat(views.filter((m) => m.slug).slice(0, 3).flatMap((m) => [
     { action: "check_odds_movement", method: "GET", endpoint: `/api/prediction/move/check?slug=${encodeURIComponent(m.slug)}`, free: true, paid_full: `/api/prediction/move/check/full?slug=${encodeURIComponent(m.slug)}`, price_usd: "0.002", why: "Is this market's odds moving (1h/24h/7d, spike grade)?" },
     { action: "check_liquidity_slippage", method: "GET", endpoint: `/api/prediction/liquidity/check?slug=${encodeURIComponent(m.slug)}&amount_usd=100`, free: true, paid_full: `/api/prediction/liquidity/check/full?slug=${encodeURIComponent(m.slug)}&amount_usd=100`, price_usd: "0.005", why: "Can an order actually fill here, and at what slippage vs mid?" },
-  ]).concat([{ action: "check_position_size_guardrail", method: "GET", endpoint: "/api/prediction/size/check?probability=0.6&price=0.5&bankroll_usd=1000&max_loss_pct=2", free: true, paid_full: "/api/prediction/size/check/full?probability=0.6&price=0.5&bankroll_usd=1000&max_loss_pct=2", price_usd: "0.01", why: "Risk-cap the position size before acting (your probability, no direction given)." },
-  { action: "prediction_workflow_one_call", method: "GET", endpoint: "/api/prediction/workflow/check?q=" + encodeURIComponent(input.q || "bitcoin") + "&amount_usd=100&probability=0.6&bankroll_usd=1000", free: true, paid_full: "/api/prediction/workflow/check/full?q=" + encodeURIComponent(input.q || "bitcoin") + "&amount_usd=100&probability=0.6&bankroll_usd=1000", price_usd: "0.015", why: "All four steps in one call with one verdict." },
-  { action: "prediction_monitor_if_holding", method: "GET", endpoint: "/api/prediction/monitor/check?q=" + encodeURIComponent(input.q || "bitcoin") + "&entry_price=0.5&position_usd=100", free: true, paid_full: "/api/prediction/monitor/check/full?q=" + encodeURIComponent(input.q || "bitcoin") + "&entry_price=0.5&position_usd=100", price_usd: "0.005", why: "Already holding? Hold/trim/exit verdict." },
+  ])).concat([{ action: "check_position_size_guardrail", method: "GET", endpoint: "/api/prediction/size/check?probability=0.6&price=0.5&bankroll_usd=1000&max_loss_pct=2" + (topSlug ? "&slug=" + encodeURIComponent(topSlug) : ""), free: true, paid_full: "/api/prediction/size/check/full?probability=0.6&price=0.5&bankroll_usd=1000&max_loss_pct=2" + (topSlug ? "&slug=" + encodeURIComponent(topSlug) : ""), price_usd: "0.01", why: "Single step only: risk-cap the position size (your probability, no direction given). Workflow above already includes this." },
   { action: "check_gas_before_sending", method: "GET", endpoint: "/api/gas/check?gas_units=150000", free: true, paid_full: "/api/gas/check/full?gas_units=150000", price_usd: "0.002", why: "Send-now-or-wait gas verdict before funding on Base." },
   { action: "check_weather_catalyst", method: "GET", endpoint: "/api/weather/check?city=Taipei", free: true, paid_full: "/api/weather/check/full?city=Taipei", price_usd: "0.002", why: "Extreme-weather flags for weather/event markets (set your city)." }]);
   const free = { ...fields, tier: "free",
@@ -5706,13 +5732,13 @@ async function resolvePredictionMarket(input, trace, sources) {
   return { market, outcome_index: idx, outcome: outcomes[idx] ?? null, token_id: tokenIds[idx],
     gamma_price: Number.isFinite(prices[idx]) ? prices[idx] : null };
 }
-const predictionNextActions = (slug) => ([
-  { action: "check_odds", method: "GET", endpoint: "/api/prediction/check?q=" + encodeURIComponent(slug || ""), free: true, price_usd: "0.002" },
-  { action: "check_odds_movement", method: "GET", endpoint: `/api/prediction/move/check?slug=${encodeURIComponent(slug || "")}`, free: true, paid_full: `/api/prediction/move/check/full?slug=${encodeURIComponent(slug || "")}`, price_usd: "0.002" },
-  { action: "check_liquidity_slippage", method: "GET", endpoint: `/api/prediction/liquidity/check?slug=${encodeURIComponent(slug || "")}&amount_usd=100`, free: true, paid_full: `/api/prediction/liquidity/check/full?slug=${encodeURIComponent(slug || "")}&amount_usd=100`, price_usd: "0.005" },
-  { action: "check_position_size_guardrail", method: "GET", endpoint: "/api/prediction/size/check?probability=0.6&price=0.5&bankroll_usd=1000&max_loss_pct=2", free: true, paid_full: "/api/prediction/size/check/full?probability=0.6&price=0.5&bankroll_usd=1000&max_loss_pct=2", price_usd: "0.01" },
-  { action: "prediction_workflow_one_call", method: "GET", endpoint: `/api/prediction/workflow/check?slug=${encodeURIComponent(slug || "")}&amount_usd=100&probability=0.6&bankroll_usd=1000`, free: true, paid_full: `/api/prediction/workflow/check/full?slug=${encodeURIComponent(slug || "")}&amount_usd=100&probability=0.6&bankroll_usd=1000`, price_usd: "0.015", why: "All four steps in one call with one verdict." },
-  { action: "prediction_monitor_if_holding", method: "GET", endpoint: `/api/prediction/monitor/check?slug=${encodeURIComponent(slug || "")}&entry_price=0.5&position_usd=100`, free: true, paid_full: `/api/prediction/monitor/check/full?slug=${encodeURIComponent(slug || "")}&entry_price=0.5&position_usd=100`, price_usd: "0.005", why: "Already holding? Hold/trim/exit verdict with exit depth." },
+const predictionNextActions = (slug, query) => ([
+  predictionWorkflowAction(slug, query),
+  predictionMonitorAction(slug, query),
+  { action: "check_odds", method: "GET", endpoint: "/api/prediction/check?q=" + encodeURIComponent(slug || query || "bitcoin"), free: true, price_usd: "0.002", why: "Single step only (workflow above already includes odds)." },
+  { action: "check_odds_movement", method: "GET", endpoint: slug ? `/api/prediction/move/check?slug=${encodeURIComponent(slug)}` : "/api/prediction/move/check?q=" + encodeURIComponent(query || "bitcoin"), free: true, paid_full: slug ? `/api/prediction/move/check/full?slug=${encodeURIComponent(slug)}` : "/api/prediction/move/check/full?q=" + encodeURIComponent(query || "bitcoin"), price_usd: "0.002", why: "Single step only (workflow above already includes movement quality)." },
+  { action: "check_liquidity_slippage", method: "GET", endpoint: (slug ? `/api/prediction/liquidity/check?slug=${encodeURIComponent(slug)}` : "/api/prediction/liquidity/check?q=" + encodeURIComponent(query || "bitcoin")) + "&amount_usd=100", free: true, paid_full: (slug ? `/api/prediction/liquidity/check/full?slug=${encodeURIComponent(slug)}` : "/api/prediction/liquidity/check/full?q=" + encodeURIComponent(query || "bitcoin")) + "&amount_usd=100", price_usd: "0.005", why: "Single step only (workflow above already includes entry/exit liquidity)." },
+  { action: "check_position_size_guardrail", method: "GET", endpoint: "/api/prediction/size/check?probability=0.6&price=0.5&bankroll_usd=1000&max_loss_pct=2" + (slug ? "&slug=" + encodeURIComponent(slug) : query ? "&q=" + encodeURIComponent(query) : ""), free: true, paid_full: "/api/prediction/size/check/full?probability=0.6&price=0.5&bankroll_usd=1000&max_loss_pct=2" + (slug ? "&slug=" + encodeURIComponent(slug) : query ? "&q=" + encodeURIComponent(query) : ""), price_usd: "0.01", why: "Single step only (workflow above already includes the size cap)." },
   { action: "check_gas_before_sending", method: "GET", endpoint: "/api/gas/check?gas_units=150000", free: true, paid_full: "/api/gas/check/full?gas_units=150000", price_usd: "0.002", why: "Send-now-or-wait gas verdict before funding or settling on Base." },
   { action: "check_weather_catalyst", method: "GET", endpoint: "/api/weather/check?city=Taipei", free: true, paid_full: "/api/weather/check/full?city=Taipei", price_usd: "0.002", why: "Extreme-weather flags that can move weather/event markets (set your city)." },
 ]);
@@ -5725,11 +5751,11 @@ async function predictionMoveCheckData(input) {
   if (res.notFound || res.invalidOutcome)
     return { error: true, not_found: !!res.notFound, invalid: res.invalidOutcome ? "invalid_outcome" : undefined,
       error_code: res.notFound ? "market_not_found" : "invalid_outcome", sources,
-      free: { ...base, tier: "free", degraded: true, note: res.notFound ? "No Polymarket market matched; movement is unknown, not flat." : "Outcome not found on this market; valid outcomes: " + (res.outcomes || []).join(", "), paid_full_check: predictionMovePaidInfo() },
+      free: { ...base, tier: "free", degraded: true, note: res.notFound ? "No Polymarket market matched; movement is unknown, not flat." : "Outcome not found on this market; valid outcomes: " + (res.outcomes || []).join(", "), next_actions: predictionNextActions(input.slug, input.q), paid_full_check: predictionMovePaidInfo() },
       full: { ...base, tier: "full", source_trace: trace } };
   if (res.unavailable)
     return { error: true, sources,
-      free: { ...base, tier: "free", degraded: true, note: "Prediction-market source unavailable; movement is unknown, not flat. Retry later.", paid_full_check: predictionMovePaidInfo() },
+      free: { ...base, tier: "free", degraded: true, note: "Prediction-market source unavailable; movement is unknown, not flat. Retry later.", next_actions: predictionNextActions(input.slug, input.q), paid_full_check: predictionMovePaidInfo() },
       full: { ...base, tier: "full", source_trace: trace } };
   const m = res.market;
   // CLOB prices-history retired (410); Data API v2 is the current free source.
@@ -5746,7 +5772,7 @@ async function predictionMoveCheckData(input) {
   if (!hist.length)
     return { error: true, sources,
       free: { ...fields0, tier: "free", degraded: true, change_24h_pp: null, movement_grade: null,
-        note: "Price history unavailable for this outcome; movement is unknown, not flat. Current gamma price shown if present.", paid_full_check: predictionMovePaidInfo() },
+        note: "Price history unavailable for this outcome; movement is unknown, not flat. Current gamma price shown if present.", next_actions: predictionNextActions(fields0.slug, input.q), paid_full_check: predictionMovePaidInfo() },
       full: { ...fields0, tier: "full", source_trace: trace, degraded_sources: [{ source: "polymarket_data_history", status: sources.polymarket_data_history }] } };
   const now = Number(hist[hist.length - 1].t), cur = Number(hist[hist.length - 1].p);
   const atAgo = (secs) => { let v = null; for (const x of hist) { if (Number(x.t) <= now - secs) v = Number(x.p); else break; } return v; };
@@ -5807,11 +5833,11 @@ async function predictionLiquidityCheckData(input) {
   if (res.notFound || res.invalidOutcome)
     return { error: true, not_found: !!res.notFound, invalid: res.invalidOutcome ? "invalid_outcome" : undefined,
       error_code: res.notFound ? "market_not_found" : "invalid_outcome", sources,
-      free: { ...base, tier: "free", degraded: true, note: res.notFound ? "No Polymarket market matched; liquidity is unknown, not deep." : "Outcome not found on this market; valid outcomes: " + (res.outcomes || []).join(", "), paid_full_check: predictionLiquidityPaidInfo() },
+      free: { ...base, tier: "free", degraded: true, note: res.notFound ? "No Polymarket market matched; liquidity is unknown, not deep." : "Outcome not found on this market; valid outcomes: " + (res.outcomes || []).join(", "), next_actions: predictionNextActions(input.slug, input.q), paid_full_check: predictionLiquidityPaidInfo() },
       full: { ...base, tier: "full", source_trace: trace } };
   if (res.unavailable)
     return { error: true, sources,
-      free: { ...base, tier: "free", degraded: true, note: "Prediction-market source unavailable; liquidity is unknown, not deep. Retry later.", paid_full_check: predictionLiquidityPaidInfo() },
+      free: { ...base, tier: "free", degraded: true, note: "Prediction-market source unavailable; liquidity is unknown, not deep. Retry later.", next_actions: predictionNextActions(input.slug, input.q), paid_full_check: predictionLiquidityPaidInfo() },
       full: { ...base, tier: "full", source_trace: trace } };
   const b = await fetchJson(`https://clob.polymarket.com/book?token_id=${encodeURIComponent(res.token_id)}`, 8000, 1, 30);
   const book = b.ok && b.data && (Array.isArray(b.data.bids) || Array.isArray(b.data.asks)) ? b.data : null;
@@ -5823,7 +5849,7 @@ async function predictionLiquidityCheckData(input) {
     liquidity_usd: view.liquidity_usd, volume_24h_usd: view.volume_24h_usd, end_date: view.end_date };
   if (!book)
     return { error: true, sources,
-      free: { ...fields0, tier: "free", degraded: true, verdict: null, note: "Order book unavailable; liquidity is unknown, not deep. Retry later.", paid_full_check: predictionLiquidityPaidInfo() },
+      free: { ...fields0, tier: "free", degraded: true, verdict: null, note: "Order book unavailable; liquidity is unknown, not deep. Retry later.", next_actions: predictionNextActions(fields0.slug, input.q), paid_full_check: predictionLiquidityPaidInfo() },
       full: { ...fields0, tier: "full", source_trace: trace, degraded_sources: [{ source: "polymarket_clob_book", status: sources.polymarket_clob_book }] } };
   const levels = (arr) => (Array.isArray(arr) ? arr : []).map((x) => ({ price: Number(x.price), size: Number(x.size) }))
     .filter((x) => Number.isFinite(x.price) && Number.isFinite(x.size) && x.price > 0 && x.price < 1 && x.size > 0);
@@ -5971,9 +5997,15 @@ function validatePredictionSizeInput(q) {
     if (!Number.isFinite(daysToResolution) || daysToResolution <= 0 || daysToResolution > 3650)
       return { error: "invalid_days_to_resolution", message: "days_to_resolution must be >0 and <=3650." };
   }
+  const slugRaw = (q.get("slug") || "").trim().toLowerCase();
+  if (slugRaw && !/^[a-z0-9][a-z0-9-]{2,140}$/.test(slugRaw))
+    return { error: "invalid_slug", message: "slug must be a Polymarket market slug (lowercase letters, digits, hyphens) when given." };
+  const queryRaw = (q.get("q") || "").trim();
+  if (queryRaw.length > 80) return { error: "invalid_q", message: "q must be at most 80 chars." };
   return { probability, price, bankroll_usd: bankroll, max_loss_pct: maxLossPct,
     existing_exposure_usd: exposure, single_limit_usd: singleLimit,
-    fee_rate: feeRate, entry_slippage_bps: entrySlippageBps, days_to_resolution: daysToResolution };
+    fee_rate: feeRate, entry_slippage_bps: entrySlippageBps, days_to_resolution: daysToResolution,
+    slug: slugRaw || null, q: queryRaw || null };
 }
 async function predictionSizeCheckData(input) {
   const sources = { local_calculation: "ok" };
@@ -6029,7 +6061,7 @@ async function predictionSizeCheckData(input) {
     profit_if_wins_usd: round2(shares - totalOutlay), verdict, sources, disclaimer: TX_DISCLAIMER,
     note: "Risk-limit arithmetic from your own probability estimate; GroundMemo gives no direction and no win-probability forecast. Binary outcome: max loss is the full amount spent. Not investment advice or a recommendation to bet." };
   const free = { ...fields, tier: "free", top_red_flags: flags.slice(0, 3), red_flag_count: flags.length,
-    next_actions: predictionNextActions(null), paid_full_check: predictionSizePaidInfo() };
+    next_actions: predictionNextActions(input.slug || null, input.q || null), paid_full_check: predictionSizePaidInfo() };
   const streak = (n) => { let b = bank; for (let i = 0; i < n; i++) b -= Math.min(cap, b * mlp / 100); return round2(Math.max(0, b)); };
   const full = { ...fields, tier: "full",
     cap_breakdown: { cap_by_max_loss_usd: round2(capByLoss), exposure_headroom_usd: round2(headroom),
@@ -6050,7 +6082,7 @@ async function predictionSizeCheckData(input) {
     losing_streak_scenarios: [3, 5, 10].map((n) => ({ consecutive_losses: n,
       remaining_bankroll_usd: streak(n), note: "Each loss spends the capped amount, re-capped at max_loss_pct of the shrinking bankroll." })),
     red_flags: flags, scoring_reasons: reasons,
-    next_actions: predictionNextActions(null), source_trace: trace, degraded_sources: [] };
+    next_actions: predictionNextActions(input.slug || null, input.q || null), source_trace: trace, degraded_sources: [] };
   return { free, full, sources };
 }
 
@@ -6148,6 +6180,7 @@ async function predictionWorkflowCheckData(input) {
       free: { ...base, tier: "free", degraded: true,
         note: notFound ? "No Polymarket market matched slug/q; workflow verdict is unknown, not proceed. Check the slug via GET /api/prediction/check?q=<keyword>."
           : "Outcome not found on this market; use outcome=0/1 or an exact outcome name.",
+        next_actions: [predictionWorkflowAction(input.slug, input.q), predictionMonitorAction(input.slug, input.q)],
         paid_full_check: predictionWorkflowPaidInfo() } };
   const degraded = [];
   if (!odds || odds.error) degraded.push("odds");
@@ -6157,6 +6190,7 @@ async function predictionWorkflowCheckData(input) {
     return { error: true, sources: { polymarket_gamma: "unavailable" },
       free: { ...base, tier: "free", degraded: true, degraded_sections: degraded,
         note: "All prediction-market sources unavailable; verdict is unknown, not proceed. Retry later. No fee was charged.",
+        next_actions: [predictionWorkflowAction(input.slug, input.q), predictionMonitorAction(input.slug, input.q)],
         paid_full_check: predictionWorkflowPaidInfo() } };
   const liqFull = liq && !liq.error ? liq.full : null;
   const moveFull = move && !move.error ? move.full : null;
@@ -6239,7 +6273,10 @@ async function predictionWorkflowCheckData(input) {
         after_bridge: baseNextAction }
     : baseNextAction;
   const quote = { workflow_price_usd: Number(WORKFLOW_PRICE_USD),
-    per_call_sum_usd: 0.019, steps: PREDICTION_FLOW.steps,
+    per_call_sum_usd: 0.019, saves_usd: 0.004, calls_saved: 3, steps: PREDICTION_FLOW.steps,
+    monitor_branch: { endpoint: "/api/prediction/monitor/check", paid_full: "/api/prediction/monitor/check/full",
+      price_usd: 0.005, when: "already_holding",
+      note: "After entry / already holding: hold/trim/exit verdict + exit depth (US$0.005 full, free preview)." },
     rails: ["base_usdc", "solana_usdc", "polygon_usdc", "arbitrum_usdc", "world_usdc", "monad_usdc"], referral_pct: 30,
     gmemo_credits: "20 trial credits auto-apply for holders of >=10,000 GMEMO: 1 credit = one US$0.002 shop call, 10 credits = 1 prediction workflow call. Holder discount not active until liquidity.",
     note: "One payment, one round trip, all four checks. Failed calls are not charged; degraded sections are marked, never faked." };
@@ -6253,11 +6290,12 @@ async function predictionWorkflowCheckData(input) {
       breakeven_probability: liqFull.breakeven_probability } : null,
     size: sizeSummary };
   const fields = { ...base, verdict, verdict_reasons: reasons, next_action: nextAction,
+    next_actions: [nextAction, predictionMonitorAction(slug, input.q)],
     ...(funding ? { funding: { ...funding, bridge_quote_url: bridgeQuoteUrl,
       ...(bridgeQuoteUrl && tradeRejected ? { bridge_note: "Bridge not pushed: verdict rejected this trade at this size/edge. Fix size or probability first; bridge only when you will actually trade." } : {}) } } : {}),
     summary, degraded_sections: degraded, quote,
     latency_ms: Date.now() - t0,
-    note: "One-call pre-trade workflow: odds + movement quality + entry/exit liquidity + size guardrail. Risk labels only - not investment advice, no direction, no orders placed, no custody. Odds are market prices; they move and can be wrong." };
+    note: "One-call pre-trade workflow US$0.015 (four full steps separately US$0.019; saves US$0.004 and 3 round trips): odds + movement quality + entry/exit liquidity + size guardrail. Already holding instead? Monitor branch US$0.005: GET /api/prediction/monitor/check (free preview) for hold/trim/exit + exit depth - see next_actions[1]. Risk labels only - not investment advice, no direction, no orders placed, no custody. Odds are market prices; they move and can be wrong." };
   const free = { ...fields, tier: "free", paid_full_check: predictionWorkflowPaidInfo() };
   const full = { ...fields, tier: "full",
     sections: { odds: odds && !odds.error ? odds.full : null,
@@ -6661,11 +6699,12 @@ async function predictionMonitorCheckData(input) {
       free: { ...base, tier: "free", degraded: true,
         note: res.notFound ? "No Polymarket market matched; position state is unknown, not hold. Find a slug via GET /api/prediction/check?q=<keyword>."
           : "Outcome not found on this market; valid outcomes: " + (res.outcomes || []).join(", "),
+        next_actions: [predictionWorkflowAction(input.slug, input.q), predictionMonitorAction(input.slug, input.q)],
         paid_full_check: predictionMonitorPaidInfo() },
       full: { ...base, tier: "full", source_trace: trace } };
   if (res.unavailable)
     return { error: true, sources,
-      free: { ...base, tier: "free", degraded: true, note: "Prediction-market source unavailable; position state is unknown, not hold. Retry later.", paid_full_check: predictionMonitorPaidInfo() },
+      free: { ...base, tier: "free", degraded: true, note: "Prediction-market source unavailable; position state is unknown, not hold. Retry later.", next_actions: [predictionWorkflowAction(input.slug, input.q), predictionMonitorAction(input.slug, input.q)], paid_full_check: predictionMonitorPaidInfo() },
       full: { ...base, tier: "full", source_trace: trace } };
   const marketInput = { slug: input.slug, q: input.q, outcome: input.outcome, amount_usd: input.position_usd, probability: null };
   const [move, bookRes] = await Promise.all([
@@ -6683,6 +6722,7 @@ async function predictionMonitorCheckData(input) {
     return { error: true, sources: { ...sources, ...(move?.sources || {}) },
       free: { ...base, tier: "free", degraded: true, degraded_sections: degraded,
         note: "Movement and order-book sources unavailable; position state is unknown, not hold. Retry later. No fee was charged.",
+        next_actions: [predictionWorkflowAction(input.slug, input.q), predictionMonitorAction(input.slug, input.q)],
         paid_full_check: predictionMonitorPaidInfo() },
       full: { ...base, tier: "full", source_trace: trace, degraded_sections: degraded } };
   const view = predictionMarketView(res.market);
@@ -6748,7 +6788,7 @@ async function predictionMonitorCheckData(input) {
     endpoint: "/api/prediction/workflow/check?" + new URLSearchParams({ ...(slug ? { slug } : { q: input.q || "" }), amount_usd: String(Math.round(input.position_usd)), bankroll_usd: "1000" }).toString(),
     free: true, paid_full: "/api/prediction/workflow/check/full?" + new URLSearchParams({ ...(slug ? { slug } : { q: input.q || "" }), amount_usd: String(Math.round(input.position_usd)), bankroll_usd: "1000" }).toString(),
     price_usd: WORKFLOW_PRICE_USD,
-    why: "Before adding or opening the next position, run the one-call pre-trade workflow (odds + movement quality + entry/exit liquidity + size cap, one verdict). GroundMemo places no orders." };
+    why: "Before adding or opening the next position, run the one-call pre-trade workflow US$0.015 (odds + movement quality + entry/exit liquidity + size cap, one verdict; four steps separately US$0.019, saves US$0.004 and 3 round trips). GroundMemo places no orders.", recommended: true, rank: 1, separate_steps_total_usd: 0.019, saves_usd: 0.004, calls_saved: 3 };
   const funding = input.funding || null;
   const bridgeQuoteUrl = funding?.bridge_needed
     ? "/api/bridge/quote?" + new URLSearchParams({ from: funding.funds_chain, to: funding.trade_chain,
@@ -6764,6 +6804,7 @@ async function predictionMonitorCheckData(input) {
   const fields = { ...base, question: view.question, slug, url: view.url,
     outcome: res.outcome, outcome_index: res.outcome_index, end_date: view.end_date,
     verdict, verdict_reasons: verdictReasons, next_action: nextAction,
+    next_actions: [nextAction, predictionMonitorAction(slug, input.q)],
     position: { entry_price: entry, current_price: currentPrice === null ? null : round4(currentPrice),
       price_change_pp: entry && currentPrice !== null ? round2((currentPrice - entry) * 100) : null,
       position_usd: input.position_usd, shares: shares === null ? null : round2(shares), shares_basis: sharesBasis,
@@ -6782,7 +6823,7 @@ async function predictionMonitorCheckData(input) {
     ...(funding ? { funding: { ...funding, bridge_quote_url: bridgeQuoteUrl,
       ...(bridgeQuoteUrl && !exitVerdictHit ? { bridge_note: "Bridge not pushed: verdict is hold. Bridge only when you actually exit and move proceeds." } : {}) } } : {}),
     degraded_sections: degraded, latency_ms: Date.now() - t0,
-    note: "Position monitor snapshot: odds are market prices, exit estimate walks current bids and is not a quote. Risk labels only - not investment advice, no direction, no orders placed, no custody." };
+    note: "Position monitor US$0.005 branch: hold/trim/exit verdict + exit depth for a position you already hold; re-check via next_actions[1] as odds move. Before a NEW position use the workflow package US$0.015 (next_action; four steps separately US$0.019). Snapshot: odds are market prices, exit estimate walks current bids and is not a quote. Risk labels only - not investment advice, no direction, no orders placed, no custody." };
   const free = { ...fields, tier: "free", top_red_flags: flags.slice(0, 3), red_flag_count: flags.length,
     paid_full_check: predictionMonitorPaidInfo() };
   const full = { ...fields, tier: "full",
