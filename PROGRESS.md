@@ -837,3 +837,10 @@
 - 內容：bridge 只打 Relay /quote/v3（移除 v2 fallback，舊版 2027-02-23 退役）；contract 店加 Honeypot.is 交叉驗證；external_revenue 對齊 14 筆／0.028 USDC／9 人、updated 2026-12-29。
 - 線上驗證：/api/status 0.24.9/33 店/38 工具、external_revenue 14/0.028/9；contract 免費版（Base USDC）honeypot_cross_check 非空、sources.honeypot_is=ok；bridge Base→Solana 100 USDC 到帳 99.849875、relay_v3_breakdown 與 relay_service 費用非 null（relay_gas 仍 null，v3 不拆 gas）、GroundMemo 10bps=0.1 揭露在；workflow 免費 200、未付 402 六軌皆 15000。
 - 清單：open-x402-bazaar 送件回 422「manifest is missing x402Version」（/.well-known/x402 只有 version:1），未收錄；修法是 manifest 加 x402Version 欄位後重送，需再跑一輪部署，未擅自執行。awesome-x402 PR 待瀏覽器 compare 送出（PAT 403 已知），未送。
+
+## 2026-12-30 0.24.10 上線（Relay claim/v2 領取＋manifest x402Version＋新收入數字）
+- 使用者在場選把 manifest 修復併進 Relay 包一次部署，D1 分段 p02410b chunk0-5＋final 共 7 張核准卡全通過，sha256 c861f64b…f635、put_success true、secrets 六個全保留、D1/KV 綁定保留。
+- 部署前重查發現新外部付款：2026-12-29 晚新付款者買 portfolio/momentum/seller/briefing 各 0.01＋prediction 0.002（CDP Bazaar calls/uniquePayers 與漏斗 settled 交叉確認），external_revenue 更新 19 筆／0.07 USDC／10 人、updated 2026-12-30，未用舊數字部署。
+- 內容：新增 Relay app-fee 領取 claim/v2（GET /api/bridge/app-fees/balance、POST .../claim/stage 零餘額 409 不要求簽名、/relay-claim 本人確認頁，不代簽不保管，v1 2027-01-13 退役不呼叫）；/.well-known/x402 加 x402Version:2（保留 version:1 相容）。
+- 線上驗證：/api/status 0.24.10/33 店/38 工具/19/0.07/10；manifest 含 x402Version:2；balance 200 餘額 0；stage 409 no_balance；/relay-claim 200；bridge Base→Solana 100 到帳 99.849897、GroundMemo 10bps=0.1 揭露；workflow 免費 200、未付 402 六軌皆 15000。未自付。
+- open-x402-bazaar 重送仍 422，新原因「no paid resources found (expected an accepts[] with scheme/network/payTo)」：manifest resources 是 URL 字串、endpoints 無 accepts[]，未收錄。下一步需把 resources 改成帶 accepts 的物件再部署一輪，或另備靜態 manifest，未擅自再跑卡。
