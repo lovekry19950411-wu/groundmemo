@@ -58,7 +58,7 @@ const BRIDGE_USDC = { base: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", solana
 // that is accounting, not asset backing, and must never be sold as backing.
 const GMEMO_SOL_MINT = "7CKWFKcYvmT7iLNp5H8NRSQaXo2gbV67UpVQgSvsvznN";
 const SOL_ADDR_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
-const WORKER_VERSION = "0.24.9";
+const WORKER_VERSION = "0.24.10";
 const PRICE_USD = "0.05";
 
 // x402 v2 / Base mainnet USDC
@@ -7671,6 +7671,125 @@ async function bridgeStatusData(requestId, env) {
     disclaimer: DISCLAIMER };
 }
 
+
+// ---------- Relay app-fee claim v2 (2026-12-30 migration) ----------
+// Official: POST /app-fees/{wallet}/claim/v2 replaces v1 /claim, which
+// retires 2027-01-13 00:00 UTC. Authorize step is EIP-712 AppFeeClaim
+// (domain name+version only; never add chainId/verifyingContract), signed
+// by the balance-owning wallet, posted to /execute/permits/v2 within
+// 10 minutes. GroundMemo only stages + validates; the owner signs on
+// their phone. No custody, no signing for the owner, recipient fixed.
+const RELAY_CLAIM_V2_PATH = "/app-fees/" + PAY_TO + "/claim/v2";
+function validateRelayClaimV2Step(step, expect) {
+  const item = step?.items?.[0], sign = item?.data?.sign, post = item?.data?.post;
+  const errs = [];
+  if (!sign || sign.signatureKind !== "eip712") errs.push("signatureKind_not_eip712");
+  if (sign?.primaryType !== "AppFeeClaim") errs.push("primaryType_not_AppFeeClaim");
+  const dk = Object.keys(sign?.domain || {}).sort().join(",");
+  if (dk !== "name,version") errs.push("domain_must_be_name_version_only");
+  const fields = (sign?.types?.AppFeeClaim || []).map((f) => f.name + ":" + f.type).join(",");
+  if (fields !== "wallet:address,recipient:address,chainId:uint256,currency:address,amount:uint256,nonce:bytes32,expiry:uint256")
+    errs.push("appfeeclaim_fields_mismatch");
+  const v = sign?.value || {};
+  const lc = (a) => String(a || "").toLowerCase();
+  if (lc(v.wallet) !== lc(PAY_TO)) errs.push("wallet_not_pay_to");
+  if (lc(v.recipient) !== lc(PAY_TO)) errs.push("recipient_not_pay_to");
+  if (expect && Number(v.chainId) !== expect.chainId) errs.push("chainId_mismatch");
+  if (expect && lc(v.currency) !== lc(expect.currency)) errs.push("currency_mismatch");
+  if (!/^[0-9]+$/.test(String(v.amount ?? "")) || BigInt(v.amount || "0") <= 0n) errs.push("amount_not_positive");
+  if (!/^0x[0-9a-fA-F]{64}$/.test(String(v.nonce || ""))) errs.push("nonce_not_bytes32");
+  const now = Math.floor(Date.now() / 1000);
+  if (!(Number(v.expiry) > now && Number(v.expiry) <= now + 660)) errs.push("expiry_not_within_10min");
+  if (post?.endpoint !== "/execute/permits/v2") errs.push("post_endpoint_not_execute_permits_v2");
+  if (post?.body?.kind !== "claim") errs.push("post_kind_not_claim");
+  if (lc(post?.body?.requestId) !== lc(v.nonce)) errs.push("requestId_not_nonce");
+  return { ok: errs.length === 0, errors: errs };
+}
+async function relayAppFeeBalances(env) {
+  try {
+    const r = await fetch(RELAY_API + "/app-fees/" + PAY_TO + "/balances",
+      { headers: { accept: "application/json", ...(env?.RELAY_API_KEY ? { "x-api-key": env.RELAY_API_KEY } : {}) } });
+    const d = await r.json().catch(() => null);
+    if (r.status !== 200 || !d) return { error: "relay_balances_unavailable", relay_status: r.status };
+    return { balances: d.balances || [], total_usd: d.totalBalanceUsd ?? null,
+      available_usd: d.availableBalanceUsd ?? null };
+  } catch { return { error: "relay_balances_unavailable", relay_status: null }; }
+}
+async function relayAppFeeClaimStage(env) {
+  const bal = await relayAppFeeBalances(env);
+  if (bal.error) return { status: 502, body: { service: "groundmemo", tool: "relay_app_fee_claim", ...bal,
+    message: "Relay balance check failed; nothing staged, nothing claimed." } };
+  const rows = (bal.balances || []).filter((b) => Number(b.amountUsd ?? b.balanceUsd ?? 0) > 0 || BigInt(b.amount || "0") > 0n);
+  if (!rows.length) return { status: 409, body: { service: "groundmemo", tool: "relay_app_fee_claim",
+    claim_path: "v2", wallet: PAY_TO, recipient: PAY_TO, balances: bal.balances,
+    total_usd: bal.total_usd, available_usd: bal.available_usd,
+    verdict: "no_balance_available_to_claim",
+    message: "Authorization format is claim/v2 (EIP-712 AppFeeClaim); there is simply no accrued app-fee balance yet. Nothing staged, nothing claimed, no signature requested." } };
+  const row = rows[0];
+  const chainId = Number(row.chainId), currency = row.currency || row.currencyAddress || row.token;
+  if (!chainId || !/^0x[0-9a-fA-F]{40}$/.test(String(currency || "")))
+    return { status: 502, body: { service: "groundmemo", tool: "relay_app_fee_claim",
+      verdict: "balance_shape_unrecognised", balances: bal.balances,
+      message: "Balance exists but its chain/currency shape was not recognised; nothing staged. Claim via Relay App instead." } };
+  let status = 0, d = null;
+  try {
+    const r = await fetch(RELAY_API + RELAY_CLAIM_V2_PATH, { method: "POST",
+      headers: { "content-type": "application/json", ...(env?.RELAY_API_KEY ? { "x-api-key": env.RELAY_API_KEY } : {}) },
+      body: JSON.stringify({ chainId, currency, recipient: PAY_TO }) });
+    status = r.status; d = await r.json().catch(() => null);
+  } catch { /* below */ }
+  const step = d?.steps?.[0];
+  if (status !== 200 || !step) return { status: 502, body: { service: "groundmemo", tool: "relay_app_fee_claim",
+    verdict: "stage_failed", relay_status: status, relay_message: d?.message || null,
+    message: "Relay did not stage a v2 claim; nothing claimed. Do not sign anything." } };
+  const check = validateRelayClaimV2Step(step, { chainId, currency });
+  if (!check.ok) return { status: 502, body: { service: "groundmemo", tool: "relay_app_fee_claim",
+    verdict: "typed_data_validation_failed", errors: check.errors,
+    message: "Staged typed data failed GroundMemo validation; do NOT sign it. Let it expire (10 minutes) and retry." } };
+  return { status: 200, body: { service: "groundmemo", tool: "relay_app_fee_claim", claim_path: "v2",
+    verdict: "staged_awaiting_owner_signature", wallet: PAY_TO, recipient: PAY_TO,
+    typed_data: step.items[0].data.sign, post: step.items[0].data.post,
+    validation: check,
+    how_to_finish: "Owner only: sign typed_data with eth_signTypedData_v4 in the wallet that owns PAY_TO (smart wallet = EIP-1271), then POST post.body to https://api.relay.link/execute/permits/v2?signature=<signature> within 10 minutes. GroundMemo never signs or holds funds." } };
+}
+const RELAY_CLAIM_HTML = `<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>領取 Relay 抽成 — GroundMemo</title><style>body{font-family:system-ui,sans-serif;margin:0;background:#0b1026;color:#eef1ff}
+.wrap{max-width:560px;margin:0 auto;padding:28px 18px}.card{background:#fff;color:#141a2e;border-radius:24px;padding:24px}
+button{width:100%;padding:16px;border:0;border-radius:999px;background:#1d2c63;color:#fff;font-size:16px;font-weight:700;margin-top:14px}
+button:disabled{opacity:.45}#msg{margin-top:16px;line-height:1.8;word-break:break-all}.mono{font-family:monospace;font-size:12px;word-break:break-all}</style></head>
+<body><div class="wrap"><h1>領取 Relay 抽成</h1><p>新版 claim/v2 授權（EIP-712）。只有你本人錢包能簽，GroundMemo 不代簽、不保管。沒餘額時不會要求簽名。</p>
+<div class="card"><div>收款／領取錢包</div><div class="mono">__PAY_TO__</div>
+<div id="bal">查餘額中…</div>
+<button id="stageBtn" disabled>準備領取授權</button>
+<button id="signBtn" disabled>用我的錢包確認領取（10 分鐘內）</button>
+<div id="msg"></div></div></div><script>
+var PAY_TO="__PAY_TO__",staged=null,account=null;
+var msg=document.getElementById("msg"),bal=document.getElementById("bal");
+var stageBtn=document.getElementById("stageBtn"),signBtn=document.getElementById("signBtn");
+fetch("/api/bridge/app-fees/balance").then(function(r){return r.json()}).then(function(d){
+  bal.textContent="可領餘額：US$"+(d.available_usd==null?"未知":d.available_usd)+"（總計 US$"+(d.total_usd==null?"未知":d.total_usd)+"）";
+  if(d.available_usd>0)stageBtn.disabled=false; else msg.textContent="目前沒有可領餘額，不用簽任何東西。第一筆 bridge 抽成進來後再開這頁。";
+}).catch(function(){bal.textContent="餘額查詢失敗，稍後再試。";});
+stageBtn.onclick=async function(){stageBtn.disabled=true;msg.textContent="準備授權中…";
+  var r=await fetch("/api/bridge/app-fees/claim/stage",{method:"POST"});var d=await r.json();
+  if(!r.ok){msg.textContent=d.message||"準備失敗，什麼都沒領。";stageBtn.disabled=false;return;}
+  staged=d;msg.textContent="授權已驗證：領 "+d.typed_data.value.amount+"（最小單位）到你自己的錢包。請在 10 分鐘內按下方確認，錢包會顯示完整條款。";
+  signBtn.disabled=false;};
+signBtn.onclick=async function(){signBtn.disabled=true;
+  try{
+    if(!window.ethereum)throw new Error("請用 Base App 內建瀏覽器或已連接錢包的瀏覽器開這頁");
+    var accts=await window.ethereum.request({method:"eth_requestAccounts"});account=accts[0];
+    if(account.toLowerCase()!==PAY_TO.toLowerCase())throw new Error("連接的帳戶不是收款錢包，已停止，什麼都沒簽");
+    var td=staged.typed_data;
+    var sig=await window.ethereum.request({method:"eth_signTypedData_v4",params:[account,JSON.stringify({domain:td.domain,types:Object.assign({EIP712Domain:[{name:"name",type:"string"},{name:"version",type:"string"}]},td.types),primaryType:td.primaryType,message:td.value})]});
+    var r=await fetch("https://api.relay.link"+staged.post.endpoint+"?signature="+encodeURIComponent(sig),
+      {method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(staged.post.body)});
+    var d=await r.json().catch(function(){return{}});
+    msg.textContent=r.ok?"領取已送出："+JSON.stringify(d):"領取未完成（"+r.status+"）："+(d.message||"")+"。餘額沒被扣，可重新準備。";
+  }catch(e){msg.textContent="已停止："+e.message;signBtn.disabled=false;}};
+</script></body></html>`.replaceAll("__PAY_TO__", PAY_TO);
+
 // ---------- 空投雷達 airdrop_check (2026-12-27 使用者拍板自用+賣代理) ----------
 // 定位: 空投機會檢查一條龍, 跟檢查入口一致。資訊與檢查而已: 不代領、不碰私鑰、
 // 不保證收益、不做刷量/女巫工具。排名永遠不看抽成 (本店無抽成)。
@@ -8702,6 +8821,7 @@ function openApiDoc() {
 }
 function wellKnownX402() {
   return {
+    x402Version: 2,
     version: 1,
     service: "GroundMemo",
     description: RESOURCE_DESCRIPTION,
@@ -12859,10 +12979,10 @@ async function handleRequest(request, env, ctx) {
                  monad: { network: MON_NETWORK, pay_to: PAY_TO, asset: MON_USDC, pilot_kinds: [...EVM_PILOT_KINDS],
                            facilitator: "CDP (same as Base)", note: "Same EVM payTo as Base; native USDC only (EIP-712 name USDC). GMEMO not issued on Monad - roads first, token only if real demand. First Monad settlement not yet verified. Completes the six CDP facilitator mainnets; Base remains attribution main battlefield." },
                  bridge: { provider: "relay", route: "USDC base/solana/polygon/arbitrum/world/monad", app_fee_bps: BRIDGE_APP_FEE_BPS, app_fee_recipient: PAY_TO,
-                           quote: ORIGIN + "/api/bridge/quote", status: ORIGIN + "/api/bridge/status", relay_api_key_set: Boolean(env && env.RELAY_API_KEY) } },
-        external_revenue: { payments: 14, usdc: 0.028, payers: 9 },
+                           quote: ORIGIN + "/api/bridge/quote", status: ORIGIN + "/api/bridge/status", app_fee_claim: "claim/v2 EIP-712 AppFeeClaim, owner signs at /relay-claim; v1 retired 2027-01-13 UTC, never called", relay_api_key_set: Boolean(env && env.RELAY_API_KEY) } },
+        external_revenue: { payments: 19, usdc: 0.07, payers: 10 },
         grants_waiting: ["Founders Fuel","Morpho Actions","AppWorks #34","16VC","CDP Paymaster","Sentient","Solana Foundation"],
-        updated: "2026-12-29" }, 200, NO_STORE);
+        updated: "2026-12-30" }, 200, NO_STORE);
     }
     if (path === "/status") {
       return new Response(STATUS_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
@@ -12937,6 +13057,20 @@ async function handleRequest(request, env, ctx) {
     if (path === "/earn") {
       trackEvent("page_view", env, ctx);
       return new Response(EARN_PAGE_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
+    }
+    if (path === "/relay-claim") {
+      return new Response(RELAY_CLAIM_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
+    }
+    if (path === "/api/bridge/app-fees/balance") {
+      const b = await relayAppFeeBalances(env);
+      return json({ service: "groundmemo", tool: "relay_app_fee_balance", claim_path: "v2",
+        wallet: PAY_TO, recipient: PAY_TO, ...b,
+        note: "App fees accrue off-chain in USDC at Relay. Claim uses claim/v2 EIP-712 AppFeeClaim signed by the owner wallet; v1 retires 2027-01-13 UTC and is never called here." },
+        b.error ? 502 : 200, NO_STORE);
+    }
+    if (path === "/api/bridge/app-fees/claim/stage" && request.method === "POST") {
+      const r = await relayAppFeeClaimStage(env);
+      return json(r.body, r.status, NO_STORE);
     }
     if (path === "/api/bridge/quote") {
       const v = validateBridgeInput(url.searchParams);
