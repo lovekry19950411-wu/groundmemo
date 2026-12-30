@@ -851,3 +851,35 @@
 - 部署 D1 分段 staging:p02411 chunk0-5＋final（使用者逐卡核准；final 首跑版本檢查字串誤寫 0.24.10 擋下、修正後重跑 final 成功），sha256 955bd2bd…e494、put_success true、secrets 六個全保留。
 - 線上驗證：/api/status 0.24.11/33 店/38 工具/19/0.07/10；manifest resources 34 bad=0、workflow accepts 六軌 15000 與線上 402 一致；workflow 免費 200、未付 402 六軌 15000；bridge Base→Solana 100 到帳 99.849855、10bps 揭露在；relay balance 200 餘額 0。未自付。
 - open-x402-bazaar 重送：POST /submit 回 HTTP 500「error code: 1101」（對方 Worker 例外），隔 5 秒重試一次相同，未收錄、未再硬送。manifest 已符合其公開文件格式（x402Version＋resources url/accepts scheme/network/payTo），疑對方送件端問題或解析我方 manifest 時例外；之後可隔日重送或向對方回報，不要為此再跑部署卡。
+
+## 2026-12-30 免費嵌入（不部署）
+- 三個嵌入 repo（prediction-skill/agentkit-provider/prediction-starter）實查公開，
+  README 補 workflow US$0.015 主推＋六鏈＋20筆/0.072/10人並已推 GitHub；
+  新建公開 repo groundmemo-framework-examples（LangChain/CrewAI 範例，免費預覽
+  與未付 402 報價實測通）。npm：provider pack 就緒、registry 404 未發布，
+  卡 npm 登入（本人帳號），未發布。
+- open-x402-bazaar 隔日重送 POST /submit 仍 HTTP 500 error 1101，未收錄不硬送；
+  x402-trust total 31（舊 29 店＋2 範例地址），新店 workflow/monitor/
+  earn_compare/launch_preflight/airdrop_check 未見；402index 公開仍 21 間
+  （pending 未轉公開）；PayAPI 公開搜尋 count 0，未重複送。
+- 互導第三批草稿 mutual-referral-batch3-2026-12-30.md（4 家公開 email），未寄。
+  詳見 free-embed-2026-12-30.md。未部署 worker。
+
+## 2026-12-30 嵌入地圖 P0 不需部署項（未部署 worker）
+- agentic.market 實查已收錄（search API 回 1 service、20 endpoints、六鏈、enriched=false）；AgenticRouter 已收 29 endpoints 全 usable/callable/alive、7 間 verified。兩邊新店 workflow/monitor/earn_compare/launch_preflight/airdrop_check 均未見——公開目錄沒新店，需 CDP 結算觸發索引（未做）。
+- SKILL.md 新版寫好在本機鏡像（workflow 主推 0.015、六鏈、20/0.072/10 註明 status 19、免費→付費指令）；推 GitHub 核准卡逾時未執行、遠端仍舊版，需在場核准重送。skills.sh npx skills add 觸發安裝成功（舊版內容，上榜未驗證）。agentskill.sh 需瀏覽器貼 repo 未送；ClawHub 需本人 login 未發布（步驟已記）。
+- Vercel AI SDK registry PR 草稿備好（vercel-ai-sdk-registry-pr-draft-2026-12-30.md）：卡 npm 未發布、無 tool() 包裝測試、無整合指南專頁。詳見 embed-p0-2026-12-30.md。
+
+## 2026-12-30 P0＋漏斗 A/B 併版 0.24.13（本機完成，未部署）
+- 背景：P0 四件（memo 降 US$0.01、loyalty upgrade_next、bridge 情境導流、高價店補目錄）原做成本機 0.24.12、chunk1 核准卡逾時未部署，線上仍 0.24.11/19 筆。為免使用者連點兩輪核准卡，把 discovery-audit-2026-12-30 的 A 文案批＋B 漏斗批安全項併進同一包，版本遞增 0.24.13（sha256 7174b14c…327e，備份 .scratch/worker-0.24.12-backup.js，新包 .scratch/p02413/ chunk0-5+final 共 7 張卡，與原 P0 同張數）。
+- 併入 A（#2 價格四面補齊、#4 MCP instructions、#5 tools 核心前移、#10 well-known 頂層描述+resources 核心前移、#12 paid_memo_info enum/kind 別名/workflow、#13 bridge 六鏈描述、#15 llms 開頭價格/paid 標題六鏈/29→33、#16 OpenAPI 開頭、#17 ARD agent/長尾 queries、#19 404 core-first）；順手修 P0 漏改：well-known/OpenAPI memo 價 0.05→0.01、TG 29 店/31 工具→33/38、門面 meta/body 數字 12/0.024/8 與 6/0.012/5→20/0.072/10、價格帶 $0.002–0.03、門面靜態 llms/openapi 用新 worker 重產同步（本機，未推 GitHub Pages）。
+- 併入 B（#1 workflow 免費 next_actions[0]=buy_workflow_full US$0.015、#3 核心/入口店 paid_unlocks 改 only-in-full＋full_adds_only 欄位、#6 prediction 單步 next_actions 收斂 3 條且 primary endpoint 指 paid full、只有 rank1 recommended、#7 0.01 錢包店補 bundle 入口＋launch/airdrop 賣自己 full、gas 補 workflow 入口、#8 MCP 錯誤帶 guidance/unknown tool 列工具、#9 參數描述/範例補齊裸參數 61→0、#14 402 tags 按店生成＋workflow/odds/monitor/earn output example 補 full-only 欄位形狀）。
+- 留待下一輪：#11/#20 loyalty credits 定價/eligible/repeat 提示（動帳本邏輯，與 P0 loyalty 同批評估，避免併版時改結算面）；#18 Cloudflare UA 放行（CF 設定需核准，非 worker 部署）；workflow 免費精確值降區間（產品決策待使用者拍板）；llms 全文大瘦身與 legacy 店 unlocks 全面改寫（面大、收益低，先不混版）；#9 單一資料源生成 schema（本次以參數文件補齊達成發現面效果，不重構生成器）。
+- 本機驗證：node --check 通過；自寫 harness 全 PASS（status 0.24.13/33/38/20/0.072/10、workflow 免費 next_actions[0] buy full、odds/move next_actions 3 條、402 金額 workflow 15000/monitor 5000/earn 10000/memo 10000/gas 2000 不變且 tags 正確、well-known 34 resources 核心前移 accepts 全帶、llms/OpenAPI/ARD/404、MCP initialize/tools 順序/paid_memo_info kind+chain 別名/錯誤 guidance）；guardrail/launch/airdrop/gas/weather 免費路徑實測 next_actions 正確（portfolio 本機 RPC 出口限制 502，bundle 注入以 guardrail 同路徑驗證）；既有 test-prediction-workflow 全過（1 條舊文案斷言已更新）、test-prediction-monitor 僅剩已更新的過期計數斷言（33/38）。
+- 未觸發核准卡、未部署、未自付、未寄信發文、未動 secret；線上實查仍 0.24.11 未動。下一步：使用者在場連點 .scratch/p02413/ chunk0-5+final 共 7 張卡部署，部署後線上驗證 status/workflow next_actions/402，再代理自付 5 筆補目錄（自付非收入）並推門面/Git 同步。注意原 p02412 final 檢查寫死舊數字 19/0.07 本會擋下部署，p02413 final 已改 20/0.072/10 並加 funnel 檢查字串。
+
+## 2026-12-30 0.24.13 上線（P0＋漏斗修復併包部署＋高價店補目錄）
+- 使用者在場連點 7 張卡，D1 分段 p02413 chunk0-5＋final 全通過，sha256 7174b14c…327e、put_success true、secrets 六個全保留。部署前 final 版本檢查字串誤寫 0.24.12 已修正為 0.24.13 再執行。
+- 線上驗證：/api/status 0.24.13/33 店/38 工具/20 筆/0.072/10 人；memo 402 金額 10000（US$0.01）；workflow 免費 next_actions[0]=buy_workflow_full US$0.015；gas/weather bridge next_actions 揭露 10bps。
+- 代理錢包自付 5 筆共 0.05 USDC（workflow 0.015/monitor 0.005/earn_compare 0.01/launch_preflight 0.01/airdrop_check 0.01，Base 軌，錢回收款錢包、自付不是收入），5 筆結算成功且付費回應 loyalty upgrade_next 在。
+- 目錄：CDP Bazaar merchant total 34，五間高價店全收錄；PayAI 仍 total 29、五間未見（CDP 結算未同步 PayAI，待複查，不宣稱 PayAI 已收）。
