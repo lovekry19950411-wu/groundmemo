@@ -883,3 +883,22 @@
 - 線上驗證：/api/status 0.24.13/33 店/38 工具/20 筆/0.072/10 人；memo 402 金額 10000（US$0.01）；workflow 免費 next_actions[0]=buy_workflow_full US$0.015；gas/weather bridge next_actions 揭露 10bps。
 - 代理錢包自付 5 筆共 0.05 USDC（workflow 0.015/monitor 0.005/earn_compare 0.01/launch_preflight 0.01/airdrop_check 0.01，Base 軌，錢回收款錢包、自付不是收入），5 筆結算成功且付費回應 loyalty upgrade_next 在。
 - 目錄：CDP Bazaar merchant total 34，五間高價店全收錄；PayAI 仍 total 29、五間未見（CDP 結算未同步 PayAI，待複查，不宣稱 PayAI 已收）。
+
+## 2026-12-31 免費任務組 D（補助/定價/分潤評估，未部署）
+- NLnet 本輪不寫：台灣不在 Horizon Europe 合格名單、solo 0% 不符 European dimension 60% 門檻，且 GenAI 政策禁 AI 寫提案/產出受補助 code 文件，與 AI 代理執行模式衝突。截止 2027-01-03 12:00 CET。
+- 定價校準：workflow US$0.015 維持不改（真結算賣家典型價 $0.01、中間帶 $0.002–0.02；workflow 尚無購買先修導流）。
+- MoneyTools 已免費加入（ref mt-db3x7s，收款地址登記，餘額 0；夥伴金鑰存 hidden 檔不入 repo）：20%/12 個月、hold 14/30 天、≥5 USDC 人工核准出款、尚無夥伴收到出款，推廣須揭露付費關係。
+- Inferaft 免費每日 tokens 官方已於 2026-12-30 結束，未登入未付費。詳見 free-tasks-D-grants-pricing-referral-2026-12-31.md。
+
+## 2026-12-31 DApp 功能嵌入正式門面並上線
+- 使用者核准執行：保留動態 hero＋四路口原樣子，只嵌入功能（原型 dapp-embed-prototype）。門面 header 加 Connect to Base、#gateways 四卡各加站內免費預覽按鈕、新增 #dapp 面板（四路口預覽＋貼公開地址查 GMEMO＋Connect 只讀）。
+- Connect：Coinbase Wallet SDK smartWalletOnly＋injected fallback，只 eth_requestAccounts 讀公開地址後 GET /api/gmemo/check?address=；不簽名、不送交易、不碰私鑰（頁面無 personal_sign/eth_sendTransaction）。真錢包 Connect 未實測（需使用者手機 Base App），貼地址唯讀已實測。
+- 順手對齊：四路口小字 v0.24.6→v0.24.13、統計 12/0.024/8 與 6/0.012/5→20 筆/0.072 USDC/10 人（本機 0.24.13 包已改、這次一併推上 Pages）。
+- 推 GitHub Pages commit 3a08b33（只推 docs/index.html，中文白話訊息）；線上驗證：門面 200（122,752B、Connect×3、v0.24.13、20 筆數字、data-gw-run×8、動態 hero 保留），四路口免費預覽（prediction workflow/earn compare/launch preflight/airdrop）＋gmemo/check 皆 200，worker CORS *。未宣稱 MiniApp 上線；下一步同一套包 TG MiniApp 殼。
+
+## 2026-12-31 0.24.14 上線（重複付款防護硬化＋外部收入 27 筆）
+- 部署前補查 tx 店疑筆定版：12/30 12:40:53 台北回購客 0xeda6…d776 付 tx 店 US$0.01，鏈上 tx 0xa004692a6d647563bcf8774f85dcce2b1f33829f4c8844f1fdc43f9c95469551（Base USDC Transfer 全量查收款地址確認，CDP Bazaar lastCalledAt 04:40Z 對上）。同日該客另 6 筆：16:20 watchlist 0.01、17:11 rewards 0.01、17:50 allowance 0.01、20:10 prediction_monitor 0.005（首購）、20:20 earn_compare 0.01（首購）、20:30 airdrop_check 0.01（首購）。外部收入定版 27 筆／0.137 USDC／10 人（monitor/earn/airdrop 三店首筆外部付費皆同一回購客）。
+- 內容：冪等硬化包（.scratch/idempotency-2026-12-31/）套用——授權 nonce／Solana 交易 hash 去重、D1 原子 pending 預留、確定失敗釋放／不明保留、canonical fingerprint、402 加 idempotency 說明區塊；external_revenue 20/0.072→27/0.137/10、updated 2026-12-31。MCP Solana accepts 缺漏不在本包、未混版（下一包修）。
+- 本機驗證：node --check 過、冪等狀態機模擬 8/8、status 0.24.14/33/38/27/0.137/10、workflow 免費 next_actions[0]=buy_workflow_full、未付 402 含 idempotency 區塊。
+- 部署 D1 分段 staging:p02414 chunk0-5＋final（使用者逐卡核准；final 首跑版本檢查字串誤寫 0.24.13 擋下、修正重跑成功），sha256 fef310e9…a703、put_success true、secrets 六個全保留、staging 已清。
+- 線上驗證：/api/status 0.24.14/33 店/38 工具/27/0.137/10（傳播約 1 分鐘混合後穩定）；workflow 免費預覽 200；MCP initialize serverInfo 0.24.14；代理錢包自付 prediction US$0.002 實測冪等：首次 200 結算 tx 0x268765b5…436e、同付款重送 200＋X-Idempotent-Replay: true＋同 tx 原收據、只扣一次（自付非收入，錢回收款錢包）。

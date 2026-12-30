@@ -58,7 +58,7 @@ const BRIDGE_USDC = { base: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", solana
 // that is accounting, not asset backing, and must never be sold as backing.
 const GMEMO_SOL_MINT = "7CKWFKcYvmT7iLNp5H8NRSQaXo2gbV67UpVQgSvsvznN";
 const SOL_ADDR_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
-const WORKER_VERSION = "0.24.13";
+const WORKER_VERSION = "0.24.14";
 const PRICE_USD = "0.01";
 
 // x402 v2 / Base mainnet USDC
@@ -897,6 +897,13 @@ function paymentRequired(resourceUrl, error, kind, solFeePayer = null) {
       opt_in_airdrop: ORIGIN + "/airdrop", airdrop_radar: ORIGIN + "/airdrop-radar",
     } } : {}),
     extensions: { bazaar, "builder-code": builderCodeExtension(), "payment-identifier": paymentIdentifierExtension() },
+    idempotency: {
+      payment_identifier: { required: false, recommended: true, replay_window_seconds: 900,
+        how: "Send extensions[\"payment-identifier\"].info.id (16-128 chars [A-Za-z0-9_-]) with the signed payment. Same id + same request within 15 minutes replays the settled response and receipt without a second charge (X-Idempotent-Replay: true); same id + different request returns 409 and is not charged. A concurrent duplicate returns 409 payment_in_progress: retry the SAME payment, do not sign a fresh one.",
+        conflict_status: 409 },
+      authorization_replay: "Resending the same signed authorization (same EIP-3009 nonce, or same Solana transaction) also replays the original receipt instead of settling again. Signing a fresh authorization without a payment-identifier is a new purchase and will be charged.",
+      receipt: "Settled calls return body.payment {success, transaction, network, payer, amount_atomic, asset, pay_to, price_usd} plus PAYMENT-RESPONSE / X-PAYMENT-RESPONSE headers (MCP: result._meta[\"x402/payment-response\"]).",
+    },
   };
 }
 
@@ -1022,6 +1029,36 @@ function extractPaymentId(payload) {
   if (typeof id !== "string" || !PAYMENT_ID_RE.test(id)) return { error: "invalid_payment_identifier" };
   return { id };
 }
+// Hardening (2026-12-31, pending approval): dedupe also on the signed
+// authorization itself, so a resend WITHOUT a payment-identifier replays the
+// original receipt instead of relying only on the facilitator/on-chain nonce
+// rejection (which surfaces as a bare 402 and invites a fresh, double-charging
+// signature). EVM exact: payer + EIP-3009 nonce. Solana exact: hash of the
+// signed transaction bytes. Returns a payid_cache id, or null when the payload
+// carries neither (then only the optional payment-identifier protects retries).
+async function authDedupeId(payload, requirements) {
+  const auth = payload?.payload?.authorization;
+  if (auth && auth.from && auth.nonce)
+    return "auth:" + await sha256Hex([requirements.network, requirements.asset.toLowerCase(),
+      String(auth.from).toLowerCase(), String(auth.nonce).toLowerCase()].join("|"));
+  const tx = payload?.payload?.transaction;
+  if (typeof tx === "string" && tx.length > 32)
+    return "auth:" + await sha256Hex(requirements.network + "|" + tx);
+  return null;
+}
+// Canonical request fingerprint: query-parameter order and the referral /
+// legacy credit parameters must not turn a legitimate retry into a 409.
+function canonicalResourceUrl(resourceUrl) {
+  try {
+    const u = new URL(resourceUrl);
+    const entries = [...u.searchParams.entries()]
+      .filter(([k]) => k !== "ref" && k !== "credit_wallet")
+      .sort(([a, av], [b, bv]) => a === b ? (av < bv ? -1 : 1) : (a < b ? -1 : 1));
+    u.search = "";
+    for (const [k, v] of entries) u.searchParams.append(k, v);
+    return u.toString();
+  } catch { return resourceUrl; }
+}
 
 
 // ---------- storage adapter: D1 (env.DB) preferred, KV fallback (0.15.6; referral accrual fix 0.15.7) ----------
@@ -1078,6 +1115,22 @@ async function payIdPut(env, id, kvKey, rec) {
   const now = Math.floor(Date.now() / 1000);
   await env.DB.prepare("INSERT INTO payid_cache (id,fingerprint,body,receipt,created_at,expires_at) VALUES (?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET fingerprint=excluded.fingerprint,body=excluded.body,receipt=excluded.receipt,created_at=excluded.created_at,expires_at=excluded.expires_at")
     .bind(id, rec.fingerprint, JSON.stringify(rec.body), rec.receipt ? JSON.stringify(rec.receipt) : null, now, now + PAYID_TTL_SECONDS).run();
+}
+// Atomic pending reservation (D1 only): the first concurrent duplicate wins,
+// later ones see the pending row and must not settle. KV has no compare-and-
+// set, so without D1 this degrades to the pre-hardening behaviour (returns
+// true) rather than blocking paid calls. Pending body is a marker object;
+// payIdGet callers treat _pending as in-progress, never as a replayable body.
+async function payIdReserve(env, id, fingerprint) {
+  if (!hasDB(env)) return true;
+  const now = Math.floor(Date.now() / 1000);
+  const r = await env.DB.prepare("INSERT INTO payid_cache (id,fingerprint,body,receipt,created_at,expires_at) VALUES (?,?,?,NULL,?,?) ON CONFLICT(id) DO NOTHING")
+    .bind(id, fingerprint, JSON.stringify({ _pending: true, since: now }), now, now + PAYID_TTL_SECONDS).run();
+  return (r?.meta?.changes ?? 0) === 1;
+}
+async function payIdRelease(env, id) {
+  if (!hasDB(env)) return;
+  try { await env.DB.prepare("DELETE FROM payid_cache WHERE id = ? AND receipt IS NULL").bind(id).run(); } catch { /* expires on its own */ }
 }
 
 // ---------- GMEMO referral ledger (30% revenue share for referring agents) ----------
@@ -1438,16 +1491,26 @@ async function executePaid(env, kind, mint, resourceUrl, payload, fingerprintExt
   if (pid.error)
     return { status: 400, body: { error: pid.error, message: "payment-identifier id must be 16-128 chars of [A-Za-z0-9_-]. No charge was made.", disclaimer: kindDisclaimer(kind) } };
   let payIdKey = null, fingerprint = null;
-  if (pid.id && hasStore(env)) {
-    fingerprint = await sha256Hex([kind, resourceUrl, fingerprintExtra, requirements.scheme, requirements.network,
+  const dedupeIds = [];
+  if (hasStore(env)) {
+    if (pid.id) { payIdKey = "payid:" + pid.id; dedupeIds.push(pid.id); }
+    const authId = await authDedupeId(payload, requirements).catch(() => null);
+    if (authId) dedupeIds.push(authId);
+    // With a payment-identifier, a re-signed retry of the same logical
+    // request must replay; without one, bind the fingerprint to this exact
+    // authorization so another payer's identical request never replays it.
+    fingerprint = await sha256Hex([kind, canonicalResourceUrl(resourceUrl), fingerprintExtra, requirements.scheme, requirements.network,
       requirements.asset.toLowerCase(), requirements.amount, requirements.payTo.toLowerCase(),
-      String(payload.payload?.authorization?.from || payload.payload?.transaction || "").slice(0, 256)].join("|"));
-    payIdKey = "payid:" + pid.id;
+      String(payload.payload?.authorization?.from || "").toLowerCase(),
+      pid.id ? "" : (authId || "")].join("|"));
     try {
-      const cached = await payIdGet(env, pid.id, payIdKey);
-      if (cached) {
+      for (const id of dedupeIds) {
+        const cached = await payIdGet(env, id, "payid:" + id);
+        if (!cached) continue;
         if (cached.fingerprint !== fingerprint)
-          return { status: 409, body: { error: "payment_identifier_conflict", message: "This payment-identifier was already used for a different request. Use a new id for a new logical request; no charge was made.", disclaimer: kindDisclaimer(kind) } };
+          return { status: 409, body: { error: "payment_identifier_conflict", message: "This payment-identifier or signed authorization was already used for a different request. Use a new id and a fresh authorization for a new logical request; no charge was made.", disclaimer: kindDisclaimer(kind) } };
+        if (cached.body && cached.body._pending)
+          return { status: 409, body: { error: "payment_in_progress", message: "An identical payment is already being settled. Retry the SAME signed payment (same payment-identifier / authorization) shortly to receive the original receipt; do not sign a fresh payment. No additional charge was made by this attempt.", disclaimer: kindDisclaimer(kind) } };
         return { status: 200, body: cached.body, receipt: cached.receipt, replay: true };
       }
     } catch { /* cache unavailable: process normally */ }
@@ -1492,6 +1555,26 @@ async function executePaid(env, kind, mint, resourceUrl, payload, fingerprintExt
     return { status: 502, body: { error: "all_sources_unavailable", target: mint, sources: data.sources, message: "All data sources failed. Payment was verified but NOT settled; no fee was charged.", disclaimer: kindDisclaimer(kind) } };
   }
 
+  // Reserve every dedupe key before any credit deduction or settlement, so
+  // concurrent duplicates cannot both settle. Definitive failures release
+  // the reservation; an ambiguous settle outcome keeps it (see below).
+  const reservedIds = [];
+  for (const id of dedupeIds) {
+    let won = true;
+    try { won = await payIdReserve(env, id, fingerprint); } catch { won = true; }
+    if (!won) {
+      for (const rid of reservedIds) await payIdRelease(env, rid);
+      return { status: 409, body: { error: "payment_in_progress", message: "An identical payment is already being settled. Retry the SAME signed payment shortly to receive the original receipt; do not sign a fresh payment. No additional charge was made by this attempt.", disclaimer: kindDisclaimer(kind) } };
+    }
+    reservedIds.push(id);
+  }
+  const finalizeDedupe = async (body, receipt) => {
+    for (const id of dedupeIds) {
+      try { await payIdPut(env, id, "payid:" + id, { fingerprint, body, receipt }); } catch { /* best effort */ }
+    }
+  };
+  const releaseDedupe = async () => { for (const id of reservedIds) await payIdRelease(env, id); };
+
   // Auto-apply GMEMO free credit (2026-12-25): signature already verified by
   // the facilitator, so payer identity is proven. Eligible holders are NOT
   // settled/charged; 1 credit is deducted and the full result returns with a
@@ -1511,9 +1594,7 @@ async function executePaid(env, kind, mint, resourceUrl, payload, fingerprintExt
         ...(pid.id ? { payment_identifier: pid.id } : {}),
         note: "Free credit auto-applied: your signed authorization was verified but NOT settled, so you were not charged. GMEMO not burned, no custody." },
       loyalty: await loyaltyBlock(env, creditLed.address || creditLed.wallet, kind) };
-    if (payIdKey) {
-      try { await payIdPut(env, pid.id, payIdKey, { fingerprint, body: creditBody, receipt: creditReceipt }); } catch { /* best effort */ }
-    }
+    await finalizeDedupe(creditBody, creditReceipt);
     return { status: 200, body: creditBody, receipt: creditReceipt, credit: true };
   }
 
@@ -1521,10 +1602,14 @@ async function executePaid(env, kind, mint, resourceUrl, payload, fingerprintExt
   try {
     settle = await facilitatorCall(env, "settle", payload, requirements);
   } catch (e) {
-    return { status: 502, body: { error: "facilitator_unavailable", stage: "settle", message: "Settlement could not be completed; full memo not delivered. Do not retry with the same authorization if it may have settled; sign a fresh payment.", disclaimer: DISCLAIMER } };
+    // Ambiguous: settlement may have landed. Keep the reservation so a retry
+    // of the SAME payment is held/replayed instead of double-charging; never
+    // tell the buyer to sign a fresh payment here.
+    return { status: 502, body: { error: "settlement_outcome_unknown", stage: "settle", message: "Settlement outcome is unknown; it may already have settled. Do NOT sign a fresh payment. Retry the SAME signed payment (same payment-identifier / authorization) to receive the original receipt or a payment_in_progress hold.", disclaimer: DISCLAIMER } };
   }
   const s = settle.data || {};
   if (settle.status !== 200 || s.success !== true) {
+    await releaseDedupe();
     return { status: 402, paymentRequired: paymentRequired(resourceUrl,
       `Payment settlement failed${s.errorReason ? `: ${s.errorReason}` : ""}. Full memo not delivered.`, kind) };
   }
@@ -1547,9 +1632,7 @@ async function executePaid(env, kind, mint, resourceUrl, payload, fingerprintExt
   body.loyalty = await loyaltyBlock(env, receipt.payer, kind);
   const candidate = await recordAirdropCandidate(env, receipt.payer, kind, receipt);
   if (candidate && body.loyalty) body.loyalty.airdrop_candidate = candidate;
-  if (payIdKey) {
-    try { await payIdPut(env, pid.id, payIdKey, { fingerprint, body, receipt }); } catch { /* best effort */ }
-  }
+  await finalizeDedupe(body, receipt);
   return { status: 200, body, receipt, extensionResponses };
 }
 
@@ -13134,9 +13217,9 @@ async function handleRequest(request, env, ctx) {
                            facilitator: "CDP (same as Base)", note: "Same EVM payTo as Base; native USDC only (EIP-712 name USDC). GMEMO not issued on Monad - roads first, token only if real demand. First Monad settlement not yet verified. Completes the six CDP facilitator mainnets; Base remains attribution main battlefield." },
                  bridge: { provider: "relay", route: "USDC base/solana/polygon/arbitrum/world/monad", app_fee_bps: BRIDGE_APP_FEE_BPS, app_fee_recipient: PAY_TO,
                            quote: ORIGIN + "/api/bridge/quote", status: ORIGIN + "/api/bridge/status", app_fee_claim: "claim/v2 EIP-712 AppFeeClaim, owner signs at /relay-claim; v1 retired 2027-01-13 UTC, never called", relay_api_key_set: Boolean(env && env.RELAY_API_KEY) } },
-        external_revenue: { payments: 20, usdc: 0.072, payers: 10 },
+        external_revenue: { payments: 27, usdc: 0.137, payers: 10 },
         grants_waiting: ["Founders Fuel","Morpho Actions","AppWorks #34","16VC","CDP Paymaster","Sentient","Solana Foundation"],
-        updated: "2026-12-30" }, 200, NO_STORE);
+        updated: "2026-12-31" }, 200, NO_STORE);
     }
     if (path === "/status") {
       return new Response(STATUS_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
