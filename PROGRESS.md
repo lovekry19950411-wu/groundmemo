@@ -831,3 +831,9 @@
 ## 2026-12-29 0.24.8 上線＋互導信第二批寄出
 - 使用者在場重跳 final 核准卡部署成功（sha256 641da1a1…df40、secrets 六個保留）。線上驗證：/api/status 0.24.8/33 店/38 工具；odds/move/liquidity/size 免費 next_actions 第一 workflow、第二 monitor；workflow 免費 200；odds 付費未付 402。
 - 互導信第二批已寄：Glyphcall support@glyphcall.com、XSI-AI bilal@xsi-ai.com（使用者核准照寄）；WalletLens 無公開 email 未寄。等回覆，兩週無效不追纏。
+
+## 2026-12-30 0.24.9 上線（A 方案：Relay v3-only＋Honeypot 多來源＋數字對齊）
+- 使用者在場選 A 方案，D1 分段 p0249a chunk0-5＋final 共 7 張核准卡全通過，sha256 865997fc…bb1c、put_success true、secrets 六個全保留。
+- 內容：bridge 只打 Relay /quote/v3（移除 v2 fallback，舊版 2027-02-23 退役）；contract 店加 Honeypot.is 交叉驗證；external_revenue 對齊 14 筆／0.028 USDC／9 人、updated 2026-12-29。
+- 線上驗證：/api/status 0.24.9/33 店/38 工具、external_revenue 14/0.028/9；contract 免費版（Base USDC）honeypot_cross_check 非空、sources.honeypot_is=ok；bridge Base→Solana 100 USDC 到帳 99.849875、relay_v3_breakdown 與 relay_service 費用非 null（relay_gas 仍 null，v3 不拆 gas）、GroundMemo 10bps=0.1 揭露在；workflow 免費 200、未付 402 六軌皆 15000。
+- 清單：open-x402-bazaar 送件回 422「manifest is missing x402Version」（/.well-known/x402 只有 version:1），未收錄；修法是 manifest 加 x402Version 欄位後重送，需再跑一輪部署，未擅自執行。awesome-x402 PR 待瀏覽器 compare 送出（PAT 403 已知），未送。

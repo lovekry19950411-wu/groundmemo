@@ -58,7 +58,7 @@ const BRIDGE_USDC = { base: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", solana
 // that is accounting, not asset backing, and must never be sold as backing.
 const GMEMO_SOL_MINT = "7CKWFKcYvmT7iLNp5H8NRSQaXo2gbV67UpVQgSvsvznN";
 const SOL_ADDR_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
-const WORKER_VERSION = "0.24.8";
+const WORKER_VERSION = "0.24.9";
 const PRICE_USD = "0.05";
 
 // x402 v2 / Base mainnet USDC
@@ -4855,7 +4855,7 @@ function validateContractInput(q) {
 }
 // Isolate caches (quota discipline): same contract re-checks within 10
 // minutes reuse Sourcify/GoPlus responses instead of burning free quota.
-const SOURCIFY_CACHE = new Map(), GOPLUS_CACHE = new Map();
+const SOURCIFY_CACHE = new Map(), GOPLUS_CACHE = new Map(), HONEYPOT_CACHE = new Map();
 async function sourcifyCached(addr) {
   const hit = SOURCIFY_CACHE.get(addr);
   if (hit && Date.now() - hit.at < 600000) return hit.res;
@@ -4872,6 +4872,14 @@ async function goplusCached(addr) {
   GOPLUS_CACHE.set(addr, { at: Date.now(), res });
   return res;
 }
+async function honeypotCached(addr) {
+  const hit = HONEYPOT_CACHE.get(addr);
+  if (hit && Date.now() - hit.at < 600000) return hit.res;
+  const res = await fetchJson(`https://api.honeypot.is/v2/IsHoneypot?address=${addr}&chainID=8453`, 8000, 1);
+  if (HONEYPOT_CACHE.size > 200) HONEYPOT_CACHE.clear();
+  HONEYPOT_CACHE.set(addr, { at: Date.now(), res });
+  return res;
+}
 const slotAddr = (r) => {
   if (!r.ok || typeof r.result !== "string") return null;
   const a = "0x" + r.result.slice(-40);
@@ -4881,7 +4889,7 @@ async function contractCheckData(input, env) {
   const addr = input.address.toLowerCase();
   const flags = [], reasons = [], trace = [], sources = {};
   const addFlag = (flag, level, detail, source, score) => { flags.push({ flag, level, detail, source, score_contribution: score }); reasons.push({ item: flag, reason: detail, source }); };
-  const [codeR, implR, adminR, beaconR, ownerR, blockR, sourcify, goplus] = await Promise.all([
+  const [codeR, implR, adminR, beaconR, ownerR, blockR, sourcify, goplus, honeypot] = await Promise.all([
     rpcCall("eth_getCode", [addr, "latest"]),
     rpcCall("eth_getStorageAt", [addr, EIP1967_IMPL_SLOT, "latest"]),
     rpcCall("eth_getStorageAt", [addr, EIP1967_ADMIN_SLOT, "latest"]),
@@ -4890,6 +4898,7 @@ async function contractCheckData(input, env) {
     rpcCall("eth_blockNumber", []),
     sourcifyCached(addr),
     goplusCached(addr),
+    honeypotCached(addr),
   ]);
   const hasCode = codeR.ok ? (typeof codeR.result === "string" && codeR.result !== "0x" && codeR.result.length > 2) : null;
   const bytecodeBytes = hasCode ? (codeR.result.length - 2) / 2 : (hasCode === false ? 0 : null);
@@ -5024,6 +5033,33 @@ async function contractCheckData(input, env) {
   } else if (hasCode) {
     addFlag("goplus_no_data", "info", "GoPlus returned no token-security data (new or unindexed contract); honeypot/tax status is unknown, not clean. On-chain and Sourcify signals above still apply.", "goplus", 0);
   }
+  // Honeypot.is cross-source (2026-12-29 P0): independent buy/sell
+  // simulation so honeypot/tax does not rely on GoPlus alone. Failure or
+  // no-pair degrades honestly; corroboration does not double-count score.
+  const hpData = honeypot.ok && honeypot.data && typeof honeypot.data === "object" ? honeypot.data : null;
+  const hpSummary = hpData && (hpData.honeypotResult || hpData.simulationResult) ? {
+    is_honeypot: typeof hpData.honeypotResult?.isHoneypot === "boolean" ? hpData.honeypotResult.isHoneypot : null,
+    simulation_success: typeof hpData.simulationSuccess === "boolean" ? hpData.simulationSuccess : null,
+    buy_tax_pct: Number.isFinite(Number(hpData.simulationResult?.buyTax)) ? Number(hpData.simulationResult.buyTax) : null,
+    sell_tax_pct: Number.isFinite(Number(hpData.simulationResult?.sellTax)) ? Number(hpData.simulationResult.sellTax) : null,
+    risk: typeof hpData.summary?.risk === "string" ? hpData.summary.risk.slice(0, 40) : null,
+    flags: Array.isArray(hpData.flags) ? hpData.flags.slice(0, 10).map((f) => String(f).slice(0, 80)) : [],
+    pair_liquidity_usd: Number.isFinite(Number(hpData.pair?.liquidity)) ? Math.round(Number(hpData.pair.liquidity)) : null,
+  } : null;
+  sources.honeypot_is = hpSummary ? "ok" : (honeypot.ok ? "no_data" : (honeypot.status ? `http_${honeypot.status}` : "unavailable"));
+  trace.push({ source: "honeypot_is", endpoint: "GET https://api.honeypot.is/v2/IsHoneypot?address={address}&chainID=8453 (10min isolate cache)", status: sources.honeypot_is, contributed: hpSummary ? ["honeypot_simulation", "buy_sell_tax", "pair_liquidity"] : [] });
+  if (hpSummary) {
+    if (hpSummary.is_honeypot && !goplusSummary?.is_honeypot)
+      addFlag("honeypot_simulation", "danger", "Honeypot.is buy/sell simulation flags this token as a honeypot (GoPlus did not). Do not buy or approve.", "honeypot_is", 50);
+    else if (hpSummary.is_honeypot && goplusSummary?.is_honeypot)
+      addFlag("honeypot_corroborated", "info", "Honeypot.is simulation corroborates the GoPlus honeypot flag (not double-counted in score).", "honeypot_is", 0);
+    if (hpSummary.simulation_success === false && !hpSummary.is_honeypot)
+      addFlag("sell_simulation_failed", "warn", "Honeypot.is could not simulate a buy/sell round trip; exit may be blocked or illiquid. Unknown, not clean.", "honeypot_is", 10);
+    if ((hpSummary.sell_tax_pct ?? 0) > 10 && (goplusSummary?.sell_tax ?? 0) <= 0.1)
+      addFlag("high_sell_tax_simulation", "warn", `Honeypot.is simulation shows sell tax about ${hpSummary.sell_tax_pct}% (GoPlus did not flag it).`, "honeypot_is", 15);
+  } else if (hasCode) {
+    addFlag("honeypot_is_no_data", "info", "Honeypot.is returned no simulation (new/unpaired contract); honeypot status relies on GoPlus/on-chain signals only, unknown from this source.", "honeypot_is", 0);
+  }
   let officialRegistry = null;
   try {
     const reg = env ? await registryLookup(env, "base", addr) : null;
@@ -5057,7 +5093,8 @@ async function contractCheckData(input, env) {
       transaction_hash: typeof deployment.transactionHash === "string" && /^0x[0-9a-fA-F]{64}$/.test(deployment.transactionHash) ? deployment.transactionHash : null,
       age_days_approx: ageDaysApprox } : null,
     is_b20: isB20,
-    is_honeypot: goplusSummary?.is_honeypot ?? null,
+    is_honeypot: goplusSummary?.is_honeypot ?? hpSummary?.is_honeypot ?? null,
+    honeypot_cross_check: hpSummary ? { is_honeypot: hpSummary.is_honeypot, simulation_success: hpSummary.simulation_success, sell_tax_pct: hpSummary.sell_tax_pct, risk: hpSummary.risk } : null,
     cannot_sell_all: goplusSummary?.cannot_sell_all ?? null,
     buy_tax: goplusSummary?.buy_tax ?? null, sell_tax: goplusSummary?.sell_tax ?? null,
     transfer_pausable: goplusSummary?.transfer_pausable ?? null,
@@ -5076,6 +5113,7 @@ async function contractCheckData(input, env) {
       functions_sample: fnNames.slice(0, 40) } : null,
     power_inventory: powerInventory,
     goplus_detail: goplusSummary,
+    honeypot_is_detail: hpSummary,
     red_flags: flags, scoring_reasons: reasons,
     next_steps: [...(implementations.length && implementations[0].address
       ? [`Check the implementation contract itself: GET /api/contract/check?address=${implementations[0].address} (the proxy shell is not the logic you are trusting).`] : []),
@@ -7527,11 +7565,13 @@ async function bridgeQuoteData(v, env) {
   const amountAtomic = String(Math.round(v.amountUsd * 1e6));
   let d = null, status = 0;
   try {
-    // Relay throttles unauthenticated quote/v2 (shared Worker egress IPs hit
-    // 429 live); quote/v3 requires an API key. Use RELAY_API_KEY secret when
-    // set, else fall back to v2 and surface the 429 honestly.
+    // Relay Quote v3 only (2026-12-29): /quote and /quote/v2 retire
+    // 2027-02-23; v3 requires RELAY_API_KEY. No v2 fallback: missing key
+    // degrades honestly instead of silently riding a retiring endpoint.
     const relayKey = env && env.RELAY_API_KEY;
-    const r = await fetch(RELAY_API + (relayKey ? "/quote/v3" : "/quote/v2"), { method: "POST",
+    if (!relayKey) return { error: "bridge_quote_unavailable", relay_status: null,
+      message: "Relay Quote v3 requires the RELAY_API_KEY secret, which is not set. No funds moved; quote Relay directly." };
+    const r = await fetch(RELAY_API + "/quote/v3", { method: "POST",
       headers: { "content-type": "application/json", "user-agent": "groundmemo-muse/" + WORKER_VERSION,
         ...(relayKey ? { "x-api-key": relayKey } : {}) },
       body: JSON.stringify({ user: v.sender, recipient: v.recipient,
@@ -7544,7 +7584,7 @@ async function bridgeQuoteData(v, env) {
   if (!d || status !== 200 || !Array.isArray(d.steps))
     return { error: "bridge_quote_unavailable", relay_status: status || null,
       message: status === 429
-        ? "Relay throttled the unauthenticated quote (429). No funds moved. GroundMemo needs a Relay API key (RELAY_API_KEY) for reliable quotes; retry later or quote Relay directly."
+        ? "Relay throttled the Quote v3 request (429). No funds moved; retry later or quote Relay directly."
         : "Relay quote unavailable right now; no funds moved. Retry shortly or quote Relay directly." };
   // Relay v3 fee objects may omit amountUsd (null) while amountFormatted is
   // present (live 2026-12-26: app fee 0.1 with amountUsd null). Fall back to
@@ -7571,10 +7611,11 @@ async function bridgeQuoteData(v, env) {
     minimum_out_usd: out.minimumAmount ? Number(out.minimumAmount) / 1e6 : null,
     total_cost_usd: totalCostUsd,
     total_cost_bps: v.amountUsd > 0 ? Math.round(totalCostUsd / v.amountUsd * 10000) : null,
-    fees: { relay: fee("relayer"), relay_gas: fee("relayerGas"), relay_service: fee("relayerService"),
+    fees: { relay_v3_breakdown: Object.fromEntries(Object.entries(d.fees || {}).filter(([k]) => k !== "app").map(([k, f]) => [k, fee(k)])),
+      relay: fee("platform") || fee("relayer"), relay_gas: fee("originGas") || fee("relayerGas"), relay_service: fee("execution") || fee("relayerService"),
       groundmemo_app_fee: { ...fee("app"), bps: BRIDGE_APP_FEE_BPS, recipient: PAY_TO,
         disclosure: "GroundMemo earns " + BRIDGE_APP_FEE_BPS + "bps (0.10%) of input value on this route, accrued off-chain in USDC at Relay to the recipient above. It is included in total_cost_usd; quoting is free." },
-      origin_gas_estimate: fee("gas") },
+      origin_gas_estimate: fee("originGas") || fee("gas") },
     recommended_minimum_usd: 5, warnings,
     request_id: requestId,
     status_check: requestId ? ORIGIN + "/api/bridge/status?request_id=" + requestId : null,
@@ -12819,9 +12860,9 @@ async function handleRequest(request, env, ctx) {
                            facilitator: "CDP (same as Base)", note: "Same EVM payTo as Base; native USDC only (EIP-712 name USDC). GMEMO not issued on Monad - roads first, token only if real demand. First Monad settlement not yet verified. Completes the six CDP facilitator mainnets; Base remains attribution main battlefield." },
                  bridge: { provider: "relay", route: "USDC base/solana/polygon/arbitrum/world/monad", app_fee_bps: BRIDGE_APP_FEE_BPS, app_fee_recipient: PAY_TO,
                            quote: ORIGIN + "/api/bridge/quote", status: ORIGIN + "/api/bridge/status", relay_api_key_set: Boolean(env && env.RELAY_API_KEY) } },
-        external_revenue: { payments: 12, usdc: 0.024, payers: 8 },
+        external_revenue: { payments: 14, usdc: 0.028, payers: 9 },
         grants_waiting: ["Founders Fuel","Morpho Actions","AppWorks #34","16VC","CDP Paymaster","Sentient","Solana Foundation"],
-        updated: "2026-12-28" }, 200, NO_STORE);
+        updated: "2026-12-29" }, 200, NO_STORE);
     }
     if (path === "/status") {
       return new Response(STATUS_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });
