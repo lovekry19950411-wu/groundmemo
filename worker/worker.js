@@ -58,7 +58,7 @@ const BRIDGE_USDC = { base: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", solana
 // that is accounting, not asset backing, and must never be sold as backing.
 const GMEMO_SOL_MINT = "7CKWFKcYvmT7iLNp5H8NRSQaXo2gbV67UpVQgSvsvznN";
 const SOL_ADDR_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
-const WORKER_VERSION = "0.24.10";
+const WORKER_VERSION = "0.24.11";
 const PRICE_USD = "0.05";
 
 // x402 v2 / Base mainnet USDC
@@ -8819,6 +8819,32 @@ function openApiDoc() {
     components: { securitySchemes: { x402: { type: "http", scheme: "x402", description: "x402 v2 payment: call unpaid for 402 + PAYMENT-REQUIRED, sign exact-scheme Base USDC payment, retry with PAYMENT-SIGNATURE." } } },
   };
 }
+// Manifest accepts (2026-12-30): open-x402-bazaar requires resources[] entries
+// with url + accepts[] (scheme/network/payTo at minimum). Mirror live 402
+// rails exactly: Base for every shop; six rails for pilot kinds. Solana
+// feePayer is facilitator-issued at 402 time, so it is not declared here.
+function manifestAccepts(kind) {
+  const amount = kindAmount(kind);
+  return [
+    paymentRequirements(amount),
+    ...(SOL_PILOT_KINDS.has(kind) ? [solanaRequirements(amount, undefined)] : []),
+    ...(POL_PILOT_KINDS.has(kind) ? [polygonRequirements(amount)] : []),
+    ...(EVM_PILOT_KINDS.has(kind) ? [arbitrumRequirements(amount), worldRequirements(amount), monadRequirements(amount)] : []),
+  ];
+}
+function manifestKindForUrl(url) {
+  const path = url.slice(ORIGIN.length).split("?")[0];
+  if (PAID_PATH_KIND[path]) return PAID_PATH_KIND[path];
+  if (path.startsWith("/api/memo/full/")) return "solana";
+  if (path.startsWith("/api/base/memo/full/")) return "base";
+  return null;
+}
+function manifestResource(url) {
+  const kind = manifestKindForUrl(url);
+  return { url, resource: url, method: "GET", mimeType: "application/json",
+    description: kind ? kindDescription(kind) : RESOURCE_DESCRIPTION,
+    accepts: kind ? manifestAccepts(kind) : [paymentRequirements()] };
+}
 function wellKnownX402() {
   return {
     x402Version: 2,
@@ -8831,7 +8857,7 @@ function wellKnownX402() {
     mcp: ORIGIN + "/mcp",
     agentRegistration: ORIGIN + "/.well-known/agent-registration.json",
     ownershipProofs: [],
-    resources: [ORIGIN + "/api/memo/full/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", ORIGIN + "/api/base/memo/full/" + X402_ASSET, ORIGIN + "/api/seller/check/full?url=" + encodeURIComponent(ORIGIN + "/api/memo/full/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"), ORIGIN + "/api/package/check/full?ecosystem=npm&name=lodash", ORIGIN + "/api/earn/check/full?asset=USDC", ORIGIN + "/api/sign/check/full?payload=" + encodeURIComponent(BufferishB64({domain:{name:"USD Coin",version:"2",chainId:8453,verifyingContract:X402_ASSET},primaryType:"Permit",types:{},message:{owner:PAY_TO,spender:PERMIT2,value:"1000000",nonce:0,deadline:4102444800}})), ORIGIN + "/api/simulate/check/full?to=" + X402_ASSET + "&data=0x095ea7b3" + "0".repeat(128), ORIGIN + "/api/allowance/check/full?owner=" + PAY_TO + "&spender=" + PERMIT2, ORIGIN + "/api/portfolio/check/full?address=" + PAY_TO, ORIGIN + "/api/rebalance/check/full?holdings=USDC:600,WETH:400&targets=USDC:50,WETH:50", ORIGIN + "/api/guardrail/check/full?amount_usd=50&single_limit_usd=100&daily_limit_usd=200&daily_spent_usd=0", ORIGIN + "/api/quote/check/full?token_in=" + X402_ASSET + "&token_out=0x4200000000000000000000000000000000000006&amount_in=100", ORIGIN + "/api/tx/check/full?hash=0x46f3b6376556c686708e624958747bc4ca4393d74a3fa15a056dd92710b3aa8d", ORIGIN + "/api/bundle/check/full?address=" + PAY_TO + "&spender=" + PERMIT2 + "&amount_usd=50&single_limit_usd=100&daily_limit_usd=200", ORIGIN + "/api/momentum/check/full?token=0x4200000000000000000000000000000000000006", ORIGIN + "/api/dca/check/full?amount_usd=1200&periods=12&interval_days=7", ORIGIN + "/api/briefing/check/full?address=" + PAY_TO, ORIGIN + "/api/watchlist/check/full?tokens=" + X402_ASSET + ",0x4200000000000000000000000000000000000006", ORIGIN + "/api/gas/check/full?gas_units=150000", ORIGIN + "/api/contract/check/full?address=" + X402_ASSET, ORIGIN + "/api/counterparty/check/full?address=" + PAY_TO, ORIGIN + "/api/rewards/check/full?address=" + PAY_TO, ORIGIN + "/api/price/check/full?token=0x4200000000000000000000000000000000000006", ORIGIN + "/api/weather/check/full?city=Taipei", ORIGIN + "/api/prediction/check/full?q=bitcoin", ORIGIN + "/api/prediction/move/check/full?q=bitcoin", ORIGIN + "/api/prediction/liquidity/check/full?q=bitcoin&amount_usd=100", ORIGIN + "/api/prediction/size/check/full?probability=0.6&price=0.5&bankroll_usd=1000&max_loss_pct=2", ORIGIN + "/api/prediction/workflow/check/full?q=bitcoin&amount_usd=100&probability=0.6&bankroll_usd=1000", ORIGIN + "/api/prediction/monitor/check/full?q=bitcoin&entry_price=0.5&position_usd=100", ORIGIN + "/api/earn/compare/check/full?asset=USDC&amount_usd=10000&chain=base", ORIGIN + "/api/grant/check/full?admin=" + PAY_TO + "&token=" + GMEMO_TOKEN + "&agent=0xF353ec94fA1d54B87df14D4F6b8767fD7Ae1D762&role=MINT_ROLE", ORIGIN + "/api/launch/preflight/check/full?name=Example%20Token&symbol=EXTK&chain=base&supply=1000000000&decimals=18", ORIGIN + "/api/airdrop/check/full?chain=base"],
+    resources: [ORIGIN + "/api/memo/full/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", ORIGIN + "/api/base/memo/full/" + X402_ASSET, ORIGIN + "/api/seller/check/full?url=" + encodeURIComponent(ORIGIN + "/api/memo/full/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"), ORIGIN + "/api/package/check/full?ecosystem=npm&name=lodash", ORIGIN + "/api/earn/check/full?asset=USDC", ORIGIN + "/api/sign/check/full?payload=" + encodeURIComponent(BufferishB64({domain:{name:"USD Coin",version:"2",chainId:8453,verifyingContract:X402_ASSET},primaryType:"Permit",types:{},message:{owner:PAY_TO,spender:PERMIT2,value:"1000000",nonce:0,deadline:4102444800}})), ORIGIN + "/api/simulate/check/full?to=" + X402_ASSET + "&data=0x095ea7b3" + "0".repeat(128), ORIGIN + "/api/allowance/check/full?owner=" + PAY_TO + "&spender=" + PERMIT2, ORIGIN + "/api/portfolio/check/full?address=" + PAY_TO, ORIGIN + "/api/rebalance/check/full?holdings=USDC:600,WETH:400&targets=USDC:50,WETH:50", ORIGIN + "/api/guardrail/check/full?amount_usd=50&single_limit_usd=100&daily_limit_usd=200&daily_spent_usd=0", ORIGIN + "/api/quote/check/full?token_in=" + X402_ASSET + "&token_out=0x4200000000000000000000000000000000000006&amount_in=100", ORIGIN + "/api/tx/check/full?hash=0x46f3b6376556c686708e624958747bc4ca4393d74a3fa15a056dd92710b3aa8d", ORIGIN + "/api/bundle/check/full?address=" + PAY_TO + "&spender=" + PERMIT2 + "&amount_usd=50&single_limit_usd=100&daily_limit_usd=200", ORIGIN + "/api/momentum/check/full?token=0x4200000000000000000000000000000000000006", ORIGIN + "/api/dca/check/full?amount_usd=1200&periods=12&interval_days=7", ORIGIN + "/api/briefing/check/full?address=" + PAY_TO, ORIGIN + "/api/watchlist/check/full?tokens=" + X402_ASSET + ",0x4200000000000000000000000000000000000006", ORIGIN + "/api/gas/check/full?gas_units=150000", ORIGIN + "/api/contract/check/full?address=" + X402_ASSET, ORIGIN + "/api/counterparty/check/full?address=" + PAY_TO, ORIGIN + "/api/rewards/check/full?address=" + PAY_TO, ORIGIN + "/api/price/check/full?token=0x4200000000000000000000000000000000000006", ORIGIN + "/api/weather/check/full?city=Taipei", ORIGIN + "/api/prediction/check/full?q=bitcoin", ORIGIN + "/api/prediction/move/check/full?q=bitcoin", ORIGIN + "/api/prediction/liquidity/check/full?q=bitcoin&amount_usd=100", ORIGIN + "/api/prediction/size/check/full?probability=0.6&price=0.5&bankroll_usd=1000&max_loss_pct=2", ORIGIN + "/api/prediction/workflow/check/full?q=bitcoin&amount_usd=100&probability=0.6&bankroll_usd=1000", ORIGIN + "/api/prediction/monitor/check/full?q=bitcoin&entry_price=0.5&position_usd=100", ORIGIN + "/api/earn/compare/check/full?asset=USDC&amount_usd=10000&chain=base", ORIGIN + "/api/grant/check/full?admin=" + PAY_TO + "&token=" + GMEMO_TOKEN + "&agent=0xF353ec94fA1d54B87df14D4F6b8767fD7Ae1D762&role=MINT_ROLE", ORIGIN + "/api/launch/preflight/check/full?name=Example%20Token&symbol=EXTK&chain=base&supply=1000000000&decimals=18", ORIGIN + "/api/airdrop/check/full?chain=base"].map(manifestResource),
     endpoints: [
       { method: "GET", path: "/api/memo/{mint}", price: "free", description: "Risk score + top 3 red flags" },
       { method: "GET", path: "/api/memo/full/{mint}", price: "0.05", currency: "USD", protocol: "x402", network: X402_NETWORK, asset: X402_ASSET, payTo: PAY_TO, description: "Full Solana due-diligence memo" },
@@ -8899,7 +8925,8 @@ function wellKnownX402() {
       { method: "GET", path: "/api/launch/preflight/check/full?name=<token_name>&symbol=<SYM>&chain=base", price: "0.01", currency: "USD", protocol: "x402", network: X402_NETWORK, asset: X402_ASSET, payTo: PAY_TO, description: LAUNCH_RESOURCE_DESCRIPTION },
       { method: "GET", path: "/api/airdrop/check?chain=base", price: "free", description: "Airdrop opportunity scan: tokenless protocols by TVL, guides, claim-safety flags; human page /airdrop-radar" },
       { method: "GET", path: "/api/airdrop/check/full?chain=base", price: "0.01", currency: "USD", protocol: "x402", network: X402_NETWORK, asset: X402_ASSET, payTo: PAY_TO, description: AIRDROP_RESOURCE_DESCRIPTION },
-    ],
+    ].map((e) => e.price === "free" ? e : { ...e, url: ORIGIN + e.path, resource: ORIGIN + e.path,
+      accepts: [paymentRequirements(String(Math.round(parseFloat(e.price) * 1000000)))] }),
     contact: { github: "https://github.com/lovekry19950411-wu/groundmemo", x: "https://x.com/OpenBotHQ" },
   };
 }

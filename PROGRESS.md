@@ -844,3 +844,10 @@
 - 內容：新增 Relay app-fee 領取 claim/v2（GET /api/bridge/app-fees/balance、POST .../claim/stage 零餘額 409 不要求簽名、/relay-claim 本人確認頁，不代簽不保管，v1 2027-01-13 退役不呼叫）；/.well-known/x402 加 x402Version:2（保留 version:1 相容）。
 - 線上驗證：/api/status 0.24.10/33 店/38 工具/19/0.07/10；manifest 含 x402Version:2；balance 200 餘額 0；stage 409 no_balance；/relay-claim 200；bridge Base→Solana 100 到帳 99.849897、GroundMemo 10bps=0.1 揭露；workflow 免費 200、未付 402 六軌皆 15000。未自付。
 - open-x402-bazaar 重送仍 422，新原因「no paid resources found (expected an accepts[] with scheme/network/payTo)」：manifest resources 是 URL 字串、endpoints 無 accepts[]，未收錄。下一步需把 resources 改成帶 accepts 的物件再部署一輪，或另備靜態 manifest，未擅自再跑卡。
+
+## 2026-12-30 0.24.11 上線（manifest resources accepts[]，open-x402-bazaar 第二關）
+- 使用者在場選修第二關再連點部署。/.well-known/x402 resources 由 URL 字串改為物件（url/resource/method/mimeType/description/accepts[]），accepts 鏡射線上 402：每店 Base 軌、pilot 店六軌（Base/Solana/Polygon/Arbitrum/World/Monad，同價，Solana feePayer 於 402 時由 facilitator 發給故 manifest 不宣告）；endpoints 付費項同步加 url+accepts。保留 x402Version:2 與 version:1 等既有欄位相容其他目錄。版本 0.24.11，數字維持 19 筆／0.07 USDC／10 人。
+- 本機驗證：manifest 34 resources 全帶 accepts（bad=0）、workflow 六軌皆 15000、付費 endpoints 33 項全帶 accepts、語法通過。
+- 部署 D1 分段 staging:p02411 chunk0-5＋final（使用者逐卡核准；final 首跑版本檢查字串誤寫 0.24.10 擋下、修正後重跑 final 成功），sha256 955bd2bd…e494、put_success true、secrets 六個全保留。
+- 線上驗證：/api/status 0.24.11/33 店/38 工具/19/0.07/10；manifest resources 34 bad=0、workflow accepts 六軌 15000 與線上 402 一致；workflow 免費 200、未付 402 六軌 15000；bridge Base→Solana 100 到帳 99.849855、10bps 揭露在；relay balance 200 餘額 0。未自付。
+- open-x402-bazaar 重送：POST /submit 回 HTTP 500「error code: 1101」（對方 Worker 例外），隔 5 秒重試一次相同，未收錄、未再硬送。manifest 已符合其公開文件格式（x402Version＋resources url/accepts scheme/network/payTo），疑對方送件端問題或解析我方 manifest 時例外；之後可隔日重送或向對方回報，不要為此再跑部署卡。
