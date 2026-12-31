@@ -980,3 +980,8 @@
 - 修 adapter：nearTopicCandidates 萃取實體+月份+數字關鍵字，404 逐級降級重試（bitcoin dec 100000 31→bitcoin dec→bitcoin）；全無匹配交誠實 no-match 報告附搜尋詞，不再交 Upstream 錯誤。報告附 brief 與 matched query。
 - 本機 mock 6 種 brief 解析正確；真呼叫 mirror full：bitcoin dec 100000 31 回 200 avoid_thin、fed march 200、ethereum 首選 404 由 fallback 接。
 - 推 main 自動部署（GitHub Actions），部署後重跑 NEAR Test run 驗 deliverable 為真報告。
+
+## 2026-12-31 NEAR closest-market fallback 0.24.23
+- brief 無精確匹配不再交 no-match：實體詞別名（btc→bitcoin、eth→ethereum、sol→solana、fed/fomc→federal reserve 等），404 後用免費 prediction/check 搜最接近市場 slug 再跑 workflow full 真報告。
+- 報告明寫 Closest available market＋Difference（問題/門檻/日期可能與 brief 不同、搜尋詞、closest seed），誠實不假裝精確匹配。
+- 本機候選詞測試：BTC brief→bitcoin dec 100000 31→bitcoin dec→bitcoin；ETH→ethereum march 5000→ethereum。

@@ -58,7 +58,7 @@ const BRIDGE_USDC = { base: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", solana
 // that is accounting, not asset backing, and must never be sold as backing.
 const GMEMO_SOL_MINT = "7CKWFKcYvmT7iLNp5H8NRSQaXo2gbV67UpVQgSvsvznN";
 const SOL_ADDR_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
-const WORKER_VERSION = "0.24.22";
+const WORKER_VERSION = "0.24.23";
 const PRICE_USD = "0.01";
 
 // x402 v2 / Base mainnet USDC
@@ -14608,6 +14608,7 @@ const NEAR_ALLOWED = ["slug","q","outcome","amount_usd","probability","bankroll_
   "trade_chain","sender","recipient","bridge_amount_usd"];
 
 const NEAR_STOP = new Set(("will would can could should does do did is are was were be been the a an on in of to for by at above below over under reach reaches hit close closes end ends before after during please check checks provide provides give tell current currently odds recent movement liquidity position sizing size guidance guide trade trading market markets prediction workflow test run sample report analysis analyze about with without from into than then this that these those what when where which who how much many any all each per via and or not no yes").split(" "));
+const NEAR_ALIAS = { btc:"bitcoin", eth:"ethereum", sol:"solana", xrp:"xrp", doge:"dogecoin", fed:"federal reserve", fomc:"federal reserve", cpi:"inflation", gdp:"gdp", ai:"artificial intelligence", trump:"trump", biden:"biden" };
 const NEAR_MONTHS = new Set("january february march april may june july august september october november december jan feb mar apr jun jul aug sep sept oct nov dec".split(" "));
 
 // Natural-language briefs ("Will Bitcoin close above $100,000 on Dec 31, 2026?
@@ -14623,8 +14624,9 @@ function nearTopicCandidates(text = "") {
     if (/^[\d$]/.test(t)) { numbers.push(t.replace(/[$,]/g, "")); continue; }
     const low = t.toLowerCase();
     if (NEAR_STOP.has(low) || low.length < 3) continue;
-    if (!words.includes(low)) words.push(low);
-    if ((/^[A-Z]/.test(t) || NEAR_MONTHS.has(low)) && !entities.includes(low)) entities.push(low);
+    const norm = NEAR_ALIAS[low] || low;
+    if (!words.includes(norm)) words.push(norm);
+    if ((/^[A-Z]/.test(t) || NEAR_MONTHS.has(low) || NEAR_ALIAS[low]) && !entities.includes(norm)) entities.push(norm);
   }
   const cands = [];
   const add = (arr) => { const s = [...new Set(arr)].slice(0, 4).join(" ").trim(); if (s && !cands.includes(s)) cands.push(s); };
@@ -14694,10 +14696,26 @@ async function nearPoll(env) {
           report = await res.json().catch(() => null);
           if (res.status !== 404) break;
         }
+        let closest = null;
+        if (res.status === 404) {
+          // No exact match: deliver the closest real market instead of no-match.
+          const seeds = [...new Set([...nearTopicCandidates(brief), "bitcoin"])].filter(Boolean);
+          for (const seed of seeds) {
+            const fr = await fetch(`${NEAR_UPSTREAM}/api/prediction/check?q=${encodeURIComponent(seed)}`);
+            const fb = await fr.json().catch(() => null);
+            const m = fb?.markets?.[0];
+            if (!fr.ok || !m?.slug) continue;
+            const t = { ...params, slug: m.slug }; delete t.q;
+            const r2 = await fetch(`${NEAR_UPSTREAM}/api/prediction/workflow/check/full?${new URLSearchParams(t)}`,
+              { headers: { "x-gm-mirror-token": env.GM_MIRROR_TOKEN } });
+            const b2 = await r2.json().catch(() => null);
+            if (r2.ok && b2) { res = r2; report = b2; used = t; closest = { seed, question: m.question, slug: m.slug, end_date: m.end_date }; break; }
+          }
+        }
         const qs = new URLSearchParams(used).toString();
         stamp.near_query = used.slug || used.q;
         const md = res.ok && report
-          ? `# GroundMemo prediction workflow report\n\n**Brief:** ${brief.slice(0, 500)}\n\n**Matched market query:** \`${used.slug || used.q}\`\n\n**Verdict:** \`${report.verdict || "n/a"}\`\n\n\`\`\`json\n${JSON.stringify(report, null, 2).slice(0, 200000)}\n\`\`\`\n\nRisk check only, not financial advice. Canonical: ${NEAR_UPSTREAM}`
+          ? `# GroundMemo prediction workflow report\n\n**Brief:** ${brief.slice(0, 500)}\n\n${closest ? `**Closest available market (no exact match for the brief):** ${closest.question} (slug \`${closest.slug}\`${closest.end_date ? `, ends ${closest.end_date}` : ""}). **Difference:** this market's question/threshold/date may differ from your brief — the analysis below is for this closest market, not an exact match. Searched: ${tries.map((t) => `\`${t.slug || t.q}\``).join(", ")}; closest found via \`${closest.seed}\`.\n\n` : `**Matched market query:** \`${used.slug || used.q}\`\n\n`}**Verdict:** \`${report.verdict || "n/a"}\`\n\n\`\`\`json\n${JSON.stringify(report, null, 2).slice(0, 200000)}\n\`\`\`\n\nRisk check only, not financial advice. Canonical: ${NEAR_UPSTREAM}`
           : res.status === 404
           ? `# GroundMemo report — no matching market\n\nNo Polymarket market matched this brief. Searched: ${tries.map((t) => `\`${t.slug || t.q}\``).join(", ")}.\n\nTry a Polymarket event URL or slug= / q=<keyword> in the brief. Free search: ${NEAR_UPSTREAM}/api/prediction/check?q=${encodeURIComponent(used.q || "")}`
           : `# GroundMemo report — could not complete\n\nUpstream returned ${res.status}. Free preview: ${NEAR_UPSTREAM}/api/prediction/workflow/check?${qs}`;
