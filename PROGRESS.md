@@ -938,3 +938,9 @@
 - chunk0-5 核准全過；final 首跑因 gen_pack 把 SHA-256 誤取代成 <sha>-256 失敗（線上未受影響），修好重跳 final 一張通過，put_success true、sha256 7786ef9a…21c6、mirror_secret_set true。
 - 線上驗證：/api/status 0.24.16/33 店/38 工具/27 筆/0.137；免費預覽 /check 200；workflow full 無 token 402、錯 token 402、對 token 200（X-GM-MIRROR: bankr、payment.method=mirror:bankr、不計外部收入）；/paid 未付 402；/status 顯示 27 筆共 0.137 USDC、10 人。
 - 下一步：同一 token bankr x402 env set 後 deploy workflow 一間，查 discoverable 狀態，未標記前不宣稱上 marketplace。
+
+## 2026-12-31 0.24.17 上線（空投補發頁＋額度擴到 0.01 店＋數字 28 筆）
+- chunk0-5+final 核准全過（final 先修 gen_pack SHA-256 誤取代字串）；put_success true、sha256 03046f79…eef1、secrets 7 個全保留（含 GM_MIRROR_TOKEN）。
+- 線上驗證：/api/status 0.24.17/33 店/38 工具/28 筆/0.139/10 人/repeat_payers 3；gmemo_public 持有者 Base 7＋pending 2、Solana 1、credits_consumed_total 0（誠實）；/airdrop-batch-20261231 200；/status 顯示 28 筆共 0.139 USDC、10 人。
+- 額度：FREE_CREDIT_KINDS 含全部 0.01/0.005 店，成本 0.002=1/0.005=3/0.01=5/workflow=10，持 >=10,000 GMEMO 才兌換，不燒幣。
+- 下一步：使用者開補發頁一次確認送 88,888x2（回購客 0x82ce…6f86＋12/29 新客 0x3a5d…2b0），送後驗餘額與 gmemo/check 額度 20；門面數字仍 27 筆待同步 28。
