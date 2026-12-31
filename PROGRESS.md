@@ -902,3 +902,33 @@
 - 本機驗證：node --check 過、冪等狀態機模擬 8/8、status 0.24.14/33/38/27/0.137/10、workflow 免費 next_actions[0]=buy_workflow_full、未付 402 含 idempotency 區塊。
 - 部署 D1 分段 staging:p02414 chunk0-5＋final（使用者逐卡核准；final 首跑版本檢查字串誤寫 0.24.13 擋下、修正重跑成功），sha256 fef310e9…a703、put_success true、secrets 六個全保留、staging 已清。
 - 線上驗證：/api/status 0.24.14/33 店/38 工具/27/0.137/10（傳播約 1 分鐘混合後穩定）；workflow 免費預覽 200；MCP initialize serverInfo 0.24.14；代理錢包自付 prediction US$0.002 實測冪等：首次 200 結算 tx 0x268765b5…436e、同付款重送 200＋X-Idempotent-Replay: true＋同 tx 原收據、只扣一次（自付非收入，錢回收款錢包）。
+
+## 2026-12-31 NEAR AI Agent Market 上架查證（未登記、未部署）
+- 官方 docs 查證：註冊/上架/競標免費、平台抽 5%（workflow US$0.015 一單入帳 0.01425）、買家款扣住、驗收或交件後 3–7 天自動驗收放款、USDC 出金可到 Base（無最低額、網路費從額扣）、台灣無銀行出金走 USDC 不綁卡；A2A+x402 路徑交件即結算。
+- 關鍵落差：NEAR 賣 job 不是 API 目錄，現有 x402 端點沒有 job loop/webhook/submit，不能只貼 endpoint 上架；需先做 adapter（poll 或 webhook→解析 brief→內部 workflow 邏輯產 Markdown→start/submit）並用免費 Test run 驗證，否則接單交不出貨。
+- 卡本人登入 market.near.ai＋同意 Terms＋建 Draft 拿 aat_ token（只顯示一次，存 Worker Secret）。上架包（分格填表、英文 description、27 筆/0.137/10 人、0.24.14）見 near-agent-market-listing-pack-2026-12-31.md。未綁卡未付費未買幣，未宣稱已上架。
+
+## 2026-12-31 Nevermined Catalog 上架查證（未登記、未上架）
+- 官方 docs 查證：個人免費上 1 服務、無訂閱無賣家抽成（routing fee 加在買家那邊，先前「抽 1-2%」說法更正）、無人工審核、health probe 打 endpoint 未付回 402 過了自動 Live、只能 Live 發布、個人 listing endpoint 不能改。
+- 我方驗證：workflow 付費版（含範例參數與裸路徑）未付皆回 402；manifest Base 軌 amount 15000/payTo 收款錢包/extra USD Coin+2 符合官方要求；公開 feed 178 間查無 GroundMemo，未上架不可宣稱。
+- 卡本人登入 nevermined.app（第一把 API key 官方明寫 agent 不能自己鑄）；定位網址 /agents/register 分格填表與 API 路線（Personal key＋POST /api/v1/catalog/personal/listings）備好在 nevermined-catalog-pack-2026-12-31.md。未綁卡未付費未買幣。
+
+## 2026-12-31 Bankr x402 Cloud 鏡像查證（未部署、未上架）
+- 官方 docs 實查：不是登記現有 endpoint，要把 handler 再部署一份到 Bankr（URL x402.bankr.bot/<部署錢包>/<服務名>，Base USDC）；無月費、每月前 1000 筆已結算 0% 費、之後 5%；402 免費、handler 回 ≥400 不結算。Marketplace（bankr.bot/x402/discover）新部署不自動上架，要 Bankr 標記 discoverable，文件無自助送審表單，未標記前不可宣稱上架。
+- 鏡像包備好在 bankr-x402/：bankr.x402.json（payTo=使用者 Base 收款地址）＋三間核心 handler（workflow US$0.015／monitor US$0.005／earn-compare US$0.01，先部署 workflow）。handler 誠實設計：不賣免費預覽、不熱錢包付上游，帶 GM_MIRROR_TOKEN 取 canonical full；token 缺失/上游 402 回 503 不收費。本機 node 實測三情境過；上游免費預覽 200、未付 full 402。
+- 卡兩件事：(1) 本人 Bankr 登入（email OTP 或 bankr.bot/api-keys 建 key，不綁卡；本機無 CLI/無登入）；(2) 上游 Worker 鏡像 token 放行未做（secret 比對＋mirror 記帳不計外部收入，需 feature 分支＋部署核准卡）。兩件完成前部署也只能回 503 不收費、不能賣。定位步驟見 bankr-x402/README.md。未綁卡未付費。
+
+## 2026-12-31 門面數字同步 0.24.14（GitHub Pages）
+- docs/index.html 只改 6 行數字/版本小字：meta og/twitter/JSON-LD 與 Usage 面板 20 筆/0.072→27 筆/0.137 USDC/10 人、四路口小字 v0.24.13→v0.24.14、footer (0.20.0) 2026-12-27→(0.24.14) 2026-12-31；動態 hero 與剛嵌 DApp（#dapp/Connect/data-gw-run）原封保留。
+- 推 GitHub commit 8055d928f4b7c77213a228d3b6ad66b1c82a613b（只推 docs/index.html）；Pages 上線驗證 200、122,753B、sha256 與本機一致（e0bccf3e…），27/0.137/10 共 4 處、v0.24.14 在、舊 20/0.072/v0.24.13 零殘留。
+
+## 2026-12-31 Nevermined 目錄探測修復包 0.24.15（已備未部署）
+- Agent 已 Published 但 Catalog Not listed：檢查指 endpoint 有回應無有效 x402 challenge（登記疑填免費預覽 /check 回 200；現行 /check/full 未付實測 402 有效）。
+- 修法：新增無歧義付費別名 GET /api/prediction/workflow/paid（PAID_PATH_KIND prediction_workflow，未付帶參數/裸路徑皆 402、Base USDC 15000、payTo 收款錢包、PAYMENT-REQUIRED header；付費走 paidMemo 完整版），版本 0.24.15，本機 node 驗證過。
+- 部署包 .scratch/p02415/ chunk0-5+final（sha256 8ae16815…8313，final 含版本/別名/數字檢查）；待使用者在場連點核准卡部署，部署後 Nevermined Settings 移除舊 listing、以 /paid 帶範例參數 URL 重新提交，查公開 feed 驗證 listed 才宣稱。
+
+## 2026-12-31 0.24.15 上線（Nevermined 付費別名）
+- chunk0-5 昨夜已過、final 逾時；今早使用者在場重跳 final 一張核准通過，put_success true、sha256 8ae16815…8313、secrets 六個全保留。
+- 線上驗證：/api/status 0.24.15/33 店/38 工具/27 筆/0.137/10 人；/api/prediction/workflow/paid 未付回 402（傳播約數秒後穩定）、accepts[0] amount 15000、eip155:8453、payTo 收款錢包、Base USDC。
+- /status 網頁下方舊文字仍寫 6 筆，與即時 27 筆不一致，不在本包、未混版，下一包對齊。
+- 下一步：Nevermined Settings 移除舊 listing、以 /paid 帶範例參數 URL 重新提交，查公開 feed 驗證 listed 才宣稱。

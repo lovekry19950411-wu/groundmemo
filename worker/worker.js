@@ -58,7 +58,7 @@ const BRIDGE_USDC = { base: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", solana
 // that is accounting, not asset backing, and must never be sold as backing.
 const GMEMO_SOL_MINT = "7CKWFKcYvmT7iLNp5H8NRSQaXo2gbV67UpVQgSvsvznN";
 const SOL_ADDR_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
-const WORKER_VERSION = "0.24.14";
+const WORKER_VERSION = "0.24.15";
 const PRICE_USD = "0.01";
 
 // x402 v2 / Base mainnet USDC
@@ -928,6 +928,7 @@ const PAID_PATH_KIND = {
   "/api/prediction/check/full": "prediction", "/api/prediction/move/check/full": "prediction_move",
   "/api/prediction/liquidity/check/full": "prediction_liquidity",
   "/api/prediction/size/check/full": "prediction_size", "/api/prediction/workflow/check/full": "prediction_workflow",
+  "/api/prediction/workflow/paid": "prediction_workflow", // catalog-probe alias (Nevermined): unpaid always 402, paid = full workflow
   "/api/prediction/monitor/check/full": "prediction_monitor", "/api/grant/check/full": "grant",
   "/api/launch/preflight/check/full": "launch_preflight", "/api/airdrop/check/full": "airdrop_check",
 };
@@ -13743,10 +13744,10 @@ async function handleRequest(request, env, ctx) {
     }
 
     // Prediction one-stop workflow (2026-12-26, local not deployed): one call, four checks, one verdict
-    if (path === "/api/prediction/workflow/check/full" || path === "/api/prediction/workflow/check") {
+    if (path === "/api/prediction/workflow/check/full" || path === "/api/prediction/workflow/check" || path === "/api/prediction/workflow/paid") {
       const v = validatePredictionWorkflowInput(url.searchParams);
-      if (v.error) return json({ error: v.error, message: v.message, usage: "GET /api/prediction/workflow/check?slug=<market_slug>|q=<keyword>[&amount_usd=100&probability=0.6&bankroll_usd=1000&max_loss_pct=2&funds_chain=base&trade_chain=solana&sender=<wallet>&recipient=<wallet>] (free preview; funding leg routes next_action to the free bridge quote when chains differ); /api/prediction/workflow/check/full?... (x402, one payment for all four checks)" }, 400, NO_STORE);
-      if (path.endsWith("/full")) return paidMemo(request, env || {}, v, "prediction_workflow");
+      if (v.error) return json({ error: v.error, message: v.message, usage: "GET /api/prediction/workflow/check?slug=<market_slug>|q=<keyword>[&amount_usd=100&probability=0.6&bankroll_usd=1000&max_loss_pct=2&funds_chain=base&trade_chain=solana&sender=<wallet>&recipient=<wallet>] (free preview; funding leg routes next_action to the free bridge quote when chains differ); /api/prediction/workflow/check/full?... or /api/prediction/workflow/paid?... (x402 US$0.015, one payment for all four checks)" }, 400, NO_STORE);
+      if (path.endsWith("/full") || path === "/api/prediction/workflow/paid") return paidMemo(request, env || {}, v, "prediction_workflow");
       const data = await predictionWorkflowCheckData(v);
       if (data.not_found) return json({ error: data.error_code, message: "No Polymarket market matched slug/q. No fee was charged. Find a slug via GET /api/prediction/check?q=<keyword>.", disclaimer: TX_DISCLAIMER }, 404);
       if (data.invalid) return json({ error: data.invalid, message: "Invalid outcome for this market; use outcome=0/1 or an exact outcome name. No fee was charged.", disclaimer: TX_DISCLAIMER }, 400, NO_STORE);
