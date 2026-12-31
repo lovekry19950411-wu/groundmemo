@@ -1,0 +1,243 @@
+{
+  "specVersion": "1.0",
+  "host": {
+    "displayName": "GroundMemo",
+    "identifier": "did:web:groundmemo-muse.lovekry19950411.workers.dev",
+    "documentationUrl": "https://github.com/lovekry19950411-wu/groundmemo"
+  },
+  "entries": [
+    {
+      "identifier": "urn:air:groundmemo-muse.lovekry19950411.workers.dev:mcp",
+      "displayName": "GroundMemo MCP server",
+      "type": "application/mcp-server-card+json",
+      "url": "https://groundmemo-muse.lovekry19950411.workers.dev/mcp",
+      "description": "Remote MCP server (streamable HTTP, POST /mcp) with pre-trade check tools for AI agents: prediction-market workflow, deposit compare, bridge quotes, token launch and contract checks, airdrop scan. Free previews; full reports paid per call via x402 USDC on Base/Solana/Polygon/Arbitrum/World/Monad.",
+      "representativeQueries": [
+        "check a prediction market before I trade it",
+        "compare USDC deposit yields across platforms",
+        "is this token contract safe to interact with",
+        "find airdrop opportunities for my wallet"
+      ],
+      "tags": [
+        "mcp",
+        "x402",
+        "pre-trade-checks"
+      ],
+      "version": "0.24.21"
+    },
+    {
+      "identifier": "urn:air:groundmemo-muse.lovekry19950411.workers.dev:prediction-workflow",
+      "displayName": "Prediction market pre-trade workflow",
+      "type": "application/openapi+json",
+      "url": "https://groundmemo-muse.lovekry19950411.workers.dev/openapi.json",
+      "description": "One call before trading a prediction market: odds quality, movement, entry/exit liquidity and fee-adjusted position size with one verdict. Full workflow US$0.015. Endpoint: GET https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/workflow/check?q=<keyword>&amount_usd=100&probability=0.6&bankroll_usd=1000 (free preview; full report via x402 USDC, see OpenAPI).",
+      "representativeQueries": [
+        "should I trade this prediction market",
+        "x402 API to check a prediction market before my agent trades",
+        "pre-trade checklist for a Polymarket position",
+        "Polymarket slippage and exit liquidity check",
+        "is there edge after fees on this market",
+        "one call check before trading prediction market"
+      ],
+      "tags": [
+        "prediction",
+        "polymarket",
+        "x402"
+      ],
+      "version": "0.24.21"
+    },
+    {
+      "identifier": "urn:air:groundmemo-muse.lovekry19950411.workers.dev:prediction-odds",
+      "displayName": "Prediction market odds check",
+      "type": "application/openapi+json",
+      "url": "https://groundmemo-muse.lovekry19950411.workers.dev/openapi.json",
+      "description": "Prediction-market odds with quote quality and breakeven probability. Full report US$0.002. Endpoint: GET https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/check?q=<keyword> (free preview; full report via x402 USDC, see OpenAPI).",
+      "representativeQueries": [
+        "what are the odds on this prediction market",
+        "find a prediction market about bitcoin"
+      ],
+      "tags": [
+        "prediction",
+        "odds"
+      ],
+      "version": "0.24.21"
+    },
+    {
+      "identifier": "urn:air:groundmemo-muse.lovekry19950411.workers.dev:prediction-move",
+      "displayName": "Prediction odds movement check",
+      "type": "application/openapi+json",
+      "url": "https://groundmemo-muse.lovekry19950411.workers.dev/openapi.json",
+      "description": "Odds movement quality: is the move real or thin-book noise. Full report US$0.002. Endpoint: GET https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check?slug=<slug> (free preview; full report via x402 USDC, see OpenAPI).",
+      "representativeQueries": [
+        "did these prediction odds move for a real reason",
+        "is this odds move just noise"
+      ],
+      "tags": [
+        "prediction",
+        "movement"
+      ],
+      "version": "0.24.21"
+    },
+    {
+      "identifier": "urn:air:groundmemo-muse.lovekry19950411.workers.dev:prediction-liquidity",
+      "displayName": "Prediction liquidity and exit check",
+      "type": "application/openapi+json",
+      "url": "https://groundmemo-muse.lovekry19950411.workers.dev/openapi.json",
+      "description": "Entry and exit liquidity, slippage and round-trip cost for a prediction position. Full report US$0.005. Endpoint: GET https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/liquidity/check?slug=<slug>&amount_usd=100 (free preview; full report via x402 USDC, see OpenAPI).",
+      "representativeQueries": [
+        "can I exit this prediction position without big slippage",
+        "how much slippage to buy 100 dollars of this market"
+      ],
+      "tags": [
+        "prediction",
+        "liquidity"
+      ],
+      "version": "0.24.21"
+    },
+    {
+      "identifier": "urn:air:groundmemo-muse.lovekry19950411.workers.dev:prediction-size",
+      "displayName": "Prediction position size guardrail",
+      "type": "application/openapi+json",
+      "url": "https://groundmemo-muse.lovekry19950411.workers.dev/openapi.json",
+      "description": "Fee-adjusted position sizing guardrail so an agent does not overbet a prediction market. Full report US$0.01. Endpoint: GET https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/size/check?probability=0.6&price=0.5&bankroll_usd=1000 (free preview; full report via x402 USDC, see OpenAPI).",
+      "representativeQueries": [
+        "how much should I bet on this prediction market",
+        "prediction market position sizing Kelly",
+        "position size for my bankroll and probability"
+      ],
+      "tags": [
+        "prediction",
+        "risk"
+      ],
+      "version": "0.24.21"
+    },
+    {
+      "identifier": "urn:air:groundmemo-muse.lovekry19950411.workers.dev:prediction-monitor",
+      "displayName": "Prediction position monitor",
+      "type": "application/openapi+json",
+      "url": "https://groundmemo-muse.lovekry19950411.workers.dev/openapi.json",
+      "description": "Monitor an open prediction position: odds vs entry, exit depth, hold/trim/exit verdict. Full report US$0.005. Endpoint: GET https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/monitor/check?q=<keyword>&entry_price=0.5&position_usd=100 (free preview; full report via x402 USDC, see OpenAPI).",
+      "representativeQueries": [
+        "should I hold or exit my prediction position",
+        "when should I exit my Polymarket position",
+        "can I exit this Polymarket position",
+        "check exit liquidity for my open position"
+      ],
+      "tags": [
+        "prediction",
+        "monitor"
+      ],
+      "version": "0.24.21"
+    },
+    {
+      "identifier": "urn:air:groundmemo-muse.lovekry19950411.workers.dev:bridge-quote",
+      "displayName": "USDC cross-chain bridge quote",
+      "type": "application/openapi+json",
+      "url": "https://groundmemo-muse.lovekry19950411.workers.dev/openapi.json",
+      "description": "Free USDC bridge quote across Base/Solana/Polygon/Arbitrum/World/Monad via Relay with a disclosed 10bps GroundMemo app fee; unsigned steps, buyer signs, no custody. Endpoint: GET https://groundmemo-muse.lovekry19950411.workers.dev/api/bridge/quote?from=base&to=solana&amount_usd=100&sender=<wallet>&recipient=<wallet> (free preview; full report via x402 USDC, see OpenAPI).",
+      "representativeQueries": [
+        "bridge USDC from Base to Solana",
+        "cheapest way to move USDC from Solana to Base",
+        "bridge USDC to Arbitrum or Polygon",
+        "move USDC to another chain cheapest",
+        "quote a cross-chain USDC transfer"
+      ],
+      "tags": [
+        "bridge",
+        "usdc",
+        "cross-chain"
+      ],
+      "version": "0.24.21"
+    },
+    {
+      "identifier": "urn:air:groundmemo-muse.lovekry19950411.workers.dev:earn-compare",
+      "displayName": "USDC deposit compare and routing",
+      "type": "application/openapi+json",
+      "url": "https://groundmemo-muse.lovekry19950411.workers.dev/openapi.json",
+      "description": "Compare USDC deposit platforms by risk-adjusted steady APY, ranking never looks at referral fee; full report US$0.01 adds a LI.FI deposit route with disclosed 10bps fee, buyer signs, no custody. Endpoint: GET https://groundmemo-muse.lovekry19950411.workers.dev/api/earn/compare/check?asset=USDC&amount_usd=10000&chain=base (free preview; full report via x402 USDC, see OpenAPI).",
+      "representativeQueries": [
+        "where should I deposit idle USDC for yield",
+        "best USDC yield on Base right now",
+        "compare USDC lending rates across platforms",
+        "best safe USDC deposit right now"
+      ],
+      "tags": [
+        "earn",
+        "deposit",
+        "yield"
+      ],
+      "version": "0.24.21"
+    },
+    {
+      "identifier": "urn:air:groundmemo-muse.lovekry19950411.workers.dev:launch-preflight",
+      "displayName": "Token launch preflight check",
+      "type": "application/openapi+json",
+      "url": "https://groundmemo-muse.lovekry19950411.workers.dev/openapi.json",
+      "description": "Pre-sign check before launching a token: name/symbol impersonation, mint/pause/blacklist/seize powers, supply disclosure, fix-it parameter pack. Full report US$0.01. Endpoint: GET https://groundmemo-muse.lovekry19950411.workers.dev/api/launch/preflight/check?name=<token_name>&symbol=<SYM>&chain=base (free preview; full report via x402 USDC, see OpenAPI).",
+      "representativeQueries": [
+        "check my token launch parameters before I sign",
+        "is this token symbol already taken or impersonating",
+        "review token admin powers before launch"
+      ],
+      "tags": [
+        "token-launch",
+        "preflight"
+      ],
+      "version": "0.24.21"
+    },
+    {
+      "identifier": "urn:air:groundmemo-muse.lovekry19950411.workers.dev:contract-check",
+      "displayName": "Smart contract check",
+      "type": "application/openapi+json",
+      "url": "https://groundmemo-muse.lovekry19950411.workers.dev/openapi.json",
+      "description": "Check a contract before interacting: B20 detection, role holders, honeypot/tax/hidden-owner flags, official registry status. Full report US$0.01. Endpoint: GET https://groundmemo-muse.lovekry19950411.workers.dev/api/contract/check?address=<contract> (free preview; full report via x402 USDC, see OpenAPI).",
+      "representativeQueries": [
+        "is this contract a honeypot",
+        "is this Base token a honeypot",
+        "who holds mint and pause roles on this token",
+        "check a smart contract before I interact"
+      ],
+      "tags": [
+        "contract",
+        "security"
+      ],
+      "version": "0.24.21"
+    },
+    {
+      "identifier": "urn:air:groundmemo-muse.lovekry19950411.workers.dev:airdrop-check",
+      "displayName": "Airdrop opportunity check",
+      "type": "application/openapi+json",
+      "url": "https://groundmemo-muse.lovekry19950411.workers.dev/openapi.json",
+      "description": "Scan tokenless protocols ranked by TVL (never by referral fee) with latest guides, claim-safety red flags and cost/reward ledger; no auto-claim, never sign to check eligibility. Full report US$0.01. Endpoint: GET https://groundmemo-muse.lovekry19950411.workers.dev/api/airdrop/check?chain=base (free preview; full report via x402 USDC, see OpenAPI).",
+      "representativeQueries": [
+        "find airdrop opportunities on Base",
+        "tokenless protocols airdrop Base",
+        "which protocols have no token yet",
+        "track airdrop farming costs and rewards"
+      ],
+      "tags": [
+        "airdrop",
+        "radar"
+      ],
+      "version": "0.24.21"
+    },
+    {
+      "identifier": "urn:air:groundmemo-muse.lovekry19950411.workers.dev:grant-helper",
+      "displayName": "Base smart wallet grant helper",
+      "type": "application/openapi+json",
+      "url": "https://groundmemo-muse.lovekry19950411.workers.dev/openapi.json",
+      "description": "Beginner one-click role-grant diagnosis for Base smart wallets (e.g. B20 MINT_ROLE): who can grant, simulation, unsigned one-confirmation grant package. Full report US$0.01. Endpoint: GET https://groundmemo-muse.lovekry19950411.workers.dev/api/grant/check?admin=<wallet>&token=<base_token>&agent=<wallet> (free preview; full report via x402 USDC, see OpenAPI).",
+      "representativeQueries": [
+        "my Base smart wallet cannot grant a token role",
+        "how do I grant MINT_ROLE with Connect to Base",
+        "help a beginner sign a role grant safely"
+      ],
+      "tags": [
+        "base",
+        "smart-wallet",
+        "grant"
+      ],
+      "version": "0.24.21"
+    }
+  ]
+}

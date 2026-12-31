@@ -1,0 +1,9 @@
+# GroundMemo storefront (GitHub Pages project site).
+# NOTE: Google/Bing only read robots.txt at the domain root
+# (https://lovekry19950411-wu.github.io/robots.txt), which this project
+# cannot control. This file serves AI crawlers that fetch it under
+# /groundmemo/ and documents the sitemap location.
+User-agent: *
+Allow: /groundmemo/
+
+Sitemap: https://lovekry19950411-wu.github.io/groundmemo/sitemap.xml
