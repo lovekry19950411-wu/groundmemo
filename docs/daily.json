@@ -1,125 +1,57 @@
 {
   "service": "groundmemo",
   "board_name": "daily_prediction_odds_movers",
-  "generated_at": "2026-12-30T07:53:30.750Z",
-  "date": "2026-12-30",
+  "generated_at": "2026-12-31T07:56:51.281Z",
+  "date": "2026-12-31",
   "source": "GroundMemo free prediction odds-movement checks (Polymarket data)",
   "disclaimer": "Odds are market prices (implied probabilities); they move and can be wrong. Not investment advice or a recommendation to bet.",
   "main_store": "https://groundmemo-muse.lovekry19950411.workers.dev",
   "board": [
     {
-      "slug": "cfb-hou-ore-2026-12-29",
-      "question": "Houston vs. Oregon",
-      "outcome": "Houston",
-      "current_price": 0.0005,
-      "implied_probability_pct": 0.05,
-      "change_24h_pp": -36.45,
+      "slug": "us-x-iran-effective-ceasefire-continues-through-december-31-20261130",
+      "question": "US x Iran effective ceasefire continues through December 31, 2026?",
+      "outcome": "Yes",
+      "current_price": 0.072,
+      "implied_probability_pct": 7.2,
+      "change_24h_pp": -85.8,
       "direction_24h": "down",
       "movement_grade": "spike",
-      "volume_24h_usd": 1596260.318733,
-      "liquidity_usd": 303699.31599,
-      "end_date": "2026-12-30T02:00:00Z",
-      "polymarket_url": "https://polymarket.com/event/cfb-hou-ore-2026-12-29",
-      "free_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check?slug=cfb-hou-ore-2026-12-29",
-      "paid_full_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check/full?slug=cfb-hou-ore-2026-12-29",
+      "volume_24h_usd": 1074502.99358,
+      "liquidity_usd": 88951.327175257,
+      "end_date": "2027-01-01T04:59:00Z",
+      "polymarket_url": "https://polymarket.com/event/us-x-iran-effective-ceasefire-continues-through-december-31-20261130",
+      "free_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check?slug=us-x-iran-effective-ceasefire-continues-through-december-31-20261130",
+      "paid_full_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check/full?slug=us-x-iran-effective-ceasefire-continues-through-december-31-20261130",
       "paid_price_usd": 0.002
     },
     {
-      "slug": "will-bitcoin-reach-52pt5k-in-december-2026",
-      "question": "Will Bitcoin reach $52,500 in December?",
+      "slug": "ethereum-above-1600-on-december-31-2026",
+      "question": "Will the price of Ethereum be above $1,600 on December 31?",
       "outcome": "Yes",
-      "current_price": 0.057,
-      "implied_probability_pct": 5.7,
-      "change_24h_pp": -8.8,
-      "direction_24h": "down",
+      "current_price": 0.925,
+      "implied_probability_pct": 92.5,
+      "change_24h_pp": 63,
+      "direction_24h": "up",
       "movement_grade": "spike",
-      "volume_24h_usd": 86493.709966,
-      "liquidity_usd": 82210.44335801,
-      "end_date": "2027-01-01T05:00:00Z",
-      "polymarket_url": "https://polymarket.com/event/will-bitcoin-reach-52pt5k-in-december-2026",
-      "free_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check?slug=will-bitcoin-reach-52pt5k-in-december-2026",
-      "paid_full_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check/full?slug=will-bitcoin-reach-52pt5k-in-december-2026",
-      "paid_price_usd": 0.002
-    },
-    {
-      "slug": "ethereum-above-1600-on-december-30-2026",
-      "question": "Will the price of Ethereum be above $1,600 on December 30?",
-      "outcome": "Yes",
-      "current_price": 0.225,
-      "implied_probability_pct": 22.5,
-      "change_24h_pp": -8.5,
-      "direction_24h": "down",
-      "movement_grade": "spike",
-      "volume_24h_usd": 26832.830902,
-      "liquidity_usd": 25300.5110263,
-      "end_date": "2026-12-30T17:00:00Z",
-      "polymarket_url": "https://polymarket.com/event/ethereum-above-1600-on-december-30-2026",
-      "free_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check?slug=ethereum-above-1600-on-december-30-2026",
-      "paid_full_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check/full?slug=ethereum-above-1600-on-december-30-2026",
-      "paid_price_usd": 0.002
-    },
-    {
-      "slug": "will-ethereum-reach-1700-in-december-2026-from-december-1",
-      "question": "Will Ethereum reach $1,700 in December?",
-      "outcome": "Yes",
-      "current_price": 0.0795,
-      "implied_probability_pct": 7.95,
-      "change_24h_pp": -5.55,
-      "direction_24h": "down",
-      "movement_grade": "spike",
-      "volume_24h_usd": 17911.436878,
-      "liquidity_usd": 39138.13857,
-      "end_date": "2027-01-01T05:00:00Z",
-      "polymarket_url": "https://polymarket.com/event/will-ethereum-reach-1700-in-december-2026-from-december-1",
-      "free_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check?slug=will-ethereum-reach-1700-in-december-2026-from-december-1",
-      "paid_full_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check/full?slug=will-ethereum-reach-1700-in-december-2026-from-december-1",
-      "paid_price_usd": 0.002
-    },
-    {
-      "slug": "will-bitcoin-dip-to-45k-in-december-2026-from-december-23",
-      "question": "Will Bitcoin dip to $45,000 in December?",
-      "outcome": "Yes",
-      "current_price": 0.075,
-      "implied_probability_pct": 7.5,
-      "change_24h_pp": -5,
-      "direction_24h": "down",
-      "movement_grade": "spike",
-      "volume_24h_usd": 88170.496689,
-      "liquidity_usd": 72419.04623117,
-      "end_date": "2027-01-01T05:00:00Z",
-      "polymarket_url": "https://polymarket.com/event/will-bitcoin-dip-to-45k-in-december-2026-from-december-23",
-      "free_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check?slug=will-bitcoin-dip-to-45k-in-december-2026-from-december-23",
-      "paid_full_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check/full?slug=will-bitcoin-dip-to-45k-in-december-2026-from-december-23",
-      "paid_price_usd": 0.002
-    },
-    {
-      "slug": "ethereum-above-1700-on-december-30-2026",
-      "question": "Will the price of Ethereum be above $1,700 on December 30?",
-      "outcome": "Yes",
-      "current_price": 0.005,
-      "implied_probability_pct": 0.5,
-      "change_24h_pp": -2.1,
-      "direction_24h": "down",
-      "movement_grade": "spike",
-      "volume_24h_usd": 16345.358874,
-      "liquidity_usd": 24178.913393001,
-      "end_date": "2026-12-30T17:00:00Z",
-      "polymarket_url": "https://polymarket.com/event/ethereum-above-1700-on-december-30-2026",
-      "free_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check?slug=ethereum-above-1700-on-december-30-2026",
-      "paid_full_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check/full?slug=ethereum-above-1700-on-december-30-2026",
+      "volume_24h_usd": 36660.797589,
+      "liquidity_usd": 23627.889,
+      "end_date": "2026-12-31T17:00:00Z",
+      "polymarket_url": "https://polymarket.com/event/ethereum-above-1600-on-december-31-2026",
+      "free_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check?slug=ethereum-above-1600-on-december-31-2026",
+      "paid_full_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check/full?slug=ethereum-above-1600-on-december-31-2026",
       "paid_price_usd": 0.002
     },
     {
       "slug": "will-bitcoin-dip-to-47pt5k-in-december-2026-from-december-24",
       "question": "Will Bitcoin dip to $47,500 in December?",
       "outcome": "Yes",
-      "current_price": 0.515,
-      "implied_probability_pct": 51.5,
-      "change_24h_pp": 2,
-      "direction_24h": "up",
+      "current_price": 0.026,
+      "implied_probability_pct": 2.6,
+      "change_24h_pp": -48.9,
+      "direction_24h": "down",
       "movement_grade": "spike",
-      "volume_24h_usd": 92195.17258,
-      "liquidity_usd": 67388.588,
+      "volume_24h_usd": 207291.206936,
+      "liquidity_usd": 70283.99333,
       "end_date": "2027-01-01T05:00:00Z",
       "polymarket_url": "https://polymarket.com/event/will-bitcoin-dip-to-47pt5k-in-december-2026-from-december-24",
       "free_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check?slug=will-bitcoin-dip-to-47pt5k-in-december-2026-from-december-24",
@@ -127,16 +59,101 @@
       "paid_price_usd": 0.002
     },
     {
+      "slug": "will-bitcoin-reach-52pt5k-in-december-2026",
+      "question": "Will Bitcoin reach $52,500 in December?",
+      "outcome": "Yes",
+      "current_price": 0.362,
+      "implied_probability_pct": 36.2,
+      "change_24h_pp": 29,
+      "direction_24h": "up",
+      "movement_grade": "spike",
+      "volume_24h_usd": 205040.560156,
+      "liquidity_usd": 50200.16483,
+      "end_date": "2027-01-01T05:00:00Z",
+      "polymarket_url": "https://polymarket.com/event/will-bitcoin-reach-52pt5k-in-december-2026",
+      "free_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check?slug=will-bitcoin-reach-52pt5k-in-december-2026",
+      "paid_full_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check/full?slug=will-bitcoin-reach-52pt5k-in-december-2026",
+      "paid_price_usd": 0.002
+    },
+    {
+      "slug": "will-ethereum-dip-to-1500-in-december-2026-from-december-23",
+      "question": "Will Ethereum dip to $1,500 in December?",
+      "outcome": "Yes",
+      "current_price": 0.0185,
+      "implied_probability_pct": 1.85,
+      "change_24h_pp": -26.15,
+      "direction_24h": "down",
+      "movement_grade": "spike",
+      "volume_24h_usd": 44463.771495,
+      "liquidity_usd": 30405.44089,
+      "end_date": "2027-01-01T05:00:00Z",
+      "polymarket_url": "https://polymarket.com/event/will-ethereum-dip-to-1500-in-december-2026-from-december-23",
+      "free_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check?slug=will-ethereum-dip-to-1500-in-december-2026-from-december-23",
+      "paid_full_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check/full?slug=will-ethereum-dip-to-1500-in-december-2026-from-december-23",
+      "paid_price_usd": 0.002
+    },
+    {
+      "slug": "will-ethereum-reach-1700-in-december-2026-from-december-1",
+      "question": "Will Ethereum reach $1,700 in December?",
+      "outcome": "Yes",
+      "current_price": 0.2655,
+      "implied_probability_pct": 26.55,
+      "change_24h_pp": 18.55,
+      "direction_24h": "up",
+      "movement_grade": "spike",
+      "volume_24h_usd": 57571.28262,
+      "liquidity_usd": 28200.67541,
+      "end_date": "2027-01-01T05:00:00Z",
+      "polymarket_url": "https://polymarket.com/event/will-ethereum-reach-1700-in-december-2026-from-december-1",
+      "free_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check?slug=will-ethereum-reach-1700-in-december-2026-from-december-1",
+      "paid_full_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check/full?slug=will-ethereum-reach-1700-in-december-2026-from-december-1",
+      "paid_price_usd": 0.002
+    },
+    {
+      "slug": "will-bitcoin-reach-55k-in-december-2026",
+      "question": "Will Bitcoin reach $55,000 in December?",
+      "outcome": "Yes",
+      "current_price": 0.041,
+      "implied_probability_pct": 4.1,
+      "change_24h_pp": 2.95,
+      "direction_24h": "up",
+      "movement_grade": "calm",
+      "volume_24h_usd": 249067.529202,
+      "liquidity_usd": 65584.99392403,
+      "end_date": "2027-01-01T05:00:00Z",
+      "polymarket_url": "https://polymarket.com/event/will-bitcoin-reach-55k-in-december-2026",
+      "free_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check?slug=will-bitcoin-reach-55k-in-december-2026",
+      "paid_full_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check/full?slug=will-bitcoin-reach-55k-in-december-2026",
+      "paid_price_usd": 0.002
+    },
+    {
+      "slug": "will-bitcoin-reach-55000-by-december-31-2026-from-december-9",
+      "question": "Will Bitcoin reach $55,000 by December 31, 2026?",
+      "outcome": "Yes",
+      "current_price": 0.041,
+      "implied_probability_pct": 4.1,
+      "change_24h_pp": 2.4,
+      "direction_24h": "up",
+      "movement_grade": "calm",
+      "volume_24h_usd": 120765.640929,
+      "liquidity_usd": 75861.612190055,
+      "end_date": "2027-01-01T05:00:00Z",
+      "polymarket_url": "https://polymarket.com/event/will-bitcoin-reach-55000-by-december-31-2026-from-december-9",
+      "free_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check?slug=will-bitcoin-reach-55000-by-december-31-2026-from-december-9",
+      "paid_full_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check/full?slug=will-bitcoin-reach-55000-by-december-31-2026-from-december-9",
+      "paid_price_usd": 0.002
+    },
+    {
       "slug": "will-the-us-invade-cuba-in-2026",
       "question": "Will the U.S. invade Cuba in 2026?",
       "outcome": "Yes",
-      "current_price": 0.02,
-      "implied_probability_pct": 2,
-      "change_24h_pp": -1.85,
+      "current_price": 0.0105,
+      "implied_probability_pct": 1.05,
+      "change_24h_pp": -0.9,
       "direction_24h": "down",
       "movement_grade": "calm",
-      "volume_24h_usd": 674021.486995,
-      "liquidity_usd": 430711.009291276,
+      "volume_24h_usd": 847514.192315,
+      "liquidity_usd": 139287.582094102,
       "end_date": "2027-01-01T04:59:00Z",
       "polymarket_url": "https://polymarket.com/event/will-the-us-invade-cuba-in-2026",
       "free_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check?slug=will-the-us-invade-cuba-in-2026",
@@ -147,13 +164,13 @@
       "slug": "will-ethereum-reach-1800-in-december-2026",
       "question": "Will Ethereum reach $1,800 in December?",
       "outcome": "Yes",
-      "current_price": 0.0165,
-      "implied_probability_pct": 1.65,
-      "change_24h_pp": -1.85,
-      "direction_24h": "down",
+      "current_price": 0.0245,
+      "implied_probability_pct": 2.45,
+      "change_24h_pp": 0.8,
+      "direction_24h": "up",
       "movement_grade": "calm",
-      "volume_24h_usd": 19638.450293,
-      "liquidity_usd": 41586.22942,
+      "volume_24h_usd": 56314.176681,
+      "liquidity_usd": 28496.15638,
       "end_date": "2027-01-01T05:00:00Z",
       "polymarket_url": "https://polymarket.com/event/will-ethereum-reach-1800-in-december-2026",
       "free_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check?slug=will-ethereum-reach-1800-in-december-2026",
@@ -161,79 +178,62 @@
       "paid_price_usd": 0.002
     },
     {
-      "slug": "will-bitcoin-dip-to-40000-by-december-31-2026-593-522-842-874-931-776-991-167-531-959",
-      "question": "Will Bitcoin dip to $40,000 by December 31, 2026?",
-      "outcome": "Yes",
-      "current_price": 0.0065,
-      "implied_probability_pct": 0.65,
-      "change_24h_pp": -0.55,
-      "direction_24h": "down",
-      "movement_grade": "calm",
-      "volume_24h_usd": 206828.963618,
-      "liquidity_usd": 173970.087852298,
-      "end_date": "2027-01-01T05:00:00Z",
-      "polymarket_url": "https://polymarket.com/event/will-bitcoin-dip-to-40000-by-december-31-2026-593-522-842-874-931-776-991-167-531-959",
-      "free_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check?slug=will-bitcoin-dip-to-40000-by-december-31-2026-593-522-842-874-931-776-991-167-531-959",
-      "paid_full_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check/full?slug=will-bitcoin-dip-to-40000-by-december-31-2026-593-522-842-874-931-776-991-167-531-959",
-      "paid_price_usd": 0.002
-    },
-    {
-      "slug": "will-the-us-invade-iran-before-2027",
-      "question": "Will the U.S. invade Iran before 2027?",
-      "outcome": "Yes",
-      "current_price": 0.003,
-      "implied_probability_pct": 0.3,
-      "change_24h_pp": -0.05,
-      "direction_24h": "flat",
-      "movement_grade": "calm",
-      "volume_24h_usd": 406203.729505,
-      "liquidity_usd": 327511.026874165,
-      "end_date": "2027-01-01T04:59:00Z",
-      "polymarket_url": "https://polymarket.com/event/will-the-us-invade-iran-before-2027",
-      "free_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check?slug=will-the-us-invade-iran-before-2027",
-      "paid_full_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check/full?slug=will-the-us-invade-iran-before-2027",
-      "paid_price_usd": 0.002
-    },
-    {
-      "slug": "will-the-fed-increase-interest-rates-by-25-bps-after-the-january-2027-meeting-20260729233815506",
-      "question": "Will the Fed increase interest rates by 25 bps after the January 2027 meeting?",
-      "outcome": "Yes",
-      "current_price": 0.875,
-      "implied_probability_pct": 87.5,
-      "change_24h_pp": 0,
-      "direction_24h": "flat",
-      "movement_grade": "calm",
-      "volume_24h_usd": 611933.34618,
-      "liquidity_usd": 1309464.59848502,
-      "end_date": "2027-01-28T04:59:00Z",
-      "polymarket_url": "https://polymarket.com/event/will-the-fed-increase-interest-rates-by-25-bps-after-the-january-2027-meeting-20260729233815506",
-      "free_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check?slug=will-the-fed-increase-interest-rates-by-25-bps-after-the-january-2027-meeting-20260729233815506",
-      "paid_full_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check/full?slug=will-the-fed-increase-interest-rates-by-25-bps-after-the-january-2027-meeting-20260729233815506",
-      "paid_price_usd": 0.002
-    },
-    {
       "slug": "will-satoshi-move-any-bitcoin-in-2026",
       "question": "Will Satoshi move any Bitcoin in 2026?",
       "outcome": "Yes",
-      "current_price": 0.0045,
-      "implied_probability_pct": 0.45,
-      "change_24h_pp": 0,
-      "direction_24h": "flat",
+      "current_price": 0.0025,
+      "implied_probability_pct": 0.25,
+      "change_24h_pp": -0.2,
+      "direction_24h": "down",
       "movement_grade": "calm",
-      "volume_24h_usd": 137349.690678,
-      "liquidity_usd": 183891.241580014,
+      "volume_24h_usd": 201522.078528,
+      "liquidity_usd": 237528.554313428,
       "end_date": "2027-01-01T04:59:00Z",
       "polymarket_url": "https://polymarket.com/event/will-satoshi-move-any-bitcoin-in-2026",
       "free_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check?slug=will-satoshi-move-any-bitcoin-in-2026",
       "paid_full_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check/full?slug=will-satoshi-move-any-bitcoin-in-2026",
+      "paid_price_usd": 0.002
+    },
+    {
+      "slug": "will-the-iranian-regime-fall-by-the-end-of-2026",
+      "question": "Will the Iranian regime fall before 2027?",
+      "outcome": "Yes",
+      "current_price": 0.0015,
+      "implied_probability_pct": 0.15,
+      "change_24h_pp": 0,
+      "direction_24h": "flat",
+      "movement_grade": "calm",
+      "volume_24h_usd": 731271.678,
+      "liquidity_usd": 634845.431314002,
+      "end_date": "2027-01-01T04:59:00Z",
+      "polymarket_url": "https://polymarket.com/event/will-the-iranian-regime-fall-by-the-end-of-2026",
+      "free_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check?slug=will-the-iranian-regime-fall-by-the-end-of-2026",
+      "paid_full_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check/full?slug=will-the-iranian-regime-fall-by-the-end-of-2026",
+      "paid_price_usd": 0.002
+    },
+    {
+      "slug": "xi-jinping-out-before-2027",
+      "question": "Xi Jinping out before 2027?",
+      "outcome": "Yes",
+      "current_price": 0.0015,
+      "implied_probability_pct": 0.15,
+      "change_24h_pp": 0,
+      "direction_24h": "flat",
+      "movement_grade": "calm",
+      "volume_24h_usd": 632488.038,
+      "liquidity_usd": 361070.607168002,
+      "end_date": "2027-01-01T04:59:00Z",
+      "polymarket_url": "https://polymarket.com/event/xi-jinping-out-before-2027",
+      "free_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check?slug=xi-jinping-out-before-2027",
+      "paid_full_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check/full?slug=xi-jinping-out-before-2027",
       "paid_price_usd": 0.002
     }
   ],
   "bazaar": {
     "ok": true,
     "status": 200,
-    "total": 29,
-    "resources_returned": 29,
+    "total": 34,
+    "resources_returned": 34,
     "pay_to": "0xc97785f7eeabaffde32436842ad4824cb4141f8b",
     "source": "CDP x402 discovery merchant API"
   },
@@ -243,63 +243,63 @@
       "path": "/api/memo/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
       "status": 200,
       "ok": true,
-      "ms": 1246
+      "ms": 381
     },
     {
       "shop": "base_token_memo",
       "path": "/api/base/memo/0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
       "status": 200,
       "ok": true,
-      "ms": 1243
+      "ms": 538
     },
     {
       "shop": "x402_seller_check",
       "path": "/api/seller/check?url=https%3A%2F%2Fgroundmemo-muse.lovekry19950411.workers.dev%2Fapi%2Fgas%2Fcheck%2Ffull",
       "status": 200,
       "ok": true,
-      "ms": 217
+      "ms": 268
     },
     {
       "shop": "npm_package_check",
       "path": "/api/package/check?ecosystem=npm&name=react",
       "status": 200,
       "ok": true,
-      "ms": 285
+      "ms": 951
     },
     {
       "shop": "base_earn_vault_check",
       "path": "/api/earn/check?asset=USDC",
       "status": 200,
       "ok": true,
-      "ms": 529
+      "ms": 625
     },
     {
       "shop": "signature_explainer",
       "path": "/api/sign/check?payload=eyJ0eXBlcyI6eyJFSVA3MTJEb21haW4iOlt7Im5hbWUiOiJuYW1lIiwidHlwZSI6InN0cmluZyJ9LHsibmFtZSI6InZlcnNpb24iLCJ0eXBlIjoic3RyaW5nIn0seyJuYW1lIjoiY2hhaW5JZCIsInR5cGUiOiJ1aW50MjU2In0seyJuYW1lIjoidmVyaWZ5aW5nQ29udHJhY3QiLCJ0eXBlIjoiYWRkcmVzcyJ9XSwiUGVybWl0IjpbeyJuYW1lIjoib3duZXIiLCJ0eXBlIjoiYWRkcmVzcyJ9LHsibmFtZSI6InNwZW5kZXIiLCJ0eXBlIjoiYWRkcmVzcyJ9LHsibmFtZSI6InZhbHVlIiwidHlwZSI6InVpbnQyNTYifSx7Im5hbWUiOiJub25jZSIsInR5cGUiOiJ1aW50MjU2In0seyJuYW1lIjoiZGVhZGxpbmUiLCJ0eXBlIjoidWludDI1NiJ9XX0sInByaW1hcnlUeXBlIjoiUGVybWl0IiwiZG9tYWluIjp7Im5hbWUiOiJVU0QgQ29pbiIsInZlcnNpb24iOiIyIiwiY2hhaW5JZCI6ODQ1MywidmVyaWZ5aW5nQ29udHJhY3QiOiIweDgzMzU4OWZDRDZlRGI2RTA4ZjRjN0MzMkQ0ZjcxYjU0YmRBMDI5MTMifSwibWVzc2FnZSI6eyJvd25lciI6IjB4Yzk3Nzg1ZjdlZWFiYWZmZGUzMjQzNjg0MmFkNDgyNGNiNDE0MWY4YiIsInNwZW5kZXIiOiIweDgzMzU4OWZDRDZlRGI2RTA4ZjRjN0MzMkQ0ZjcxYjU0YmRBMDI5MTMiLCJ2YWx1ZSI6IjEwMDAwMDAiLCJub25jZSI6IjAiLCJkZWFkbGluZSI6IjE4OTM0NTYwMDAifX0",
       "status": 200,
       "ok": true,
-      "ms": 37
+      "ms": 202
     },
     {
       "shop": "tx_simulation",
       "path": "/api/simulate/check?to=0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913&data=0x70a08231000000000000000000000000c97785f7eeabaffde32436842ad4824cb4141f8b&from=0xc97785f7eeabaffde32436842ad4824cb4141f8b",
       "status": 200,
       "ok": true,
-      "ms": 130
+      "ms": 222
     },
     {
       "shop": "allowance_check",
       "path": "/api/allowance/check?owner=0xc97785f7eeabaffde32436842ad4824cb4141f8b&spender=0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
       "status": 200,
       "ok": true,
-      "ms": 134
+      "ms": 213
     },
     {
       "shop": "portfolio_xray",
       "path": "/api/portfolio/check?address=0xc97785f7eeabaffde32436842ad4824cb4141f8b",
       "status": 200,
       "ok": true,
-      "ms": 1287
+      "ms": 279
     },
     {
       "shop": "rebalance_drift",
@@ -313,28 +313,28 @@
       "path": "/api/guardrail/check?amount_usd=50&single_limit_usd=100&daily_limit_usd=200&daily_spent_usd=0",
       "status": 200,
       "ok": true,
-      "ms": 13
+      "ms": 14
     },
     {
       "shop": "quote_slippage",
       "path": "/api/quote/check?token_in=0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913&token_out=0x4200000000000000000000000000000000000006&amount_in=100",
       "status": 200,
       "ok": true,
-      "ms": 1256
+      "ms": 65
     },
     {
       "shop": "post_trade_verification",
-      "path": "/api/tx/check?hash=0x97e2215b07a9b0efd588547e9fafbdf9dedc46f2726074fc3c8f0cee487705bd",
+      "path": "/api/tx/check?hash=0x1be812bd0ff59593ad98f962632f3655f6005188429294cbb256e6d532f204a1",
       "status": 200,
       "ok": true,
-      "ms": 54
+      "ms": 228
     },
     {
       "shop": "momentum_overheating",
       "path": "/api/momentum/check?token=0x4200000000000000000000000000000000000006",
       "status": 200,
       "ok": true,
-      "ms": 1218
+      "ms": 21
     },
     {
       "shop": "dca_plan",
@@ -348,98 +348,98 @@
       "path": "/api/briefing/check?address=0xc97785f7eeabaffde32436842ad4824cb4141f8b",
       "status": 200,
       "ok": true,
-      "ms": 1280
+      "ms": 372
     },
     {
       "shop": "watchlist_snapshot",
       "path": "/api/watchlist/check?tokens=0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913,0x4200000000000000000000000000000000000006",
       "status": 200,
       "ok": true,
-      "ms": 1217
+      "ms": 55
     },
     {
       "shop": "contract_check",
       "path": "/api/contract/check?address=0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
       "status": 200,
       "ok": true,
-      "ms": 288
+      "ms": 913
     },
     {
       "shop": "counterparty_check",
       "path": "/api/counterparty/check?address=0xc97785f7eeabaffde32436842ad4824cb4141f8b",
       "status": 200,
       "ok": true,
-      "ms": 79
+      "ms": 149
     },
     {
       "shop": "rewards_scan",
       "path": "/api/rewards/check?address=0xc97785f7eeabaffde32436842ad4824cb4141f8b",
       "status": 200,
       "ok": true,
-      "ms": 1231
+      "ms": 158
     },
     {
       "shop": "bundle_check",
       "path": "/api/bundle/check?address=0xc97785f7eeabaffde32436842ad4824cb4141f8b",
       "status": 200,
       "ok": true,
-      "ms": 1527
+      "ms": 667
     },
     {
       "shop": "gas_check",
       "path": "/api/gas/check?gas_units=150000",
       "status": 200,
       "ok": true,
-      "ms": 1235
+      "ms": 85
     },
     {
       "shop": "live_token_price",
       "path": "/api/price/check?token=ETH",
       "status": 200,
       "ok": true,
-      "ms": 18
+      "ms": 20
     },
     {
       "shop": "weather",
       "path": "/api/weather/check?city=Taipei",
       "status": 200,
       "ok": true,
-      "ms": 485
+      "ms": 651
     },
     {
       "shop": "prediction_odds",
       "path": "/api/prediction/check?q=bitcoin",
       "status": 200,
       "ok": true,
-      "ms": 48
+      "ms": 25
     },
     {
       "shop": "prediction_odds_movement",
-      "path": "/api/prediction/move/check?slug=cfb-hou-ore-2026-12-29",
+      "path": "/api/prediction/move/check?slug=us-x-iran-effective-ceasefire-continues-through-december-31-20261130",
       "status": 200,
       "ok": true,
-      "ms": 26
+      "ms": 27
     },
     {
       "shop": "prediction_liquidity_slippage",
-      "path": "/api/prediction/liquidity/check?slug=cfb-hou-ore-2026-12-29&amount_usd=100",
+      "path": "/api/prediction/liquidity/check?slug=us-x-iran-effective-ceasefire-continues-through-december-31-20261130&amount_usd=100",
       "status": 200,
       "ok": true,
-      "ms": 112
+      "ms": 125
     },
     {
       "shop": "prediction_size_guardrail",
       "path": "/api/prediction/size/check?probability=0.6&price=0.5&bankroll_usd=1000&max_loss_pct=2",
       "status": 200,
       "ok": true,
-      "ms": 14
+      "ms": 13
     },
     {
       "shop": "beginner_grant_helper",
       "path": "/api/grant/check?admin=0xc97785f7eeabaffde32436842ad4824cb4141f8b&token=0xb200000000000000000000d4ed7f7c4ee59f9b7d&agent=0xc97785f7eeabaffde32436842ad4824cb4141f8b",
       "status": 200,
       "ok": true,
-      "ms": 58
+      "ms": 271
     }
   ],
   "health_ok": 29,
