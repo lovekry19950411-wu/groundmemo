@@ -58,7 +58,7 @@ const BRIDGE_USDC = { base: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", solana
 // that is accounting, not asset backing, and must never be sold as backing.
 const GMEMO_SOL_MINT = "7CKWFKcYvmT7iLNp5H8NRSQaXo2gbV67UpVQgSvsvznN";
 const SOL_ADDR_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
-const WORKER_VERSION = "0.24.15";
+const WORKER_VERSION = "0.24.16";
 const PRICE_USD = "0.01";
 
 // x402 v2 / Base mainnet USDC
@@ -1637,8 +1637,68 @@ async function executePaid(env, kind, mint, resourceUrl, payload, fingerprintExt
   return { status: 200, body, receipt, extensionResponses };
 }
 
+
+// ---------- Bankr mirror token (0.24.16) ----------
+// Bankr x402 handlers already collected payment on Bankr; they fetch the full
+// report here with x-gm-mirror-token instead of paying again. Whitelist kinds
+// only, constant-time compare against GM_MIRROR_TOKEN secret, basic per-isolate
+// rate limit, ledger marked mirror:bankr (never external revenue, no referral,
+// no GMEMO credit). Wrong/missing token falls through to the normal 402.
+const MIRROR_KINDS = new Set(["prediction_workflow", "prediction_monitor", "earn_compare"]);
+const MIRROR_RATE = { windowMs: 60000, max: 60, hits: [] };
+async function mirrorTokenOk(request, env, kind) {
+  if (!MIRROR_KINDS.has(kind)) return false;
+  const given = request.headers.get("x-gm-mirror-token");
+  const secret = env && env.GM_MIRROR_TOKEN;
+  if (!given || !secret) return false;
+  const enc = new TextEncoder();
+  const [a, b] = await Promise.all([
+    crypto.subtle.digest("SHA-256", enc.encode(given)),
+    crypto.subtle.digest("SHA-256", enc.encode(secret)),
+  ]);
+  const va = new Uint8Array(a), vb = new Uint8Array(b);
+  let diff = 0;
+  for (let i = 0; i < va.length; i++) diff |= va[i] ^ vb[i];
+  return diff === 0;
+}
+function mirrorRateOk() {
+  const now = Date.now();
+  MIRROR_RATE.hits = MIRROR_RATE.hits.filter((t) => now - t < MIRROR_RATE.windowMs);
+  if (MIRROR_RATE.hits.length >= MIRROR_RATE.max) return false;
+  MIRROR_RATE.hits.push(now);
+  return true;
+}
+async function mirrorLedger(env, kind) {
+  // Best-effort count in D1 meta; mirror calls are not external revenue.
+  try {
+    if (!hasDB(env)) return;
+    const key = "mirror:bankr:" + kind;
+    await env.DB.prepare("INSERT INTO meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=CAST(value AS INTEGER)+1")
+      .bind(key, "1").run();
+  } catch { /* counting never breaks delivery */ }
+}
+
 async function paidMemo(request, env, mint, kind = "solana") {
   const resourceUrl = new URL(request.url).toString();
+  if (request.headers.get("x-gm-mirror-token")) {
+    if (!(await mirrorTokenOk(request, env, kind)))
+      return paymentRequiredResponse(resourceUrl, undefined, kind, env);
+    if (!mirrorRateOk())
+      return json({ error: "mirror_rate_limited", message: "Mirror rate limit exceeded; retry shortly. Not charged upstream.", disclaimer: kindDisclaimer(kind) }, 429, NO_STORE);
+    const data = await buildKindData(kind, mint, env);
+    if (data.error) {
+      if (data.invalid)
+        return json({ error: data.invalid, target: mint, sources: data.sources, message: "Input is not valid for this check.", disclaimer: kindDisclaimer(kind) }, 400, NO_STORE);
+      if (data.not_found)
+        return json({ error: data.error_code || "not_found", target: mint, sources: data.sources, message: "Target not found.", disclaimer: kindDisclaimer(kind) }, 404, NO_STORE);
+      return json({ error: "all_sources_unavailable", target: mint, sources: data.sources, message: "All data sources failed.", disclaimer: kindDisclaimer(kind) }, 502, NO_STORE);
+    }
+    await mirrorLedger(env, kind);
+    return json({ ...withFlowTotal(data.full),
+      payment: { method: "mirror:bankr", settled_upstream: false, price_usd: kindPrice(kind),
+        note: "Paid on Bankr x402 mirror; canonical endpoint did not charge again. Not counted as external revenue here." } },
+      200, { ...NO_STORE, "X-GM-MIRROR": "bankr" });
+  }
   let parsed = null;
   try {
     parsed = parsePaymentHeader(request, kind);
@@ -13172,7 +13232,7 @@ const STATUS_HTML = `<!doctype html><html lang="zh-Hant"><meta charset="utf-8">
 <li>目錄審核：aiagents、YourAITools</li></ul></div>
 <div class="card"><b>下一步</b><ul><li>SPL GMEMO 發行（需小額 SOL 租金＋錢包簽名）；Sol 首筆結算等外部客</li>
 <li>互導聯盟寄出、擴 Sol 到通用店</li></ul>
-<small>外部真收入 6 筆共 0.012 USDC、5 人（prediction 為主）。自付不算收入。</small></div></main>
+<small>外部真收入 27 筆共 0.137 USDC、10 人（prediction 為主）。自付不算收入。</small></div></main>
 <script>fetch("/api/status").then(r=>r.json()).then(d=>{
 document.getElementById("live").innerHTML="<b>即時</b><ul>"+
 "<li>版本 "+d.version+"・"+d.shops+" 間店・MCP "+d.mcp_tools+" 工具</li>"+
@@ -13198,7 +13258,7 @@ async function handleRequest(request, env, ctx) {
     }
 
     const paidKind = PAID_PATH_KIND[path];
-    if (paidKind && !request.headers.get("PAYMENT-SIGNATURE") && !request.headers.get("X-PAYMENT"))
+    if (paidKind && !request.headers.get("PAYMENT-SIGNATURE") && !request.headers.get("X-PAYMENT") && !request.headers.get("x-gm-mirror-token"))
       return paymentRequiredResponse(url.toString(), undefined, paidKind, env);
 
     if (path === "/api/status") {
@@ -14335,6 +14395,7 @@ export default {
         if (freeKind && res.status === 200) countFunnel("free", freeKind, env || {}, ctx);
         else if (paidKind && res.status === 402) countFunnel("quote", paidKind, env || {}, ctx);
         else if (paidKind && res.status === 200 && res.headers.get("X-GMEMO-CREDIT")) countFunnel("credit", paidKind, env || {}, ctx);
+        else if (paidKind && res.status === 200 && res.headers.get("X-GM-MIRROR")) { /* mirror:bankr, not revenue */ }
         else if (paidKind && res.status === 200 && res.headers.get("PAYMENT-RESPONSE")) countFunnel("settled", paidKind, env || {}, ctx);
         else if (paidKind && res.status === 200) countFunnel("credit", paidKind, env || {}, ctx);
       }

@@ -932,3 +932,9 @@
 - 線上驗證：/api/status 0.24.15/33 店/38 工具/27 筆/0.137/10 人；/api/prediction/workflow/paid 未付回 402（傳播約數秒後穩定）、accepts[0] amount 15000、eip155:8453、payTo 收款錢包、Base USDC。
 - /status 網頁下方舊文字仍寫 6 筆，與即時 27 筆不一致，不在本包、未混版，下一包對齊。
 - 下一步：Nevermined Settings 移除舊 listing、以 /paid 帶範例參數 URL 重新提交，查公開 feed 驗證 listed 才宣稱。
+
+## 2026-12-31 0.24.16 上線（Bankr 鏡像 token 放行＋/status 數字對齊）
+- 先產隨機 token 設 Worker secret GM_MIRROR_TOKEN（值只存 Secret＋本機 600 檔供 Bankr env 用，不入 repo/聊天），secrets 共 7 個。
+- chunk0-5 核准全過；final 首跑因 gen_pack 把 SHA-256 誤取代成 <sha>-256 失敗（線上未受影響），修好重跳 final 一張通過，put_success true、sha256 7786ef9a…21c6、mirror_secret_set true。
+- 線上驗證：/api/status 0.24.16/33 店/38 工具/27 筆/0.137；免費預覽 /check 200；workflow full 無 token 402、錯 token 402、對 token 200（X-GM-MIRROR: bankr、payment.method=mirror:bankr、不計外部收入）；/paid 未付 402；/status 顯示 27 筆共 0.137 USDC、10 人。
+- 下一步：同一 token bankr x402 env set 後 deploy workflow 一間，查 discoverable 狀態，未標記前不宣稱上 marketplace。
