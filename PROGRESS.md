@@ -1003,3 +1003,4 @@
 - 新增 /.well-known/agent-card.json（+agent.json 別名，A2A v0.3 url＋v1.0 supportedInterfaces、四路口 skills、registry identity hints）與 POST /a2a JSON-RPC message/send（免費預覽真報告、付費導 x402，不繞付費牆）。
 - Worker discovery 修復：/sitemap.xml、/llms-full.txt、/.well-known/mcp.json（+/mcp.json、server-card）、/robots.txt（*＋OAI-SearchBot/PerplexityBot/Claude-SearchBot 明確群組＋Sitemap）、IndexNow key 檔。
 - 本機驗證：六路徑 200、/a2a message/send 200 completed、未付 full 402。推 main 自動部署後送 AgentPeering/a2a-registry/a2acards 三 registry 並驗證。
+- 結果：0.24.24 線上驗證全 200（agent-card/sitemap/llms-full/mcp.json/robots 含 Sitemap 行，未被 CF managed 覆寫）、/a2a completed、未付 402、IndexNow 202。a2a-registry.org 已收錄 unclaimed（id 5b706562、package dev.workers.groundmemo）；AgentPeering 已送審＋well-known 驗證通過（48h 內列出、search 尚 0）；a2acards issue #246 已開待審。
