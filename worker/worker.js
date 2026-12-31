@@ -8356,9 +8356,11 @@ function aiCatalog() {
 function agentCard() {
   const skill=(id,name,description,tags,examples)=>({id,name,description,tags,examples,inputModes:["text/plain"],outputModes:["text/plain","application/json"]});
   return {
+    protocolVersion:"0.3.0",
     name:"GroundMemo",
     description:"Pre-transaction checks for AI agents: 33 x402 shops, 38 MCP tools. One-call prediction-market workflow (free preview, full US$0.015), USDC deposit compare, cross-chain bridge quotes (free, disclosed 10bps), token launch preflight, contract and airdrop checks. Full reports paid per call via x402 USDC on Base/Solana/Polygon/Arbitrum/World/Monad. Informational only, not investment advice; no custody, no orders.",
     url:ORIGIN+"/a2a",
+    preferredTransport:"JSONRPC",
     supportedInterfaces:[
       {url:ORIGIN+"/a2a",protocolBinding:"JSONRPC",protocolVersion:"0.3.0"},
       {url:ORIGIN+"/mcp",protocolBinding:"HTTP+JSON",protocolVersion:"1.0"},
