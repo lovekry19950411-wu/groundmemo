@@ -59,8 +59,9 @@ jobs:
         run: |
           set -u
           BASE="https://groundmemo-muse.lovekry19950411.workers.dev"
-          EXPECTED="$(grep -A2 'title: "GroundMemo"' worker/worker.js | grep -oE 'version: "[0-9]+\.[0-9]+\.[0-9]+"' | head -n 1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')"
+          EXPECTED="$(grep -oE 'WORKER_VERSION = "[0-9]+\.[0-9]+\.[0-9]+"' worker/worker.js | head -n 1 | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')"
           echo "Expected openapi version from worker.js: $EXPECTED"
+          if [ -z "$EXPECTED" ]; then echo "::error::Could not parse WORKER_VERSION from worker.js"; exit 1; fi
           LIVE=""
           for i in $(seq 1 12); do
             LIVE="$(curl -fsS --max-time 15 "$BASE/openapi.json" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("info",{}).get("version",""))' 2>/dev/null || true)"
