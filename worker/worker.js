@@ -58,7 +58,7 @@ const BRIDGE_USDC = { base: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", solana
 // that is accounting, not asset backing, and must never be sold as backing.
 const GMEMO_SOL_MINT = "7CKWFKcYvmT7iLNp5H8NRSQaXo2gbV67UpVQgSvsvznN";
 const SOL_ADDR_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
-const WORKER_VERSION = "0.24.21";
+const WORKER_VERSION = "0.24.22";
 const PRICE_USD = "0.01";
 
 // x402 v2 / Base mainnet USDC
@@ -14607,6 +14607,36 @@ const NEAR_ALLOWED = ["slug","q","outcome","amount_usd","probability","bankroll_
   "max_loss_pct","existing_exposure_usd","single_limit_usd","funds_chain",
   "trade_chain","sender","recipient","bridge_amount_usd"];
 
+const NEAR_STOP = new Set(("will would can could should does do did is are was were be been the a an on in of to for by at above below over under reach reaches hit close closes end ends before after during please check checks provide provides give tell current currently odds recent movement liquidity position sizing size guidance guide trade trading market markets prediction workflow test run sample report analysis analyze about with without from into than then this that these those what when where which who how much many any all each per via and or not no yes").split(" "));
+const NEAR_MONTHS = new Set("january february march april may june july august september october november december jan feb mar apr jun jul aug sep sept oct nov dec".split(" "));
+
+// Natural-language briefs ("Will Bitcoin close above $100,000 on Dec 31, 2026?
+// Please check odds...") 404 as a raw q: gamma search needs short keywords.
+// Extract topic candidates, most specific first; caller retries on 404.
+function nearTopicCandidates(text = "") {
+  const clean = text.replace(/^\s*test run\s*:[^\n]*\n?/i, " ")
+    .replace(/polymarket\.com\/event\/[a-z0-9-]+/gi, " ")
+    .replace(/\b[a-z_]+\s*[:=]\s*[^\s;,\n]+/gi, " ");
+  const toks = clean.match(/\$?[\d,]+(?:\.\d+)?[kKmM%]?|[A-Za-z][A-Za-z'-]*/g) || [];
+  const entities = [], numbers = [], words = [];
+  for (const t of toks) {
+    if (/^[\d$]/.test(t)) { numbers.push(t.replace(/[$,]/g, "")); continue; }
+    const low = t.toLowerCase();
+    if (NEAR_STOP.has(low) || low.length < 3) continue;
+    if (!words.includes(low)) words.push(low);
+    if ((/^[A-Z]/.test(t) || NEAR_MONTHS.has(low)) && !entities.includes(low)) entities.push(low);
+  }
+  const cands = [];
+  const add = (arr) => { const s = [...new Set(arr)].slice(0, 4).join(" ").trim(); if (s && !cands.includes(s)) cands.push(s); };
+  add([...entities, ...numbers.slice(0, 2)]);
+  add([...entities.slice(0, 2), ...words.filter((w) => !entities.includes(w)).slice(0, 2)]);
+  add(words.slice(0, 3));
+  add(entities.slice(0, 1));
+  add(words.slice(0, 2));
+  add(words.slice(0, 1));
+  return cands;
+}
+
 function nearParseBrief(text = "") {
   const p = {};
   const u = text.match(/polymarket\.com\/event\/([a-z0-9-]+)/i);
@@ -14615,7 +14645,7 @@ function nearParseBrief(text = "") {
     const m = text.match(new RegExp(`\\b${k}\\s*[:=]\\s*([^\\s;,\\n]+)`, "i"));
     if (m) p[k] = m[1];
   }
-  if (!p.slug && !p.q) p.q = text.trim().split("\n")[0].slice(0, 120);
+  if (!p.slug && !p.q) p.q = nearTopicCandidates(text)[0] || "bitcoin";
   return p;
 }
 
@@ -14649,14 +14679,27 @@ async function nearPoll(env) {
       try {
         const asg = asgOf(a);
         const id = idOf(a);
-        const params = nearParseBrief([a.job?.title, a.job?.description, a.latestMessage?.body].filter(Boolean).join("\n"));
+        const brief = [a.job?.title, a.job?.description, a.latestMessage?.body].filter(Boolean).join("\n");
+        const params = nearParseBrief(brief);
         if (!asg.startedAt) await near(`/v1/assignments/${id}/start`, { method: "POST", body: "{}" });
-        const qs = new URLSearchParams(params).toString();
-        const res = await fetch(`${NEAR_UPSTREAM}/api/prediction/workflow/check/full?${qs}`,
-          { headers: { "x-gm-mirror-token": env.GM_MIRROR_TOKEN } });
-        const report = await res.json().catch(() => null);
+        // 404 = no market matched that q; degrade keyword specificity and retry.
+        const tries = params.slug ? [params]
+          : [...new Set([params.q, ...nearTopicCandidates(brief)])].filter(Boolean)
+              .map((q) => ({ ...params, q }));
+        let res = null, report = null, used = tries[0];
+        for (const t of tries) {
+          used = t;
+          res = await fetch(`${NEAR_UPSTREAM}/api/prediction/workflow/check/full?${new URLSearchParams(t)}`,
+            { headers: { "x-gm-mirror-token": env.GM_MIRROR_TOKEN } });
+          report = await res.json().catch(() => null);
+          if (res.status !== 404) break;
+        }
+        const qs = new URLSearchParams(used).toString();
+        stamp.near_query = used.slug || used.q;
         const md = res.ok && report
-          ? `# GroundMemo prediction workflow report\n\n**Verdict:** \`${report.verdict || "n/a"}\`\n\n\`\`\`json\n${JSON.stringify(report, null, 2).slice(0, 200000)}\n\`\`\`\n\nRisk check only. Canonical: ${NEAR_UPSTREAM}`
+          ? `# GroundMemo prediction workflow report\n\n**Brief:** ${brief.slice(0, 500)}\n\n**Matched market query:** \`${used.slug || used.q}\`\n\n**Verdict:** \`${report.verdict || "n/a"}\`\n\n\`\`\`json\n${JSON.stringify(report, null, 2).slice(0, 200000)}\n\`\`\`\n\nRisk check only, not financial advice. Canonical: ${NEAR_UPSTREAM}`
+          : res.status === 404
+          ? `# GroundMemo report — no matching market\n\nNo Polymarket market matched this brief. Searched: ${tries.map((t) => `\`${t.slug || t.q}\``).join(", ")}.\n\nTry a Polymarket event URL or slug= / q=<keyword> in the brief. Free search: ${NEAR_UPSTREAM}/api/prediction/check?q=${encodeURIComponent(used.q || "")}`
           : `# GroundMemo report — could not complete\n\nUpstream returned ${res.status}. Free preview: ${NEAR_UPSTREAM}/api/prediction/workflow/check?${qs}`;
         await near(`/v1/assignments/${id}/submit`,
           { method: "POST", body: JSON.stringify({ deliverableMarkdown: md }) });
