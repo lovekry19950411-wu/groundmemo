@@ -58,7 +58,7 @@ const BRIDGE_USDC = { base: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", solana
 // that is accounting, not asset backing, and must never be sold as backing.
 const GMEMO_SOL_MINT = "7CKWFKcYvmT7iLNp5H8NRSQaXo2gbV67UpVQgSvsvznN";
 const SOL_ADDR_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
-const WORKER_VERSION = "0.24.23";
+const WORKER_VERSION = "0.24.24";
 const PRICE_USD = "0.01";
 
 // x402 v2 / Base mainnet USDC
@@ -8351,6 +8351,72 @@ function aiCatalog() {
   };
 }
 
+
+// A2A Agent Card (v0.3 url + v1.0 supportedInterfaces) + minimal /a2a JSON-RPC.
+function agentCard() {
+  const skill=(id,name,description,tags,examples)=>({id,name,description,tags,examples,inputModes:["text/plain"],outputModes:["text/plain","application/json"]});
+  return {
+    name:"GroundMemo",
+    description:"Pre-transaction checks for AI agents: 33 x402 shops, 38 MCP tools. One-call prediction-market workflow (free preview, full US$0.015), USDC deposit compare, cross-chain bridge quotes (free, disclosed 10bps), token launch preflight, contract and airdrop checks. Full reports paid per call via x402 USDC on Base/Solana/Polygon/Arbitrum/World/Monad. Informational only, not investment advice; no custody, no orders.",
+    url:ORIGIN+"/a2a",
+    supportedInterfaces:[
+      {url:ORIGIN+"/a2a",protocolBinding:"JSONRPC",protocolVersion:"0.3.0"},
+      {url:ORIGIN+"/mcp",protocolBinding:"HTTP+JSON",protocolVersion:"1.0"},
+    ],
+    provider:{organization:"GroundMemo",url:"https://lovekry19950411-wu.github.io/groundmemo/"},
+    version:WORKER_VERSION,
+    documentationUrl:ORIGIN+"/llms.txt",
+    iconUrl:"https://lovekry19950411-wu.github.io/groundmemo/logo-192.png",
+    capabilities:{streaming:false,pushNotifications:false,stateTransitionHistory:false,extensions:[]},
+    defaultInputModes:["text/plain"],
+    defaultOutputModes:["text/plain","application/json"],
+    skills:[
+      skill("prediction-workflow","Prediction market pre-trade workflow","One call before trading a prediction market: odds quality, movement, entry/exit liquidity, fee-adjusted size cap, one verdict. Free preview via A2A/HTTP; full US$0.015 via x402.",["prediction","polymarket","x402","pre-trade"],["Check the bitcoin prediction market before I trade","Should I trade this Polymarket market? slug=will-bitcoin-reach-55k-in-december-2026"]),
+      skill("earn-compare","USDC deposit compare","Compare USDC deposit platforms by risk-adjusted steady APY, ranking never by referral fee. Free preview; full US$0.01.",["earn","deposit","usdc","yield"],["Where should I deposit idle USDC?","Compare USDC yields on Base"]),
+      skill("bridge-quote","USDC cross-chain bridge quote","Free USDC bridge quote across Base/Solana/Polygon/Arbitrum/World/Monad, disclosed 10bps app fee, unsigned steps, buyer signs.",["bridge","usdc","cross-chain"],["Bridge USDC from Base to Solana","Quote moving USDC to Arbitrum"]),
+      skill("launch-contract-airdrop","Launch, contract and airdrop checks","Token launch preflight, contract honeypot/role checks, airdrop opportunity scan. Free previews; full US$0.01 each.",["token-launch","contract","airdrop","security"],["Is this contract a honeypot?","Check my token launch before I sign","Find airdrop opportunities on Base"]),
+    ],
+    metadata:{
+      registryIdentity:"github.lovekry19950411-wu.groundmemo",
+      registryPackageName:"github.lovekry19950411-wu.groundmemo",
+      registryIdentityProvider:"github",
+      mcp:ORIGIN+"/mcp", openapi:ORIGIN+"/openapi.json", llmsTxt:ORIGIN+"/llms.txt",
+      aiCatalog:ORIGIN+"/.well-known/ai-catalog.json", x402:ORIGIN+"/.well-known/x402",
+      pricing:"Free previews; full reports US$0.002-0.015 per call via x402 USDC on six chains; bridge quote free with disclosed 10bps.",
+    },
+  };
+}
+async function handleA2a(request) {
+  const cors={"access-control-allow-origin":"*","access-control-allow-methods":"GET, POST, OPTIONS","access-control-allow-headers":"content-type"};
+  if(request.method==="OPTIONS") return new Response(null,{status:204,headers:cors});
+  if(request.method!=="POST") return json({service:"groundmemo-a2a",transport:"JSON-RPC 2.0",usage:"POST /a2a {jsonrpc:'2.0',id,method:'message/send',params:{message:{role:'user',parts:[{kind:'text',text:'Check bitcoin prediction market'}],messageId:'1'}}}",card:ORIGIN+"/.well-known/agent-card.json"});
+  let body=null; try{body=await request.json();}catch{}
+  const id=body?.id??null;
+  const reply=(result)=>new Response(JSON.stringify({jsonrpc:"2.0",id,result}),{headers:{"content-type":"application/json",...cors}});
+  const fail=(code,message)=>new Response(JSON.stringify({jsonrpc:"2.0",id,error:{code,message}}),{headers:{"content-type":"application/json",...cors}});
+  if(!body||body.jsonrpc!=="2.0") return fail(-32600,"Invalid Request: expected JSON-RPC 2.0");
+  if(!["message/send","tasks/send","SendMessage"].includes(body.method)) return fail(-32601,"Method not found: use message/send");
+  const msg=body.params?.message||body.params||{};
+  const parts=Array.isArray(msg.parts)?msg.parts:[];
+  const text=parts.map(x=>x?.text||x?.data?.text||"").join("\n").trim()||String(msg.text||"");
+  const taskId=crypto.randomUUID(), contextId=msg.contextId||crypto.randomUUID();
+  let report=null, used=null;
+  const params=nearParseBrief(text||"bitcoin");
+  const tries=params.slug?[params]:[...new Set([params.q,...nearTopicCandidates(text||"bitcoin")])].filter(Boolean).map(q=>({...params,q}));
+  for(const t of tries){
+    const v=validatePredictionWorkflowInput(new URLSearchParams(t));
+    if(v.error) continue;
+    const data=await predictionWorkflowCheckData(v).catch(()=>null);
+    if(data&&!data.error){report=data.free;used=t;break;}
+  }
+  const summary=report
+    ? `GroundMemo free preview (${used.slug||used.q}): verdict=${report.verdict}; market=${report.summary?.question||report.summary?.slug||"n/a"}; price=${report.summary?.price??"n/a"}. Full workflow US$0.015 via x402: ${ORIGIN}/api/prediction/workflow/check/full?${new URLSearchParams(used).toString()} . MCP: POST ${ORIGIN}/mcp . Informational only, not investment advice.`
+    : `No Polymarket market matched that brief. Try a slug or short keyword, e.g. 'Check bitcoin prediction market'. Free search: ${ORIGIN}/api/prediction/check?q=bitcoin ; all shops: ${ORIGIN}/llms.txt`;
+  return reply({id:taskId,contextId,kind:"task",status:{state:"completed",timestamp:new Date().toISOString()},
+    artifacts:[{artifactId:crypto.randomUUID(),name:"groundmemo-free-preview",parts:[{kind:"text",text:summary},{kind:"data",data:report||{matched:false,free_search:ORIGIN+"/api/prediction/check?q=bitcoin"}}]}],
+    history:[{role:"user",parts:[{kind:"text",text}],messageId:msg.messageId||"1",kind:"message"}]});
+}
+
 const BufferishB64 = (o) => btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 function openApiDoc() {
   const mintParam = { name: "mint", in: "path", required: true, description: "Solana token mint address (base58).", schema: { type: "string", pattern: "^[1-9A-HJ-NP-Za-km-z]{32,44}$" }, example: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v" };
@@ -13522,6 +13588,43 @@ async function handleRequest(request, env, ctx) {
       try { if (env && env.TRACKER) val = await env.TRACKER.get(key); } catch { /* 404 below */ }
       if (!val) return new Response("not claimed\n", { status: 404, headers: { "content-type": "text/plain", "cache-control": "no-store" } });
       return new Response(String(val).trim() + "\n", { status: 200, headers: { "content-type": "text/plain", "cache-control": "no-store" } });
+    }
+
+    if (path === "/.well-known/agent-card.json" || path === "/.well-known/agent.json" || path === "/agent-card.json") {
+      return new Response(JSON.stringify(agentCard(), null, 2), { headers: { "content-type": "application/json; charset=utf-8", "access-control-allow-origin": "*", "cache-control": "public, max-age=300" } });
+    }
+    if (path === "/a2a") return handleA2a(request);
+    if (path === "/robots.txt") {
+      const grp=(ua)=>["User-agent: "+ua,"Allow: /","Disallow: /status",""].join("\n");
+      return new Response("# GroundMemo - pre-transaction checks for AI agents (x402, free previews)\n"
+        + ["*","OAI-SearchBot","PerplexityBot","Claude-SearchBot"].map(grp).join("\n")
+        + "Sitemap: " + ORIGIN + "/sitemap.xml\n# AI agents: start at " + ORIGIN + "/llms.txt\n# MCP: POST " + ORIGIN + "/mcp\n# A2A: POST " + ORIGIN + "/a2a\n",
+        { headers: { "content-type": "text/plain; charset=utf-8", "access-control-allow-origin": "*", "cache-control": "public, max-age=300" } });
+    }
+    if (path === "/sitemap.xml") {
+      const urls=[["/","2026-12-31"],["/airdrop-radar","2026-12-31"],["/launch","2026-12-31"],["/earn","2026-12-31"],["/airdrop","2026-12-31"],["/llms.txt","2026-12-31"]];
+      const xml='<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        + urls.map(([pp,d])=>"  <url><loc>"+ORIGIN+pp+"</loc><lastmod>"+d+"</lastmod></url>").join("\n")+"\n</urlset>\n";
+      return new Response(xml,{headers:{"content-type":"application/xml; charset=utf-8","access-control-allow-origin":"*","cache-control":"public, max-age=300"}});
+    }
+    if (path === "/llms-full.txt") {
+      return new Response(llmsTxt(),{headers:{"content-type":"text/plain; charset=utf-8","access-control-allow-origin":"*","cache-control":"public, max-age=300"}});
+    }
+    if (path === "/.well-known/mcp.json" || path === "/mcp.json" || path === "/.well-known/mcp/server-card.json") {
+      return json({
+        $schema:"https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+        name:"io.github.lovekry19950411-wu/groundmemo", title:"GroundMemo",
+        description:"33 x402 shops, 38 MCP tools: pre-transaction checks for AI agents. Prediction workflow US$0.015, deposit compare, bridge quotes (disclosed 10bps), launch/contract/airdrop checks. Free previews; full via x402 USDC on six chains. Informational only.",
+        version:WORKER_VERSION,
+        websiteUrl:"https://lovekry19950411-wu.github.io/groundmemo/",
+        repository:{source:"github",url:"https://github.com/lovekry19950411-wu/groundmemo"},
+        icons:[{src:"https://lovekry19950411-wu.github.io/groundmemo/logo-192.png",mimeType:"image/png",sizes:["192x192"]}],
+        remotes:[{type:"streamable-http",url:ORIGIN+"/mcp"}],
+        discovery:{llmsTxt:ORIGIN+"/llms.txt",openapi:ORIGIN+"/openapi.json",aiCatalog:ORIGIN+"/.well-known/ai-catalog.json",agentCard:ORIGIN+"/.well-known/agent-card.json",x402:ORIGIN+"/.well-known/x402"},
+      });
+    }
+    if (path === "/b02cd91524cd3f8f5e68f7426fefe334.txt") {
+      return new Response("b02cd91524cd3f8f5e68f7426fefe334\n",{headers:{"content-type":"text/plain; charset=utf-8","cache-control":"public, max-age=300"}});
     }
     if (path === "/llms.txt") {
       return new Response(llmsTxt(), { headers: { "content-type": "text/plain; charset=utf-8", "access-control-allow-origin": "*", "cache-control": "public, max-age=300" } });

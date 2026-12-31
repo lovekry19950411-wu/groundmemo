@@ -985,3 +985,21 @@
 - brief 無精確匹配不再交 no-match：實體詞別名（btc→bitcoin、eth→ethereum、sol→solana、fed/fomc→federal reserve 等），404 後用免費 prediction/check 搜最接近市場 slug 再跑 workflow full 真報告。
 - 報告明寫 Closest available market＋Difference（問題/門檻/日期可能與 brief 不同、搜尋詞、closest seed），誠實不假裝精確匹配。
 - 本機候選詞測試：BTC brief→bitcoin dec 100000 31→bitcoin dec→bitcoin；ETH→ethereum march 5000→ethereum。
+
+## 2026-12-31 Actions 部署失敗真相＋workflow 修復
+- 18:21/18:40/18:58 三次 Deploy Worker failure：wrangler deploy 步驟皆 success、線上依序更新 0.24.21/22/23，失敗的是最後驗證步驟——EXPECTED 用 grep 找字面 version: "x.y.z"，但 worker.js 是 version: WORKER_VERSION，抓到空字串永遠對不上 exit 1。部署真相：一直有成功，紅字是驗證腳本 bug。
+- 修 deploy-worker.yml 改抓 WORKER_VERSION 常數＋空值報錯，commit 23c5238 推 main，Actions run 19:05 台北 success，驗證步驟通過。
+- Glama backlink 線上門面已在（footer Glama MCP＋JSON-LD sameAs，實查 github.io 有連結）。
+- PR #11024（punkpeye/awesome-remote-mcp-servers）描述更新：PAT 與 GitHub App 皆 403（他人 repo），需瀏覽器登入貼 pr11024-body-update-2026-12-31.md；順手修描述裡 endpoint 網域筆誤（lovekry19950411-wu→lovekry19950411）並明列 Glama connector 連結。
+
+## 2026-12-31 Agent discovery 新渠道研究（免費、未自付未登入）
+- 成功新增收錄 1 個：Not Human Search（POST /api/v1/submit 201、agentic_score 70、llms/openapi/mcp 全 true）。
+- 失敗/暫停：Wever Labs API 逾時+502（index 查無，未上架）、Skillstore 逾時狀態未明、OpenAgentSkill 503 readonly retryAfter 3600、Neuronto ARD refresh 逾時（原有收錄頁仍在、舊快照）。
+- 總卡點：/.well-known/agent-card.json 404，AgentPeering/a2a-registry/a2acards 三個免費 A2A registry 全送不了；補 card 一次解鎖。ARD 雙檔/llms.txt/openapi/x402 well-known 皆 200。
+- x402gle 已有 host 頁 200；audition 付款方說法衝突+第三方 CLI，未跑。Circle Discovery API 查無 GroundMemo，表單排長尾。
+- 完整表格與待瀏覽器清單：agent-discovery-new-channels-2026-12-31.md。
+
+## 2026-12-31 discovery 優先1-2（0.24.24 agent-card＋sitemap/llms-full/mcp.json）
+- 新增 /.well-known/agent-card.json（+agent.json 別名，A2A v0.3 url＋v1.0 supportedInterfaces、四路口 skills、registry identity hints）與 POST /a2a JSON-RPC message/send（免費預覽真報告、付費導 x402，不繞付費牆）。
+- Worker discovery 修復：/sitemap.xml、/llms-full.txt、/.well-known/mcp.json（+/mcp.json、server-card）、/robots.txt（*＋OAI-SearchBot/PerplexityBot/Claude-SearchBot 明確群組＋Sitemap）、IndexNow key 檔。
+- 本機驗證：六路徑 200、/a2a message/send 200 completed、未付 full 402。推 main 自動部署後送 AgentPeering/a2a-registry/a2acards 三 registry 並驗證。
