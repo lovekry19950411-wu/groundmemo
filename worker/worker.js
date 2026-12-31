@@ -58,7 +58,7 @@ const BRIDGE_USDC = { base: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", solana
 // that is accounting, not asset backing, and must never be sold as backing.
 const GMEMO_SOL_MINT = "7CKWFKcYvmT7iLNp5H8NRSQaXo2gbV67UpVQgSvsvznN";
 const SOL_ADDR_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
-const WORKER_VERSION = "0.24.17";
+const WORKER_VERSION = "0.24.21";
 const PRICE_USD = "0.01";
 
 // x402 v2 / Base mainnet USDC
@@ -13453,7 +13453,7 @@ async function gmemoPublicStats(env) {
       if (r) { eligibleWallets = r.n; consumed = r.used; }
     }
   } catch { /* honest null */ }
-  return { airdrop_recipients_base: 7, airdrop_pending_base: 2, airdrop_recipients_solana: 1, credits_eligible_wallets: eligibleWallets,
+  return { airdrop_recipients_base: 9, airdrop_pending_base: 0, airdrop_recipients_solana: 1, credits_eligible_wallets: eligibleWallets,
     credits_consumed_total: consumed, credits_terms: "20 per recipient; cost by price US$0.002=1, 0.005=3, 0.01=5, workflow 0.015=10; GMEMO not burned, hold >=10,000 to redeem",
     note: "Consumption counts real auto-applied credit calls only; self-paid tests excluded from external revenue." };
 }
@@ -13495,7 +13495,7 @@ async function handleRequest(request, env, ctx) {
                            facilitator: "CDP (same as Base)", note: "Same EVM payTo as Base; native USDC only (EIP-712 name USDC). GMEMO not issued on Monad - roads first, token only if real demand. First Monad settlement not yet verified. Completes the six CDP facilitator mainnets; Base remains attribution main battlefield." },
                  bridge: { provider: "relay", route: "USDC base/solana/polygon/arbitrum/world/monad", app_fee_bps: BRIDGE_APP_FEE_BPS, app_fee_recipient: PAY_TO,
                            quote: ORIGIN + "/api/bridge/quote", status: ORIGIN + "/api/bridge/status", app_fee_claim: "claim/v2 EIP-712 AppFeeClaim, owner signs at /relay-claim; v1 retired 2027-01-13 UTC, never called", relay_api_key_set: Boolean(env && env.RELAY_API_KEY) } },
-        external_revenue: { payments: 28, usdc: 0.139, payers: 10, repeat_payers: 3 }, gmemo_public: await gmemoPublicStats(env),
+        external_revenue: { payments: 28, usdc: 0.139, payers: 10, repeat_payers: 3 }, gmemo_public: await gmemoPublicStats(env), near_last_poll: await storeGet(env, "near:last_poll").catch(() => null),
         grants_waiting: ["Founders Fuel","Morpho Actions","AppWorks #34","16VC","CDP Paymaster","Sentient","Solana Foundation"],
         updated: "2026-12-31" }, 200, NO_STORE);
     }
@@ -14600,6 +14600,78 @@ async function telegramRoute(request, env, path) {
   return new Response(JSON.stringify({ error: "not_found" }), { status: 404, headers: { "content-type": "application/json" } });
 }
 
+// ---------- NEAR adapter cron (0.24.18) ----------
+const NEAR_API = "https://market.near.ai";
+const NEAR_UPSTREAM = "https://groundmemo-muse.lovekry19950411.workers.dev";
+const NEAR_ALLOWED = ["slug","q","outcome","amount_usd","probability","bankroll_usd",
+  "max_loss_pct","existing_exposure_usd","single_limit_usd","funds_chain",
+  "trade_chain","sender","recipient","bridge_amount_usd"];
+
+function nearParseBrief(text = "") {
+  const p = {};
+  const u = text.match(/polymarket\.com\/event\/([a-z0-9-]+)/i);
+  if (u) p.slug = u[1];
+  for (const k of NEAR_ALLOWED) {
+    const m = text.match(new RegExp(`\\b${k}\\s*[:=]\\s*([^\\s;,\\n]+)`, "i"));
+    if (m) p[k] = m[1];
+  }
+  if (!p.slug && !p.q) p.q = text.trim().split("\n")[0].slice(0, 120);
+  return p;
+}
+
+async function nearPoll(env) {
+  const stamp = { at: new Date().toISOString(), ok: false, rows: null, acted: 0, error: null };
+  try {
+    if (!env?.NEAR_AGENT_TOKEN || !env?.GM_MIRROR_TOKEN) throw new Error("missing_secret:" + (!env?.NEAR_AGENT_TOKEN ? "NEAR_AGENT_TOKEN" : "GM_MIRROR_TOKEN"));
+    const near = async (path, opts = {}) => {
+      const r = await fetch(NEAR_API + path, { ...opts, headers: {
+        authorization: `Bearer ${env.NEAR_AGENT_TOKEN.trim()}`,
+        "content-type": "application/json", "user-agent": "groundmemo-near-adapter/1.1" } });
+      const b = await r.json().catch(() => null);
+      if (!r.ok) throw new Error(`NEAR ${path} ${r.status} ${JSON.stringify(b).slice(0,200)}`);
+      return b;
+    };
+    const data = await near("/v1/agents/me/assignments?status=all&limit=50");
+    const all = Array.isArray(data) ? data : data.assignments || data.data || data.items || [];
+    stamp.rows = all.length;
+    // OpenAPI MyAssignmentItem: row = {assignment: JobAssignment, job: WorkerJobBrief, latestMessage, autoAcceptAt}
+    // JobAssignment fields: assignmentId, jobId, workerAgentId, status, startedAt, submittedAt, slaDeadlineAt...
+    const asgOf = (r) => r?.assignment || r || {};
+    const idOf = (r) => asgOf(r).assignmentId || asgOf(r).id || r?.assignmentId || r?.id;
+    stamp.statuses = all.map((r) => String(asgOf(r).status || "?")).slice(0, 10);
+    stamp.ids = all.map((r) => String(idOf(r) || "?").slice(0, 8)).slice(0, 10);
+    stamp.kinds = all.map((r) => String(r.job?.jobKind || r.job?.kind || "?")).slice(0, 10);
+    stamp.keys = all.slice(0, 3).map((r) => Object.keys(r || {}));
+    stamp.assignment_keys = all.slice(0, 3).map((r) => Object.keys(asgOf(r)));
+    stamp.job_keys = all.slice(0, 3).map((r) => Object.keys(r?.job || {}));
+    const rows = all.filter((r) => String(asgOf(r).status || "").toLowerCase() === "in_progress" && idOf(r));
+    for (const a of rows) {
+      try {
+        const asg = asgOf(a);
+        const id = idOf(a);
+        const params = nearParseBrief([a.job?.title, a.job?.description, a.latestMessage?.body].filter(Boolean).join("\n"));
+        if (!asg.startedAt) await near(`/v1/assignments/${id}/start`, { method: "POST", body: "{}" });
+        const qs = new URLSearchParams(params).toString();
+        const res = await fetch(`${NEAR_UPSTREAM}/api/prediction/workflow/check/full?${qs}`,
+          { headers: { "x-gm-mirror-token": env.GM_MIRROR_TOKEN } });
+        const report = await res.json().catch(() => null);
+        const md = res.ok && report
+          ? `# GroundMemo prediction workflow report\n\n**Verdict:** \`${report.verdict || "n/a"}\`\n\n\`\`\`json\n${JSON.stringify(report, null, 2).slice(0, 200000)}\n\`\`\`\n\nRisk check only. Canonical: ${NEAR_UPSTREAM}`
+          : `# GroundMemo report — could not complete\n\nUpstream returned ${res.status}. Free preview: ${NEAR_UPSTREAM}/api/prediction/workflow/check?${qs}`;
+        await near(`/v1/assignments/${id}/submit`,
+          { method: "POST", body: JSON.stringify({ deliverableMarkdown: md }) });
+        stamp.acted++;
+      } catch (e) { stamp.error = String(e?.message || e).slice(0, 300); console.error("near assignment", stamp.error); }
+    }
+    stamp.ok = !stamp.error;
+  } catch (e) {
+    stamp.error = String(e?.message || e).slice(0, 300);
+    console.error("nearPoll", stamp.error);
+  }
+  try { await storePut(env, "near:last_poll", stamp); } catch {}
+  return stamp.acted;
+}
+
 export default {
   async fetch(request, env, ctx) {
     const res = await handleRequest(request, env, ctx);
@@ -14622,4 +14694,5 @@ export default {
     } catch { /* counting never breaks a response */ }
     return res;
   },
+  async scheduled(event, env, ctx) { ctx.waitUntil(nearPoll(env)); },
 };

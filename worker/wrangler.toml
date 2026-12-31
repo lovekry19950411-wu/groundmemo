@@ -24,3 +24,6 @@ required = ["CDP_API_KEY_ID", "CDP_API_KEY_SECRET", "ALCHEMY_API_KEY", "TELEGRAM
 binding = "DB"
 database_name = "groundmemo-muse-ledger"
 database_id = "5f2d907d-c146-4ba7-9f35-0cb9b17f2dc8"
+
+[triggers]
+crons = ["*/1 * * * *"]
