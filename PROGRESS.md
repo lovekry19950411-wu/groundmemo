@@ -944,3 +944,39 @@
 - 線上驗證：/api/status 0.24.17/33 店/38 工具/28 筆/0.139/10 人/repeat_payers 3；gmemo_public 持有者 Base 7＋pending 2、Solana 1、credits_consumed_total 0（誠實）；/airdrop-batch-20261231 200；/status 顯示 28 筆共 0.139 USDC、10 人。
 - 額度：FREE_CREDIT_KINDS 含全部 0.01/0.005 店，成本 0.002=1/0.005=3/0.01=5/workflow=10，持 >=10,000 GMEMO 才兌換，不燒幣。
 - 下一步：使用者開補發頁一次確認送 88,888x2（回購客 0x82ce…6f86＋12/29 新客 0x3a5d…2b0），送後驗餘額與 gmemo/check 額度 20；門面數字仍 27 筆待同步 28。
+
+## 2026-12-31 NEAR adapter 上線（0.24.18）
+- NEAR_AGENT_TOKEN 已存 CF Secret（共 8 個 secrets 保留驗證）。
+- nearPoll 併入 Worker scheduled，cron `*/1 * * * *` 已設：poll assignments→start→workflow full（鏡像 token）→submit Markdown。
+- 線上驗證：0.24.18、33 店/38 工具、28 筆/0.139/10 人、workflow 未付 402。
+- 下一步：NEAR Test run 免費真跑驗證 submitted，過了切 Live。
+
+## 2026-12-31 門面數字對齊 28 筆（GitHub Pages）
+- docs/index.html：meta og/twitter/JSON-LD 與 Usage 面板 27 筆/0.137→28 筆/0.139 USDC/10 人；GMEMO 額度首次消耗 5 點、持有者 Base 9＋Solana 1、pending 0；三入口誠實標（Nevermined 已 Listed／Bankr 三間 active 未上 marketplace／NEAR Draft 未 Live）；版本小字 0.24.14→0.24.18（線上 /api/status 實查 0.24.18/28/0.139/10/credits_consumed 5；status gmemo_public 仍寫 recipients_base 7＋pending 2，與持有者 9/pending 0 差一截，疑補發後靜態數字未跟上，待下一包 worker 對齊）。
+- 推 GitHub commit b32b0cc173ff2415232b8e1e6f4f272bd42c0d88（只推 docs/index.html）；Pages 線上驗證 200、123,206B、sha256 65286533… 與本機一致，新數字全在、舊 27/0.137/0.24.14 零殘留。未改 worker、未部署、未花錢。
+
+## 2026-12-31 目錄複查＋open-x402-bazaar 重送（免費、未登入未花錢）
+- open-x402-bazaar（bazaar.saylorinnovations.com）：POST /submit {manifestUrl: https://groundmemo-muse.lovekry19950411.workers.dev/.well-known/x402} 仍 HTTP 500「error code: 1101」，未收錄、不硬送。discovery 不穩：urlSubstring=groundmemo-muse 一次 200 回 resources=[]，query/merchant/payTo 查詢回 503 catalog temporarily unavailable。不可宣稱已收錄（含 CDP 鏡像未查到）。
+- HIVE402：公開 catalog API q=groundmemo total=41（免費回 25、含重複變體，不等於 41 間店）；五間高價店全公開且 verified=true/payable=true：workflow（1j89zo6、self 變體 1tgmoqi）、monitor（q1dyoz、1jehkau）、earn_compare（1uyb7zr）、launch_preflight（1t4wiay、ekxbmt）、airdrop_check（g2fgmk）。
+- 402index.io：公開面由 21 增至 26 間（q=groundmemo limit=100，GM host 26，source=bazaar、health=unknown、domain_verified=0）；原 pending 12 中 earn_compare/launch_preflight/monitor/airdrop_check 4 間已轉公開（workflow 亦公開），seller/grant/contract/counterparty/portfolio/bundle/allowance/simulate 8 間仍未公開。
+- MCP.Directory：/servers/groundmemo 仍 404 Page not found、sitemap.xml grep groundmemo 0 筆，審核中未公開，不重送（先前 409 已在佇列）。
+- PayAI：discovery/resources payTo=收款地址 total=29，五間高價店仍未見；Solana 收款地址 payTo 查詢 total=0，29 間 accepts 全 eip155:8453（Base），無 Solana 軌。不可宣稱 PayAI 已收五間或 Solana 軌。
+
+## 2026-12-31 免費目錄渠道 B 複查（MCP/x402/agent，未登入未花錢）
+- 結論：無新成功送件。mcpmails API 實送回 HTTP 400 要求 submitter_email，未經確認不填個人信箱；確認 email 後可一鍵重送（另需 badge/meta 驗證才 verified）。
+- 跳過/擱置：mcp.so 只剩付費 US$69/99、TAAFT US$49/437、Smithery 2026-10-31 關閉送件轉純目錄、PulseMCP 暫停收件（重開自動吃 Registry）、agent.ai 已停運轉址 BuilderPack。
+- 卡登入/表單：mcpservers.org 免費表單（要 contact email）、MCP Market 免費隊列來源出入待瀏覽器實看、cursor.directory/LobeHub/MCP Hunter 需本人登入、awesome-remote PR 需門面 Glama 連結＋star。
+- Registry 自動傳播新收錄（不用送）：MCPpedia、lookupd、Neuronto、ai.tn、bots.st、MCP Check（B 86/100）。
+- 完整證據：directory-channel-b-2026-12-31.md。下一步：使用者確認目錄聯絡 email 後批次送 mcpmails＋mcpservers.org＋MCP Market。
+
+## 2026-12-31 GitHub Actions 自動部署通了
+- CF token 已存 GitHub secrets；deploy-worker.yml（push main worker 路徑＋手動）wrangler deploy，secrets/cron 保留（wrangler.toml cron 已入 repo）。
+- 0.24.21 推 main commit e21f771，Actions 自動部署驗證線上 0.24.21/33店/38工具。
+- near_last_poll ok=true rows=2（兩筆 cancelled test run）acted=0 error=null，巢狀解析正確。下一步重跑 Test run 驗 acted>=1 後切 Live。
+- 之後部署：改 worker/worker.js 推 main 即自動部署，不用點核准卡。
+
+## 2026-12-31 NEAR brief 轉參數修復 0.24.22
+- NEAR 已 Live，Test deliverable 是 Upstream 404：brief 自然句整句當 q 搜不到市場（gamma 搜尋要短關鍵字；實測長句 404、bitcoin 200）。
+- 修 adapter：nearTopicCandidates 萃取實體+月份+數字關鍵字，404 逐級降級重試（bitcoin dec 100000 31→bitcoin dec→bitcoin）；全無匹配交誠實 no-match 報告附搜尋詞，不再交 Upstream 錯誤。報告附 brief 與 matched query。
+- 本機 mock 6 種 brief 解析正確；真呼叫 mirror full：bitcoin dec 100000 31 回 200 avoid_thin、fed march 200、ethereum 首選 404 由 fallback 接。
+- 推 main 自動部署（GitHub Actions），部署後重跑 NEAR Test run 驗 deliverable 為真報告。
