@@ -13625,6 +13625,9 @@ async function handleRequest(request, env, ctx) {
         discovery:{llmsTxt:ORIGIN+"/llms.txt",openapi:ORIGIN+"/openapi.json",aiCatalog:ORIGIN+"/.well-known/ai-catalog.json",agentCard:ORIGIN+"/.well-known/agent-card.json",x402:ORIGIN+"/.well-known/x402"},
       });
     }
+    if (path === "/.well-known/agentpeering-verify") {
+      return new Response("ap-verify-ea0680a0a9e8c4ed49d536314851829f\n",{headers:{"content-type":"text/plain; charset=utf-8","cache-control":"public, max-age=300"}});
+    }
     if (path === "/b02cd91524cd3f8f5e68f7426fefe334.txt") {
       return new Response("b02cd91524cd3f8f5e68f7426fefe334\n",{headers:{"content-type":"text/plain; charset=utf-8","cache-control":"public, max-age=300"}});
     }
