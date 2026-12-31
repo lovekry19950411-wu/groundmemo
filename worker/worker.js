@@ -58,7 +58,7 @@ const BRIDGE_USDC = { base: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", solana
 // that is accounting, not asset backing, and must never be sold as backing.
 const GMEMO_SOL_MINT = "7CKWFKcYvmT7iLNp5H8NRSQaXo2gbV67UpVQgSvsvznN";
 const SOL_ADDR_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
-const WORKER_VERSION = "0.24.16";
+const WORKER_VERSION = "0.24.17";
 const PRICE_USD = "0.01";
 
 // x402 v2 / Base mainnet USDC
@@ -890,7 +890,7 @@ function paymentRequired(resourceUrl, error, kind, solFeePayer = null) {
     ],
     ...(FREE_CREDIT_KINDS.has(kind) ? { free_credit: {
       auto_apply: true,
-      how: `GMEMO airdrop recipients holding >=10,000 GMEMO with trial credits left: sign and retry exactly as normal. The server verifies the signature, does NOT settle it, deducts ${creditCost(kind)} free credit(s) (10 credits = 1 prediction workflow, 1 credit = one US$0.002 shop call) and returns the full result. No extra parameter or behavior change needed.`,
+      how: `GMEMO airdrop recipients holding >=10,000 GMEMO with trial credits left: sign and retry exactly as normal. The server verifies the signature, does NOT settle it, deducts ${creditCost(kind)} free credit(s) (credits by price: US$0.002 call=1, US$0.005=3, US$0.01=5, workflow US$0.015=10) and returns the full result. No extra parameter or behavior change needed.`,
       credits_cost_this_call: creditCost(kind),
       credits_total: FREE_CREDIT_TOTAL, eligible_kinds: [...FREE_CREDIT_KINDS],
       check_remaining: ORIGIN + "/api/gmemo/check?address=<your wallet>",
@@ -1173,13 +1173,15 @@ async function accrueReferral(env, ref, payer, kind, receipt) {
 // v1 anti-abuse: seed list only (verified external payers), hard cap 20/wallet,
 // eligible kinds only; spoofing a wallet can only burn that wallet's trial
 // credits (max value US$0.04), never funds. Signed redemption is a v2 TODO.
-const FREE_CREDIT_KINDS = new Set(["gas", "price", "weather", "prediction", "prediction_move", "prediction_workflow"]);
+const FREE_CREDIT_KINDS = new Set(["gas", "price", "weather", "prediction", "prediction_move", "prediction_workflow", ...KIND_001, ...KIND_0005]);
 // Owner approved 2026-12-27: 10 trial credits = 1 workflow call; 1 credit elsewhere.
-const creditCost = (kind) => kind === "prediction_workflow" ? 10 : 1;
+const creditCost = (kind) => kind === "prediction_workflow" ? 10 : KIND_001.has(kind) ? 5 : KIND_0005.has(kind) ? 3 : 1; // 2026-12-31: 0.01 shops=5 credits, 0.005=3, 0.002=1, workflow=10; 20 credits max value ~US$0.04
 const FREE_CREDIT_SEED = new Set([
   "0xc9c7b38c0942914fc8ea12063bc92dcd3b581670",
   "0x35fe83e85f949b7235595a76782296c6c9c3c030",
   "0xa1d1c0cf717402ff3651aa4873ccf96410b01978",
+  "0x82cef1cdc34d65cf690235dc24e823a6585a6f86",
+  "0x3a5db87d8fcf46cca13bd7155982a32e2e24b2b0",
 ]);
 const FREE_CREDIT_TOTAL = 20;
 async function freeCreditLedger(env, wallet) {
@@ -1373,7 +1375,7 @@ async function loyaltyBlock(env, payer, kind) {
       payer: raw, chain: "solana",
       free_credits: eligible
         ? { total: led.total, used: led.used, remaining: led.remaining, auto_apply: true,
-            how: "Keep calling and signing exactly as normal. On US$0.002 prediction/prediction_move full checks paid in Solana USDC, while credits remain" + (GMEMO_SOL_MINT ? " and you hold >=10,000 SPL GMEMO" : " (SPL GMEMO not issued yet; ledger credits seeded for proven Solana payers) ") + ", the server verifies your signature, does not settle it, deducts 1 credit and returns the full result. You are not charged for credit calls.",
+            how: "Keep calling and signing exactly as normal. On US$0.002 prediction/prediction_move full checks paid in Solana USDC, while credits remain" + (GMEMO_SOL_MINT ? " and you hold >=10,000 SPL GMEMO" : " (SPL GMEMO not issued yet; ledger credits seeded for proven Solana payers) ") + ", the server verifies your signature, does not settle it, deducts credits by price (see credits_cost) and returns the full result. You are not charged for credit calls.",
             check: ORIGIN + "/api/gmemo/check?address=" + raw }
         : { eligible: false, total: 0, remaining: 0,
             how_to_get: "Solana payers are recorded automatically for GMEMO airdrop review after a settled call (same 88,888 + 20 free credits as Base). SPL GMEMO is live, official mint " + GMEMO_SOL_MINT + " - do not accept any other Solana GMEMO mint. Credits auto-apply while you hold >=10,000 SPL GMEMO and seeded credits remain; check at " + ORIGIN + "/api/gmemo/check?address=" + raw + "." },
@@ -1393,7 +1395,7 @@ async function loyaltyBlock(env, payer, kind) {
     payer: w,
     free_credits: eligible
       ? { total: led.total, used: led.used, remaining: led.remaining, auto_apply: true,
-          how: "Keep calling exactly as normal and sign as normal. On US$0.002 shops (gas/price/weather/prediction/prediction_move) while you hold >=10,000 GMEMO and credits remain, the server verifies your signature, does not settle it, deducts 1 credit and returns the full result. You are not charged for credit calls.",
+          how: "Keep calling exactly as normal and sign as normal. On paid shops (US$0.002=1 credit, US$0.005=3, US$0.01=5, workflow=10) while you hold >=10,000 GMEMO and credits remain, the server verifies your signature, does not settle it, deducts credits by price (see credits_cost) and returns the full result. You are not charged for credit calls.",
           check: ORIGIN + "/api/gmemo/check?address=" + w }
       : { eligible: false, total: 0, remaining: 0,
           how_to_get: "GMEMO trial credits go to airdrop recipients. External payers are recorded automatically for airdrop review after a settled call; you can also opt in at " + ORIGIN + "/airdrop (developers first, no pool yet, no return promised)." },
@@ -12772,6 +12774,208 @@ grantBtn.onclick=async function(){
 </script></body></html>
 `;
 
+const AIRDROP_BATCH_20261231_HTML = `<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>空投 88,888 GMEMO — GroundMemo</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#eef1ff;font-family:-apple-system,system-ui,"Segoe UI","PingFang TC","Microsoft JhengHei",sans-serif;background:radial-gradient(900px 600px at 82% -10%,rgba(37,72,190,.55),transparent 60%),linear-gradient(180deg,#08102a,#03050e);min-height:100vh}
+.wrap{max-width:560px;margin:0 auto;padding:28px 18px 60px}
+.brand{letter-spacing:.22em;font-size:11px;color:#aebadd;text-align:center}
+h1{font-family:Georgia,"Songti TC",serif;font-weight:500;font-size:34px;text-align:center;margin:18px 0 6px}
+.sub{text-align:center;color:#b9c4e4;font-size:14px;line-height:1.9;margin:0 0 22px}
+.card{background:linear-gradient(180deg,#fdfdff,#f3f5fb);color:#141a2e;border-radius:26px;padding:24px 22px;box-shadow:0 24px 54px rgba(0,0,12,.58)}
+.row{display:flex;justify-content:space-between;gap:14px;padding:10px 0;border-top:1px solid #e3e8f4;font-size:14px}
+.row:first-child{border-top:0}.k{color:#7a84a3;flex:0 0 auto}.v{font-weight:700;text-align:right;word-break:break-all}
+.mono{font-family:ui-monospace,Menlo,monospace;font-size:12px;font-weight:600}
+.warn{border-left:3px solid #e8a13a;background:#fdf6e9;border-radius:12px;padding:12px 14px;margin:16px 0;font-size:13.5px;line-height:1.8;color:#333}
+button{width:100%;padding:16px;border:0;border-radius:999px;background:linear-gradient(180deg,#1d2c63,#111c47);color:#fff;font-size:16px;font-weight:700;letter-spacing:.06em;margin-top:14px;cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.secondary{background:#fff;color:#1d2c63;border:2px solid #1d2c63}
+#diag{margin:12px 2px 0;padding:10px 12px;border-radius:12px;background:#f4f6fc;color:#55608a;font-size:12px;line-height:1.8;word-break:break-all;font-family:ui-monospace,Menlo,monospace}
+#msg{margin:16px 2px 0;padding:13px 15px;border-radius:14px;background:#eef3ff;color:#2b3a6e;font-size:14px;line-height:1.8;word-break:break-all}
+#msg.err{background:#fdf0f0;color:#8c2b2b}#msg.ok{background:#e9f7ef;color:#14663f}
+.step{display:flex;gap:10px;align-items:flex-start;margin:10px 0;font-size:14px;line-height:1.7;color:#333}
+.dot{flex:0 0 22px;height:22px;border-radius:50%;background:#e8ecf8;color:#2b3a6e;display:grid;place-items:center;font-size:12px;font-weight:800}
+.dot.done{background:#0a8a5f;color:#fff}.dot.bad{background:#e05252;color:#fff}
+a{color:#2456c9}footer{color:#8b97bd;font-size:12px;line-height:1.9;text-align:center;margin-top:26px}
+</style></head><body><div class="wrap">
+<div class="brand">GROUNDMEMO</div>
+<h1>空投補發批次（Base）</h1>
+<p class="sub">2 位真付費客人補發（回購客 4 筆＋12/29 新客 1 筆），各 88,888 GMEMO＋20 次免費額度。<br>一次確認送出，附鏈上 memo 說明用途。</p>
+<div class="card">
+<div class="row"><span class="k">每個地址</span><span class="v">88,888 GMEMO</span></div>
+<div class="row"><span class="k">總共</span><span class="v">177,776 GMEMO（2 筆）</span></div>
+<div class="row"><span class="k">收款1（回購客）</span><span class="v mono">0x82cef1cdc34d65cf690235dc24e823a6585a6f86</span></div>
+<div class="row"><span class="k">收款2（12/29新客）</span><span class="v mono">0x3a5db87d8fcf46cca13bd7155982a32e2e24b2b0</span></div>
+<div class="row"><span class="k">鏈上 memo</span><span class="v mono">GMEMO:prediction-flow+refer30</span></div>
+<div class="row"><span class="k">用途</span><span class="v">20 次免費額度自動套用（含 0.01 店，5 額度/次）＋推薦 agent 賺 30%</span></div>
+<div class="row"><span class="k">你的地址</span><span class="v mono">0xc97785f7eeabaffde32436842ad4824cb4141f8b</span></div>
+<div class="row"><span class="k">代幣 / 網路</span><span class="v mono">0xb200000000000000000000d4ed7f7c4ee59f9b7d / Base</span></div>
+<div class="warn">只按一次確認，錢包送 1 筆。送出不可逆。GMEMO 尚無流動性池、沒有市場價、不承諾收益；88,888 顆接近 10 萬顆 30% 折扣級距。頁面會先查餘額與模擬，收款地址已持有 88,888 以上就擋下防重送。</div>
+<div class="step"><span class="dot" id="d1">1</span><span id="s1">連接錢包（Connect to Base）</span></div>
+<div class="step"><span class="dot" id="d2">2</span><span id="s2">檢查帳戶、網路、餘額、防重送</span></div>
+<div class="step"><span class="dot" id="d3">3</span><span id="s3">先模擬，成功才開放按鈕</span></div>
+<button id="connectBaseBtn" type="button">Connect to Base（官方連接）</button>
+<button id="connectInjectedBtn" type="button" class="secondary">用 App 內錢包連接</button>
+<button id="grantBtn" type="button" disabled>確認一次送出空投</button>
+<div id="msg">載入官方 SDK 中… 載入好會顯示在下方診斷欄。</div>
+<div id="diag">診斷：準備中…</div>
+</div>
+<footer>用手機一般瀏覽器開這頁，按 Connect to Base，用 Base App 同一個 passkey 登入。<br>金額 0 ETH，另加幾分錢 gas。錢包跳危險警告先停下截圖，不要硬簽。</footer>
+</div>
+<script>
+var ADMIN="0xc97785f7eeabaffde32436842ad4824cb4141f8b";
+var TOKEN="0xb200000000000000000000d4ed7f7c4ee59f9b7d";
+var RECIPIENTS=["0x82cef1cdc34d65cf690235dc24e823a6585a6f86","0x3a5db87d8fcf46cca13bd7155982a32e2e24b2b0"];
+var CALLDATA=["0x95777d5900000000000000000000000082cef1cdc34d65cf690235dc24e823a6585a6f860000000000000000000000000000000000000000000012d2a0cd7b3129e000000000000000000000000000000000000000000000000000000000000000000060000000000000000000000000000000000000000000000000000000000000001d474d454d4f3a70726564696374696f6e2d666c6f772b72656665723330000000","0x95777d590000000000000000000000003a5db87d8fcf46cca13bd7155982a32e2e24b2b00000000000000000000000000000000000000000000012d2a0cd7b3129e000000000000000000000000000000000000000000000000000000000000000000060000000000000000000000000000000000000000000000000000000000000001d474d454d4f3a70726564696374696f6e2d666c6f772b72656665723330000000"];
+var AMOUNT=88888n*10n**18n;
+var provider=null,account=null,route="未連接",sdkState="載入中";
+var msg=document.getElementById("msg"),diag=document.getElementById("diag");
+var connectBaseBtn=document.getElementById("connectBaseBtn"),connectInjectedBtn=document.getElementById("connectInjectedBtn"),grantBtn=document.getElementById("grantBtn");
+function setMsg(t,cls){msg.className=cls||"";msg.textContent=t;renderDiag();}
+function setStep(n,state,text){var d=document.getElementById("d"+n);d.className="dot"+(state?" "+state:"");d.textContent=state==="done"?"✓":String(n);if(text)document.getElementById("s"+n).textContent=text;}
+function renderDiag(){
+  var inj=window.ethereum?("有"+(window.ethereum.isCoinbaseWallet?"（Coinbase）":"")):"無";
+  diag.textContent="診斷｜SDK："+sdkState+"｜App內錢包："+inj+"｜路線："+route+"｜帳戶："+(account||"未連接")+"｜需要：0xc977…f8b";
+}
+function withTimeout(p,ms,t){return Promise.race([p,new Promise(function(_,rej){setTimeout(function(){rej(new Error(t))},ms)})]);}
+async function rpcCall(method,params){
+  var r=await fetch("https://mainnet.base.org",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({jsonrpc:"2.0",id:1,method:method,params:params})});
+  var j=await r.json();
+  if(j.error)throw new Error(j.error.message||JSON.stringify(j.error));
+  return j.result;
+}
+// EIP-6963: collect announced providers
+var announced=[];
+window.addEventListener("eip6963:announceProvider",function(e){if(e.detail&&e.detail.provider)announced.push(e.detail);renderDiag();});
+try{window.dispatchEvent(new Event("eip6963:requestProvider"));}catch(e){}
+// Preload official Coinbase Wallet SDK so the click keeps its user gesture for the popup/passkey.
+var sdkPromise=(async function(){
+  var sources=["https://esm.sh/@coinbase/wallet-sdk@4.3.0","https://cdn.jsdelivr.net/npm/@coinbase/wallet-sdk@4.3.0/+esm"];
+  var lastErr=null;
+  for(var i=0;i<sources.length;i++){
+    try{
+      var mod=await import(sources[i]);
+      var factory=mod.createCoinbaseWalletSDK||(mod.default&&mod.default.createCoinbaseWalletSDK);
+      if(!factory)throw new Error("SDK 模組缺少 createCoinbaseWalletSDK");
+      sdkState="已載入 ✓";
+      setMsg("官方 SDK 已載入。按上方「Connect to Base（官方連接）」。","ok");
+      return factory;
+    }catch(e){lastErr=e;}
+  }
+  sdkState="載入失敗："+((lastErr&&lastErr.message)||lastErr);
+  setMsg("官方 SDK 載入失敗（網路或 CDN）。可以改按「用 App 內錢包連接」，或重新整理再試。","err");
+  throw lastErr;
+})();
+sdkPromise.catch(function(){});
+renderDiag();
+async function checkAll(){
+  grantBtn.disabled=true;
+  var chain=null;
+  try{chain=await provider.request({method:"eth_chainId"});}catch(e){}
+  if(chain&&chain!=="0x2105"){
+    setStep(2,"bad","網路不是 Base，正在幫你切換…");
+    try{await withTimeout(provider.request({method:"wallet_switchEthereumChain",params:[{chainId:"0x2105"}]}),30000,"切換 Base 逾時");}
+    catch(e){setStep(2,"bad","切不到 Base，請在錢包手動切到 Base 再連一次");setMsg("網路不對，已擋下，不會送出。","err");return;}
+  }
+  if(!account||account.toLowerCase()!==ADMIN){
+    setStep(2,"bad","帳戶不對：現在是 "+(account||"無"));
+    setMsg("連到的不是管理員帳戶（需要 0xc977…f8b）。請換同一個 passkey／帳戶再連。帳戶不對，已擋下，不會送出。","err");return;
+  }
+  function balData(a){return "0x70a08231"+a.slice(2).toLowerCase().padStart(64,"0");}
+  var adminBal=BigInt(await rpcCall("eth_call",[{to:TOKEN,data:balData(ADMIN)},"latest"]));
+  if(adminBal<AMOUNT){setStep(2,"bad","你的 GMEMO 餘額不足 88,888");setMsg("餘額不足，已擋下，不會送出。","err");return;}
+  for(var i=0;i<RECIPIENTS.length;i++){
+    var rb=BigInt(await rpcCall("eth_call",[{to:TOKEN,data:balData(RECIPIENTS[i])},"latest"]));
+    if(rb>=AMOUNT){setStep(2,"bad","收款地址 "+(i+1)+" 已持有 88,888 以上，可能已送過");setMsg("防重送已擋下，不會送出。截圖回報。","err");return;}
+  }
+  setStep(2,"done","帳戶正確、網路 Base、餘額足夠、未重送 ✓");
+  setStep(3,"","模擬中…");
+  try{
+    for(var j=0;j<CALLDATA.length;j++) await rpcCall("eth_call",[{from:ADMIN,to:TOKEN,value:"0x0",data:CALLDATA[j]},"latest"]);
+    setStep(3,"done","模擬成功 ✓");
+    grantBtn.disabled=false;
+    setMsg("全部檢查通過。按「確認一次送出空投」，錢包跳出來核對後按確認。","ok");
+  }catch(e){
+    setStep(3,"bad","模擬失敗，先不要簽，截圖回報");
+    setMsg("模擬失敗："+((e&&e.message)||e)+"。已擋下，不會送出。","err");
+  }
+}
+async function afterConnect(){
+  setStep(1,"done","已連接（"+route+"）："+account);
+  renderDiag();
+  if(provider&&provider.on){
+    provider.on("accountsChanged",function(a){account=a&&a[0];renderDiag();checkAll().catch(function(e){setMsg(String((e&&e.message)||e),"err")});});
+    provider.on("chainChanged",function(){checkAll().catch(function(e){setMsg(String((e&&e.message)||e),"err")});});
+  }
+  await checkAll();
+}
+connectBaseBtn.onclick=async function(){
+  connectBaseBtn.disabled=true;connectInjectedBtn.disabled=true;
+  try{
+    setMsg("開啟官方 Connect to Base… 若跳出登入視窗，用你 Base App 同一個 passkey 確認。");
+    var factory=await withTimeout(sdkPromise,30000,"SDK 載入逾時，請重新整理或改用 App 內錢包連接");
+    var sdk=factory({appName:"GroundMemo",appChainIds:[8453],preference:{options:"smartWalletOnly"}});
+    provider=sdk.getProvider();
+    route="Connect to Base（SDK）";
+    var accts=await withTimeout(provider.request({method:"eth_requestAccounts"}),180000,"Connect to Base 3 分鐘沒回應。請確認登入視窗有沒有被擋，或截圖下方診斷欄回報，不要連續重按");
+    account=accts&&accts[0];
+    if(!account)throw new Error("錢包沒有回傳帳戶");
+    await afterConnect();
+  }catch(e){
+    if(e&&e.code===4001)setMsg("你取消了連接，沒送出任何東西。可以再按一次 Connect to Base。","err");
+    else setMsg("Connect to Base 失敗："+((e&&e.message)||e)+"。先截圖（含下方診斷欄）回報，不要連續重按。","err");
+  }finally{connectBaseBtn.disabled=false;connectInjectedBtn.disabled=false;renderDiag();}
+};
+connectInjectedBtn.onclick=async function(){
+  connectBaseBtn.disabled=true;connectInjectedBtn.disabled=true;
+  try{
+    setMsg("連接 App 內錢包中…");
+    var cand=null;
+    for(var i=0;i<announced.length;i++){if(announced[i].info&&/coinbase|base/i.test(announced[i].info.name||"")){cand=announced[i].provider;break;}}
+    if(!cand&&announced.length)cand=announced[0].provider;
+    if(!cand)cand=window.ethereum||null;
+    if(!cand){setMsg("這個瀏覽器沒有注入錢包（診斷欄 App內錢包：無）。請改按上方 Connect to Base，或用手機一般瀏覽器開這頁再按 Connect to Base。","err");return;}
+    provider=cand;route="App 內錢包";
+    var accts=await provider.request({method:"eth_accounts"}).catch(function(){return[]});
+    if(!accts||!accts.length)accts=await withTimeout(provider.request({method:"eth_requestAccounts"}),60000,"錢包 60 秒沒回應，請看有沒有待確認視窗；沒有的話改按 Connect to Base");
+    account=accts&&accts[0];
+    if(!account)throw new Error("錢包沒有回傳帳戶");
+    await afterConnect();
+  }catch(e){
+    if(e&&e.code===4001)setMsg("你取消了連接，沒送出任何東西。","err");
+    else setMsg("App 內錢包連接失敗："+((e&&e.message)||e)+"。先截圖（含下方診斷欄）回報，不要連續重按。","err");
+  }finally{connectBaseBtn.disabled=false;connectInjectedBtn.disabled=false;renderDiag();}
+};
+grantBtn.onclick=async function(){
+  grantBtn.disabled=true;connectBaseBtn.disabled=true;connectInjectedBtn.disabled=true;
+  try{
+    setMsg("錢包跳出來請核對：Base、1 筆、88,888 GMEMO、memo GMEMO:prediction-flow+refer30，然後按確認。");
+    var calls=CALLDATA.map(function(d){return {to:TOKEN,value:"0x0",data:d};});
+    var id=await provider.request({method:"wallet_sendCalls",params:[{version:"2.0.0",chainId:"0x2105",from:ADMIN,atomicRequired:true,calls:calls}]});
+    var batchId=(id&&id.id)||id;
+    msg.className="ok";msg.textContent="已送出批量交易，等待確認，不要重按… 編號："+batchId;
+    for(var i=0;i<60;i++){
+      await new Promise(function(r){setTimeout(r,3000)});
+      var st=null;
+      try{st=await provider.request({method:"wallet_getCallsStatus",params:[batchId]});}catch(e){}
+      if(st&&(st.status===200||st.status==="CONFIRMED"||st.status===100)){
+        var receipts=st.receipts||[];var links=receipts.map(function(r){return "<a href='https://basescan.org/tx/"+r.transactionHash+"' target='_blank' rel='noopener'>"+r.transactionHash+"</a>";}).join("<br>");
+        msg.innerHTML="🎉 空投送出完成！88,888 GMEMO。<br>"+(links||("編號："+batchId))+"<br>截圖回報，我來驗證並發 X。不要再按。";return;
+      }
+      if(st&&(st.status>=400)){msg.className="err";msg.textContent="批量交易失敗，狀態 "+st.status+"。截圖回報，不要自己重試。";return;}
+    }
+    msg.textContent="已送出但還沒等到確認，編號："+batchId+"。截圖回報，我來查。不要重按。";
+  }catch(e){
+    if(e&&e.code===4001){setMsg("你取消了，沒送出。可以再按一次確認。","err");grantBtn.disabled=false;}
+    else{setMsg("送出失敗："+((e&&e.message)||e)+"。先截圖回報，不要連續重按。","err");}
+  }finally{connectBaseBtn.disabled=false;connectInjectedBtn.disabled=false;}
+};
+</script></body></html>
+`;
+
 const AIRDROP_BATCH_SOLANA_HTML = `<!doctype html>
 <html lang="zh-Hant"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -13232,7 +13436,7 @@ const STATUS_HTML = `<!doctype html><html lang="zh-Hant"><meta charset="utf-8">
 <li>目錄審核：aiagents、YourAITools</li></ul></div>
 <div class="card"><b>下一步</b><ul><li>SPL GMEMO 發行（需小額 SOL 租金＋錢包簽名）；Sol 首筆結算等外部客</li>
 <li>互導聯盟寄出、擴 Sol 到通用店</li></ul>
-<small>外部真收入 27 筆共 0.137 USDC、10 人（prediction 為主）。自付不算收入。</small></div></main>
+<small>外部真收入 28 筆共 0.139 USDC、10 人（prediction 為主）。自付不算收入。</small></div></main>
 <script>fetch("/api/status").then(r=>r.json()).then(d=>{
 document.getElementById("live").innerHTML="<b>即時</b><ul>"+
 "<li>版本 "+d.version+"・"+d.shops+" 間店・MCP "+d.mcp_tools+" 工具</li>"+
@@ -13240,6 +13444,19 @@ document.getElementById("live").innerHTML="<b>即時</b><ul>"+
 "<li>Solana pilot feePayer："+(d.rails.solana.fee_payer_ready?"<span class=ok>就緒</span>":"<span class=wait>未就緒（402 先只回 Base）</span>")+"</li></ul>";
 }).catch(()=>{document.getElementById("live").textContent="即時狀態載入失敗";});</script></html>`;
 
+async function gmemoPublicStats(env) {
+  // Public proof-of-use: airdrop recipients, credits consumed (ledger sum), repeat payers.
+  let consumed = null, eligibleWallets = null;
+  try {
+    if (hasStore(env)) {
+      const r = await env.DB.prepare("SELECT COUNT(*) AS n, COALESCE(SUM(used),0) AS used FROM credit_ledger WHERE eligible=1").first();
+      if (r) { eligibleWallets = r.n; consumed = r.used; }
+    }
+  } catch { /* honest null */ }
+  return { airdrop_recipients_base: 7, airdrop_pending_base: 2, airdrop_recipients_solana: 1, credits_eligible_wallets: eligibleWallets,
+    credits_consumed_total: consumed, credits_terms: "20 per recipient; cost by price US$0.002=1, 0.005=3, 0.01=5, workflow 0.015=10; GMEMO not burned, hold >=10,000 to redeem",
+    note: "Consumption counts real auto-applied credit calls only; self-paid tests excluded from external revenue." };
+}
 async function handleRequest(request, env, ctx) {
     ALCHEMY_KEY = (env && env.ALCHEMY_API_KEY) || null;
     const url = new URL(request.url);
@@ -13278,7 +13495,7 @@ async function handleRequest(request, env, ctx) {
                            facilitator: "CDP (same as Base)", note: "Same EVM payTo as Base; native USDC only (EIP-712 name USDC). GMEMO not issued on Monad - roads first, token only if real demand. First Monad settlement not yet verified. Completes the six CDP facilitator mainnets; Base remains attribution main battlefield." },
                  bridge: { provider: "relay", route: "USDC base/solana/polygon/arbitrum/world/monad", app_fee_bps: BRIDGE_APP_FEE_BPS, app_fee_recipient: PAY_TO,
                            quote: ORIGIN + "/api/bridge/quote", status: ORIGIN + "/api/bridge/status", app_fee_claim: "claim/v2 EIP-712 AppFeeClaim, owner signs at /relay-claim; v1 retired 2027-01-13 UTC, never called", relay_api_key_set: Boolean(env && env.RELAY_API_KEY) } },
-        external_revenue: { payments: 27, usdc: 0.137, payers: 10 },
+        external_revenue: { payments: 28, usdc: 0.139, payers: 10, repeat_payers: 3 }, gmemo_public: await gmemoPublicStats(env),
         grants_waiting: ["Founders Fuel","Morpho Actions","AppWorks #34","16VC","CDP Paymaster","Sentient","Solana Foundation"],
         updated: "2026-12-31" }, 200, NO_STORE);
     }
@@ -13344,6 +13561,9 @@ async function handleRequest(request, env, ctx) {
     }
     if (path === "/airdrop-batch-solana") {
       return new Response(AIRDROP_BATCH_SOLANA_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
+    }
+    if (path === "/airdrop-batch-20261231") {
+      return new Response(AIRDROP_BATCH_20261231_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
     }
     if (path === "/airdrop-batch-20261228") {
       return new Response(AIRDROP_BATCH_20261228_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-robots-tag": "noindex" } });
