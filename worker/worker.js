@@ -58,7 +58,7 @@ const BRIDGE_USDC = { base: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", solana
 // that is accounting, not asset backing, and must never be sold as backing.
 const GMEMO_SOL_MINT = "7CKWFKcYvmT7iLNp5H8NRSQaXo2gbV67UpVQgSvsvznN";
 const SOL_ADDR_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
-const WORKER_VERSION = "0.24.29";
+const WORKER_VERSION = "0.24.30";
 const PRICE_USD = "0.01";
 
 // x402 v2 / Base mainnet USDC
@@ -9255,6 +9255,9 @@ function llmsTxt() {
     "",
     "> ONE CALL BEFORE YOU TRADE a prediction market: GET /api/prediction/workflow/check?q=<keyword>&amount_usd=100&probability=0.6&bankroll_usd=1000 - free preview with odds, movement quality, entry+exit liquidity, size cap, one verdict and next_action; /full returns all four full sections for one x402 payment (full US$0.015; four steps separately US$0.019; USDC on Base/Solana/Polygon/Arbitrum/World/Monad). GroundMemo is a pre-transaction due-diligence API for AI agents: Solana/Base token risk memos (full memo US$0.01), x402 seller checks - check a service before paying it (full check US$0.01), npm package supply-chain checks - check a package before installing it (full check US$0.01), Base Earn vault checks - check a yield vault before depositing (full check US$0.01, unsigned deposit plan you sign yourself), and Base transaction-safety checks: EIP-712/permit signature explainer, pre-signing transaction simulation, ERC-20 + Permit2 allowance checks, portfolio X-ray, rebalance drift, spend-limit guardrail, quote/slippage, momentum overheating, DCA plan, morning briefing, watchlist snapshot, gas, contract, counterparty and Merkl rewards claimable checks (full checks US$0.01), all via x402 in Base USDC. Informational only, not investment advice or a safety guarantee.",
     "",
+    "## Honest traction (2027-01-01)",
+    "- 37 external paid calls, 0.234 USDC total, 10 external payers; our own agent wallet test settlements are excluded. The US$0.015 prediction workflow bundle has its first external purchase. Early and tiny - stated, not inflated. Live numbers: GET " + ORIGIN + "/api/status",
+    "",
     "## Core (start here)",
     `- Prediction workflow US$0.015 full / free preview: GET ${ORIGIN}/api/prediction/workflow/check?q=<keyword>&amount_usd=100&probability=0.6&bankroll_usd=1000 (add funds_chain/trade_chain/sender/recipient and next_action prefills a bridge quote when your USDC is on the wrong chain; rejected verdicts do not push the bridge)`,
     `- Prediction monitor/exit branch US$0.005 full / free preview: GET ${ORIGIN}/api/prediction/monitor/check?q=<keyword>&entry_price=0.5&position_usd=100 - already holding a position? current odds vs entry, unrealized move, movement quality, exit depth/slippage, one verdict (hold/trim/exit_thin/exit_move) + next_action back to workflow/bridge (legacy watchlist/momentum folded into this branch)`,
@@ -13559,7 +13562,7 @@ const STATUS_HTML = `<!doctype html><html lang="zh-Hant"><meta charset="utf-8">
 <li>目錄審核：aiagents、YourAITools</li></ul></div>
 <div class="card"><b>下一步</b><ul><li>SPL GMEMO 發行（需小額 SOL 租金＋錢包簽名）；Sol 首筆結算等外部客</li>
 <li>互導聯盟寄出、擴 Sol 到通用店</li></ul>
-<small>外部真收入 28 筆共 0.139 USDC、10 人（prediction 為主）。自付不算收入。</small></div></main>
+<small>外部真收入 37 筆共 0.234 USDC、10 人（prediction 為主，workflow 套餐已有首筆外部購買）。自付不算收入。</small></div></main>
 <script>fetch("/api/status").then(r=>r.json()).then(d=>{
 document.getElementById("live").innerHTML="<b>即時</b><ul>"+
 "<li>版本 "+d.version+"・"+d.shops+" 間店・MCP "+d.mcp_tools+" 工具</li>"+
@@ -13604,7 +13607,7 @@ async function handleRequest(request, env, ctx) {
     if (path === "/api/status") {
       const fp = await solanaFeePayer(env);
       return json({ service: "groundmemo", version: WORKER_VERSION, shops: 33, mcp_tools: 38,
-        rails: { base: { network: X402_NETWORK, pay_to: PAY_TO, catalog: "CDP+PayAI 29/29" },
+        rails: { base: { network: X402_NETWORK, pay_to: PAY_TO, catalog: "CDP 34 / PayAI 29 (checked 2027-01-01)" },
                  solana: { network: SOL_NETWORK, pay_to: SOL_PAY_TO, pilot_kinds: [...SOL_PILOT_KINDS],
                            fee_payer_ready: Boolean(fp), usdc_ata: "CCt1ATZWn75fDnCp3qtysAwkrP5jAQmFHB6oawmxL22H (built, can receive)",
                            gmemo_spl_mint: GMEMO_SOL_MINT, note: "Same shops/prices. SPL GMEMO live (official mint above, first batch 5,000,000, supply reconciliation vs Base airdrop pool, not asset backing). Solana credits + airdrop candidates live. First external x402 Solana settlement received 2026-12-27." },
@@ -13618,9 +13621,9 @@ async function handleRequest(request, env, ctx) {
                            facilitator: "CDP (same as Base)", note: "Same EVM payTo as Base; native USDC only (EIP-712 name USDC). GMEMO not issued on Monad - roads first, token only if real demand. First Monad settlement not yet verified. Completes the six CDP facilitator mainnets; Base remains attribution main battlefield." },
                  bridge: { provider: "relay", route: "USDC base/solana/polygon/arbitrum/world/monad", app_fee_bps: BRIDGE_APP_FEE_BPS, app_fee_recipient: PAY_TO,
                            quote: ORIGIN + "/api/bridge/quote", status: ORIGIN + "/api/bridge/status", app_fee_claim: "claim/v2 EIP-712 AppFeeClaim, owner signs at /relay-claim; v1 retired 2027-01-13 UTC, never called", relay_api_key_set: Boolean(env && env.RELAY_API_KEY) } },
-        external_revenue: { payments: 28, usdc: 0.139, payers: 10, repeat_payers: 3 }, gmemo_public: await gmemoPublicStats(env), near_last_poll: await storeGet(env, "near:last_poll").catch(() => null),
+        external_revenue: { payments: 37, usdc: 0.234, payers: 10, repeat_payers: 3, workflow_first_external_purchase: true }, gmemo_public: await gmemoPublicStats(env), near_last_poll: await storeGet(env, "near:last_poll").catch(() => null),
         grants_waiting: ["Founders Fuel","Morpho Actions","AppWorks #34","16VC","CDP Paymaster","Sentient","Solana Foundation"],
-        updated: "2026-12-31" }, 200, NO_STORE);
+        updated: "2027-01-01" }, 200, NO_STORE);
     }
     if (path === "/status") {
       return new Response(STATUS_HTML, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" } });

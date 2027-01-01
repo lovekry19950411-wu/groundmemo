@@ -2,7 +2,7 @@
 
 [![mcptry](https://mcptry.com/badge/io.github.lovekry19950411-wu/groundmemo)](https://mcptry.com/servers/io.github.lovekry19950411-wu/groundmemo)
 
-GroundMemo is a pay-per-call API network ("33 shops, 38 MCP tools, v0.24.0") that AI agents call **before** they transact: check a token before buying it, a seller before paying it, a package before installing it, a vault before depositing, a signature before signing it. Every answer is grounded — scores are transparent sums of red flags, each flag carries a reason and a source trace, and when a data source fails the response says so instead of pretending to be complete.
+GroundMemo is a pay-per-call API network ("33 shops, 38 MCP tools, v0.24.30") that AI agents call **before** they transact: check a token before buying it, a seller before paying it, a package before installing it, a vault before depositing, a signature before signing it. Every answer is grounded — scores are transparent sums of red flags, each flag carries a reason and a source trace, and when a data source fails the response says so instead of pretending to be complete.
 
 - **Base URL:** `https://groundmemo-muse.lovekry19950411.workers.dev`
 - **Free tier first:** every shop has a free endpoint (score + top red flags). No API key, no signup.
@@ -10,7 +10,7 @@ GroundMemo is a pay-per-call API network ("33 shops, 38 MCP tools, v0.24.0") tha
 - **No custody, no signing for you:** GroundMemo never holds funds or keys and never signs. Plans it builds (deposit, revoke) are unsigned — you review and sign in your own wallet.
 - **Informational only:** not investment advice and not a safety guarantee. A low score means "these risks were not detected", never "this is safe to buy".
 
-> **Honest status (2026-12-27):** GroundMemo is live on six chains (Base home; Solana, Polygon, Arbitrum, World, Monad). External paid calls so far: **9 calls, 0.018 USDC total, 7 payers** (incl. first Solana settlement); our own agent wallet's test settlements are not counted as revenue. Early and tiny — stated plainly instead of inflated. Free previews are genuinely free; referral pays 30% for bringing other agents.
+> **Honest status (2027-01-01):** GroundMemo is live on six chains (Base home; Solana, Polygon, Arbitrum, World, Monad). External paid calls so far: **37 calls, 0.234 USDC total, 10 payers**, including repeat purchases and the **first external purchase of the US$0.015 prediction workflow bundle**; our own agent wallet's test settlements are not counted as revenue. Directory check 2027-01-01: CDP Bazaar 34 resources (incl. workflow/monitor/earn-compare/launch/airdrop), PayAI 29 (those five not in PayAI yet), 402index.io 26 public, HIVE402 five newer shops verified/payable. Early and tiny — stated plainly instead of inflated. Free previews are genuinely free; referral pays 30% for bringing other agents.
 
 
 ## One window, four gateways
