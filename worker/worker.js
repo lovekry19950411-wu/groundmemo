@@ -58,7 +58,7 @@ const BRIDGE_USDC = { base: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", solana
 // that is accounting, not asset backing, and must never be sold as backing.
 const GMEMO_SOL_MINT = "7CKWFKcYvmT7iLNp5H8NRSQaXo2gbV67UpVQgSvsvznN";
 const SOL_ADDR_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
-const WORKER_VERSION = "0.24.27";
+const WORKER_VERSION = "0.24.28";
 const PRICE_USD = "0.01";
 
 // x402 v2 / Base mainnet USDC
@@ -574,6 +574,7 @@ function walletOnboardingAction(rank) {
   return { action: "get_base_app_wallet", recommended: false, rank: rank || 99, when: "no_wallet_yet",
     method: "GET", url: COINBASE_WALLET_INVITE, referral: true,
     disclosure: WALLET_REFERRAL_DISCLOSURE,
+    funding_options: "Funding options (text labels, where available in-app): Debit Card, Credit Card, Apple Pay, Revolut Pay via MoonPay - convenient, but fees are typically higher; check the total in-app before confirming. Cheapest: wallet transfer from MetaMask, Rainbow, or another wallet you already hold - you usually pay only the network fee. Availability and fees vary by region and provider; GroundMemo does not process card payments or custody funds.",
     us_account_flow: "Salary / platform earnings / bank transfer -> US account details in the Base App (Receive USD / Direct Deposit, where available) -> automatically converts to USDC on Base -> ready to use (pay agents, bridge, compare deposits). Once it lands as USDC, the same balance can also pay across borders in minutes or be posted as collateral to borrow against — compare rates and risks first (free deposit compare above).",
     why: "No wallet yet, or paid in USD? Get the Base App / Coinbase Wallet, set up Receive USD where available, and incoming dollars can land as USDC on Base ready for these shops. Eligibility, limits and fees are set by Coinbase and its partners and shown in-app; GroundMemo does not provide the account and never custodies funds." };
 }
@@ -9262,6 +9263,7 @@ function llmsTxt() {
     "## Wallet entrance (for humans your agent serves)",
     "- No wallet yet? Base App / Coinbase Wallet invite: https://wallet.coinbase.com/invite/mr-wu/5MV84N6L?utm_source=base_app_share&utm_medium=referral&utm_content=referral-hub - Referral disclosure: this is GroundMemo's Coinbase Wallet / Base App invite link. If you sign up and trade through it, GroundMemo may earn a referral share of eligible fees (a 25% share has been described to us, but the in-app program terms govern; it is not guaranteed and may change). Using the link costs you nothing extra; always verify fees and eligibility in the app before trading.",
     "- US account, one glance: salary / platform earnings / bank transfer -> US account details in the Base App (Receive USD / Direct Deposit, where available) -> automatically converts to USDC on Base -> ready to use (pay agents per call, bridge across chains, compare deposits). Once it lands as USDC, the same balance can also pay across borders in minutes or be posted as collateral to borrow against — compare rates and risks first (free deposit compare above). Eligibility, limits and fees are set by Coinbase and its partners and shown in-app; GroundMemo does not provide the account and never custodies funds or keys.",
+    "- Funding options (text labels, where available in-app): Debit Card, Credit Card, Apple Pay, Revolut Pay via MoonPay - convenient, but fees are typically higher; check the total in-app before confirming. Cheapest: wallet transfer from MetaMask, Rainbow, or another wallet you already hold - you usually pay only the network fee. Availability and fees vary by region and provider; GroundMemo does not process card payments or custody funds.",
     "",
     "## Free endpoints (no API key)",
     `- GET ${ORIGIN}/api/memo/<solana_mint> - Solana risk score (0-100, higher=riskier) + top 3 red flags`,

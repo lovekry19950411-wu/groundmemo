@@ -1008,3 +1008,5 @@
 - 2027-01-01 0.24.26：Coinbase Wallet/Base App 邀請連結接進門面錢包入口（DApp Connect 旁＋Support「Get a wallet」面板）、美國戶頭一眼區塊（薪水/平台收益/轉入→Base App 美國戶頭→自動 USDC→馬上能用，英文）、docs llms.txt/llms-full.txt 與 worker /llms.txt「Wallet entrance」節、付費回應 next_actions 尾端（earn_compare/airdrop_check/launch_preflight/prediction_monitor 的 wallet_onboarding）；英文揭露 referral，25% 分成寫為對方說法、in-app 條款為準、不保證。推 main 自動部署後驗證。
 
 - 2027-01-01 0.24.27：美國戶頭區塊補一句跨境支付/抵押借貸（門面 Ready to use 面板、llms、wallet_onboarding），不搶主訊息；推 main 自動部署驗證。
+
+- 2027-01-01 0.24.28：門面美國戶頭/錢包區塊加入金管道文字標示（Debit Card、Credit Card、Apple Pay、Revolut Pay via MoonPay 費用較高；wallet transfer MetaMask/Rainbow 等最便宜），只用文字 badge 不用 logo 圖檔；同步 worker wallet_onboarding funding_options 與 llms（worker/docs）。可用性與費用以 in-app 為準、不保證。推 main 自動部署驗證。
