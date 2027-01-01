@@ -403,7 +403,7 @@ h2{background:linear-gradient(100deg,#fff 0%,#e9ddff 40%,#ffe7a3 100%);-webkit-b
 </div>
 
 <section id="gateways">
-  <div class="sec-head"><div><div class="kicker gold">One window · four gateways</div><h2>Everything enters here.</h2><p class="sub">Checks are the entrance, flow is the revenue. Four gateways, one store: 33 shops, 38 MCP tools, six-chain USDC payments (v0.24.18). Free preview at every gateway; disclosed fees; you sign, we never custody.</p></div></div>
+  <div class="sec-head"><div><div class="kicker gold">One window · four gateways</div><h2>Everything enters here.</h2><p class="sub">Checks are the entrance, flow is the revenue. Four gateways, one store: 33 shops, 38 MCP tools, six-chain USDC payments (v0.24.26). Free preview at every gateway; disclosed fees; you sign, we never custody.</p></div></div>
   <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px">
     <div class="panel"><h3>1 · Prediction workflow</h3><p>Odds + movement + liquidity + size in one call, one verdict. US$0.015; monitor/exit branch US$0.005.</p><p><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/workflow/check?q=bitcoin&amp;amount_usd=100">Free workflow preview ↗</a></p><p style="margin-top:10px"><button class="btn btn-gold btn-sm" type="button" data-gw-run="prediction" style="font-family:inherit;cursor:pointer">Run free preview here</button></p></div>
     <div class="panel"><h3>2 · Deposit compare</h3><p>Compare lending platforms by risk-adjusted steady APY — ranking never looks at our fee. One-call deposit routing, disclosed 10 bps.</p><p><a href="https://groundmemo-muse.lovekry19950411.workers.dev/api/earn/compare/check?asset=USDC&amp;amount_usd=10000&amp;chain=base">Free deposit compare ↗</a></p><p style="margin-top:10px"><button class="btn btn-gold btn-sm" type="button" data-gw-run="deposit" style="font-family:inherit;cursor:pointer">Run free preview here</button></p></div>
@@ -423,6 +423,7 @@ h2{background:linear-gradient(100deg,#fff 0%,#e9ddff 40%,#ffe7a3 100%);-webkit-b
       <input type="text" id="gmAddr" placeholder="0x… public Base address (read-only check)" aria-label="Public Base address" spellcheck="false" style="flex:1;min-width:220px">
       <button class="btn btn-ghost btn-sm" type="button" id="gmCheckAddr" style="font-family:inherit;cursor:pointer">Check GMEMO status</button>
       <button class="btn btn-gold btn-sm" type="button" id="gmConnectBtn2" style="font-family:inherit;cursor:pointer">Connect to Base (read-only)</button>
+      <a class="btn btn-ghost btn-sm" href="https://wallet.coinbase.com/invite/mr-wu/5MV84N6L?utm_source=base_app_share&amp;utm_medium=referral&amp;utm_content=referral-hub" rel="sponsored noopener" target="_blank">No wallet yet? Get the Base App ↗</a>
     </div>
     <div id="gmWalletStatus" role="status" style="color:#86efac;font-family:var(--mono);font-size:13px;word-break:break-all;margin:8px 0"></div>
     <div id="gmVerdict" style="font-size:17px;font-weight:800;color:var(--g2);margin:10px 0 8px;min-height:22px"></div>
@@ -431,6 +432,19 @@ h2{background:linear-gradient(100deg,#fff 0%,#e9ddff 40%,#ffe7a3 100%);-webkit-b
     <p class="sub" style="max-width:none;margin-top:12px;font-size:13px">GMEMO (Base): <span style="font-family:var(--mono)">0xb200000000000000000000d4ed7f7c4ee59f9b7d</span> — issued, <strong>no liquidity pool yet</strong>, no return promised. Paying per call in USDC via x402 stays open to everyone; this page never initiates a payment.</p>
   </div>
   <p class="sub" style="margin-top:14px">Cross-chain funds? Bridge quotes across the 6 chains carry a disclosed 10 bps app fee. GMEMO opt-in airdrop and 30% referral run through the same window.</p>
+</section>
+
+
+<section id="us-account">
+  <div class="sec-head"><div><div class="kicker gold">Wallet entrance</div><h2>US account &rarr; auto USDC &rarr; ready to use.</h2><p class="sub">One glance: dollars come in, USDC lands on Base, your agent can spend it per call. No exchange account, no manual conversion step.</p></div></div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;align-items:stretch">
+    <div class="panel"><h3>1 · Dollars in</h3><p>Salary, platform earnings (YouTube, freelance platforms), or a bank transfer — sent to the US account details shown in your Base App.</p></div>
+    <div class="panel"><h3>2 · US account in the Base App</h3><p>Set up <strong>Receive USD / Direct Deposit</strong> in the Base App (Coinbase Wallet) where available; you get US account + routing details in your name.</p></div>
+    <div class="panel"><h3>3 · Automatically becomes USDC</h3><p>Incoming dollars convert automatically to USDC on Base in your wallet — no separate exchange step.</p></div>
+    <div class="panel"><h3>4 · Ready to use</h3><p>Pay agents per call at these shops, bridge across 6 chains, or compare deposits. You sign; GroundMemo never custodies funds.</p></div>
+  </div>
+  <p style="margin-top:16px"><a class="btn btn-gold btn-sm" href="https://wallet.coinbase.com/invite/mr-wu/5MV84N6L?utm_source=base_app_share&amp;utm_medium=referral&amp;utm_content=referral-hub" rel="sponsored noopener" target="_blank">Get the Base App / Coinbase Wallet ↗</a></p>
+  <p class="sub" style="max-width:none">Referral disclosure: this is GroundMemo's Coinbase Wallet / Base App invite link. If you sign up and trade through it, GroundMemo may earn a referral share of eligible fees (a 25% share has been described to us, but the in-app program terms govern; it is not guaranteed and may change). Using the link costs you nothing extra; always verify fees and eligibility in the app before trading. Eligibility, limits and fees for Receive USD are set by Coinbase and its partners and shown in-app; GroundMemo does not provide the account.</p>
 </section>
 
 <section id="pipeline">
@@ -534,6 +548,7 @@ h2{background:linear-gradient(100deg,#fff 0%,#e9ddff 40%,#ffe7a3 100%);-webkit-b
   <div class="honest">
     <div class="panel"><h3>Open-source layer</h3><p><a href="https://github.com/lovekry19950411-wu/groundmemo-prediction-skill">groundmemo-prediction-skill</a> — teaches agents when and how to check before betting.<br><a href="https://github.com/lovekry19950411-wu/groundmemo-agentkit-provider">groundmemo-agentkit-provider</a> — the checks as agent actions.<br><a href="https://github.com/lovekry19950411-wu/prediction-agent-starter">prediction-agent-starter</a> — zero-dependency end-to-end starter.</p></div>
     <div class="panel"><h3>Donate</h3><p>Support the open layer on <a href="https://giveth.io/project/groundmemo-open-checks-for-ai-agents">Giveth</a> — donations fund documentation, worked examples, tests, and free previews for every builder, and are never exchanged for tokens, credits, or any return. You can also star the repos on <a href="https://github.com/lovekry19950411-wu/groundmemo">GitHub</a> and route real agent calls through the checks.</p></div>
+    <div class="panel"><h3>Get a wallet</h3><p>New to Base? Start with the <a href="https://wallet.coinbase.com/invite/mr-wu/5MV84N6L?utm_source=base_app_share&amp;utm_medium=referral&amp;utm_content=referral-hub" rel="sponsored noopener" target="_blank">Base App / Coinbase Wallet invite</a> — then see <a href="#us-account">US account &rarr; auto USDC</a> above. Referral disclosure: this is GroundMemo's Coinbase Wallet / Base App invite link. If you sign up and trade through it, GroundMemo may earn a referral share of eligible fees (a 25% share has been described to us, but the in-app program terms govern; it is not guaranteed and may change). Using the link costs you nothing extra; always verify fees and eligibility in the app before trading.</p></div>
     <div class="panel"><h3>Grants</h3><p>Grant applications are in review with several programs, including a Solana Foundation application submitted 2026-12-27. Submitted means under review — none are approved yet, and we will say so here when that changes.</p></div>
   </div>
 </section>

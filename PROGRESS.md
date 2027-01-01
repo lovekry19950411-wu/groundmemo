@@ -1004,3 +1004,5 @@
 - Worker discovery 修復：/sitemap.xml、/llms-full.txt、/.well-known/mcp.json（+/mcp.json、server-card）、/robots.txt（*＋OAI-SearchBot/PerplexityBot/Claude-SearchBot 明確群組＋Sitemap）、IndexNow key 檔。
 - 本機驗證：六路徑 200、/a2a message/send 200 completed、未付 full 402。推 main 自動部署後送 AgentPeering/a2a-registry/a2acards 三 registry 並驗證。
 - 結果：0.24.24 線上驗證全 200（agent-card/sitemap/llms-full/mcp.json/robots 含 Sitemap 行，未被 CF managed 覆寫）、/a2a completed、未付 402、IndexNow 202。a2a-registry.org 已收錄 unclaimed（id 5b706562、package dev.workers.groundmemo）；AgentPeering 已送審＋well-known 驗證通過（48h 內列出、search 尚 0）；a2acards issue #246 已開待審。
+
+- 2027-01-01 0.24.26：Coinbase Wallet/Base App 邀請連結接進門面錢包入口（DApp Connect 旁＋Support「Get a wallet」面板）、美國戶頭一眼區塊（薪水/平台收益/轉入→Base App 美國戶頭→自動 USDC→馬上能用，英文）、docs llms.txt/llms-full.txt 與 worker /llms.txt「Wallet entrance」節、付費回應 next_actions 尾端（earn_compare/airdrop_check/launch_preflight/prediction_monitor 的 wallet_onboarding）；英文揭露 referral，25% 分成寫為對方說法、in-app 條款為準、不保證。推 main 自動部署後驗證。

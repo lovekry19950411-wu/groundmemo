@@ -12,6 +12,10 @@
 - Single prediction steps: odds US$0.002, movement US$0.002, liquidity US$0.005, size US$0.01, monitor/exit US$0.005 (USDC on Base/Solana/Polygon/Arbitrum/World/Monad).
 - Legacy shops below remain live at the same endpoints/prices for existing integrations, but are no longer promoted; new integrations should use the core workflow + bridge above.
 
+## Wallet entrance (for humans your agent serves)
+- No wallet yet? Base App / Coinbase Wallet invite: https://wallet.coinbase.com/invite/mr-wu/5MV84N6L?utm_source=base_app_share&utm_medium=referral&utm_content=referral-hub - Referral disclosure: this is GroundMemo's Coinbase Wallet / Base App invite link. If you sign up and trade through it, GroundMemo may earn a referral share of eligible fees (a 25% share has been described to us, but the in-app program terms govern; it is not guaranteed and may change). Using the link costs you nothing extra; always verify fees and eligibility in the app before trading.
+- US account, one glance: salary / platform earnings / bank transfer -> US account details in the Base App (Receive USD / Direct Deposit, where available) -> automatically converts to USDC on Base -> ready to use (pay agents per call, bridge across chains, compare deposits). Eligibility, limits and fees are set by Coinbase and its partners and shown in-app; GroundMemo does not provide the account and never custodies funds or keys.
+
 ## Free endpoints (no API key)
 - GET https://groundmemo-muse.lovekry19950411.workers.dev/api/memo/<solana_mint> - Solana risk score (0-100, higher=riskier) + top 3 red flags
 - GET https://groundmemo-muse.lovekry19950411.workers.dev/api/base/memo/<base_contract> - Base risk score + top 3 red flags
