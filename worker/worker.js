@@ -58,7 +58,7 @@ const BRIDGE_USDC = { base: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", solana
 // that is accounting, not asset backing, and must never be sold as backing.
 const GMEMO_SOL_MINT = "7CKWFKcYvmT7iLNp5H8NRSQaXo2gbV67UpVQgSvsvznN";
 const SOL_ADDR_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
-const WORKER_VERSION = "0.24.24";
+const WORKER_VERSION = "0.24.25";
 const PRICE_USD = "0.01";
 
 // x402 v2 / Base mainnet USDC
@@ -565,9 +565,32 @@ function withBuyerGuide(free) {
   }
   return out;
 }
-function withFlowTotal(full) {
-  if (!full || typeof full !== "object" || !PREDICTION_CHECKS.has(full.check)) return full;
-  return { ...full, prediction_flow: PREDICTION_FLOW, flow_total_usd: PREDICTION_FLOW.flow_total_usd };
+function withFlowTotal(full, kind) {
+  if (!full || typeof full !== "object") return full;
+  let out = PREDICTION_CHECKS.has(full.check)
+    ? { ...full, prediction_flow: PREDICTION_FLOW, flow_total_usd: PREDICTION_FLOW.flow_total_usd }
+    : { ...full };
+  // Paid-response funnel (2027-01-01): buyers of monitor/earn_compare/airdrop_check
+  // see the workflow package next step first, with price comparison. Original
+  // result fields and shop prices unchanged.
+  if (["prediction_monitor", "earn_compare", "airdrop_check"].includes(kind)) {
+    const wf = predictionWorkflowAction(null, "bitcoin");
+    out.workflow_package_next = {
+      action: wf.action, recommended: true, rank: 1, method: "GET",
+      endpoint: wf.endpoint, paid_full: wf.paid_full, alternative_free: wf.alternative_free,
+      price_usd: "0.015", separate_steps_total_usd: 0.019, saves_usd: 0.004, calls_saved: 3,
+      separate_steps: [
+        { step: "odds", endpoint: "/api/prediction/check/full", price_usd: 0.002 },
+        { step: "odds_movement", endpoint: "/api/prediction/move/check/full", price_usd: 0.002 },
+        { step: "liquidity_slippage", endpoint: "/api/prediction/liquidity/check/full", price_usd: 0.005 },
+        { step: "position_size_guardrail", endpoint: "/api/prediction/size/check/full", price_usd: 0.01 },
+      ],
+      why: "Next step before a new prediction trade: buy the full workflow package once for US$0.015 instead of four separate full steps totaling US$0.019 (saves US$0.004 and 3 round trips). Replace q=bitcoin and probability=0.6 with your market and estimate; free preview is alternative_free. Failed calls are not charged.",
+    };
+    const existing = Array.isArray(out.next_actions) ? out.next_actions.filter(a => a && a.action !== wf.action) : [];
+    out.next_actions = [out.workflow_package_next, ...existing];
+  }
+  return out;
 }
 function paymentRequirements(amount = X402_AMOUNT) {
   return {
@@ -1342,7 +1365,7 @@ async function executeFreeCredit(env, kind, mint, wallet) {
     body: { error: data.invalid || data.error_code || "all_sources_unavailable", message: "Free credit NOT consumed; data unavailable.", disclaimer: kindDisclaimer(kind) } };
   led.used += creditCost(kind); led.updated_at = new Date().toISOString();
   try { await ledgerPut(env, "credit_ledger", led.wallet, led, "credit:" + led.wallet); } catch { /* best effort */ }
-  return { status: 200, body: { ...withFlowTotal(data.full), payment: { method: "gmemo_free_credit", wallet: led.wallet, credits_cost: creditCost(kind),
+  return { status: 200, body: { ...withFlowTotal(data.full, kind), payment: { method: "gmemo_free_credit", wallet: led.wallet, credits_cost: creditCost(kind),
     credits_total: led.total, credits_used: led.used, credits_remaining: Math.max(0, led.total - led.used),
     price_usd: 0, list_price_usd: kindPrice(kind),
     note: "Trial free credit bound to airdrop recipient wallet; GMEMO not burned, no custody. After credits, pay USDC via x402 and append ?ref=<your wallet> to earn 30% referral on agents you bring." } } };
@@ -1589,7 +1612,7 @@ async function executePaid(env, kind, mint, resourceUrl, payload, fingerprintExt
     try { await ledgerPut(env, "credit_ledger", creditLed.wallet, creditLed, "credit:" + creditLed.wallet); } catch { /* best effort */ }
     const creditReceipt = { success: true, settled: false, transaction: null,
       network: requirements.network, payer: creditLed.address || creditLed.wallet, method: "gmemo_free_credit" };
-    const creditBody = { ...withFlowTotal(data.full),
+    const creditBody = { ...withFlowTotal(data.full, kind),
       payment: { ...creditReceipt, rail, amount_atomic: "0", asset: requirements.asset, pay_to: requirements.payTo,
         price_usd: 0, list_price_usd: kindPrice(kind),
         credits_total: creditLed.total, credits_used: creditLed.used, credits_cost: creditCost(kind),
@@ -1627,7 +1650,7 @@ async function executePaid(env, kind, mint, resourceUrl, payload, fingerprintExt
   let extensionResponses = null;
   const extRaw = settle.extensionResponses || verify.extensionResponses;
   if (extRaw) { try { extensionResponses = b64decodeJson(extRaw); } catch { extensionResponses = null; } }
-  const body = { ...withFlowTotal(data.full), payment: { ...receipt, rail, amount_atomic: kindAmount(kind), asset: requirements.asset, pay_to: requirements.payTo, price_usd: kindPrice(kind),
+  const body = { ...withFlowTotal(data.full, kind), payment: { ...receipt, rail, amount_atomic: kindAmount(kind), asset: requirements.asset, pay_to: requirements.payTo, price_usd: kindPrice(kind),
     ...(pid.id ? { payment_identifier: pid.id } : {}),
     ...(extensionResponses ? { extension_responses: extensionResponses } : {}) } };
   const referralAccrual = referral ? await accrueReferral(env, referral, receipt.payer, kind, receipt) : null;
@@ -1696,7 +1719,7 @@ async function paidMemo(request, env, mint, kind = "solana") {
       return json({ error: "all_sources_unavailable", target: mint, sources: data.sources, message: "All data sources failed.", disclaimer: kindDisclaimer(kind) }, 502, NO_STORE);
     }
     await mirrorLedger(env, kind);
-    return json({ ...withFlowTotal(data.full),
+    return json({ ...withFlowTotal(data.full, kind),
       payment: { method: "mirror:bankr", settled_upstream: false, price_usd: kindPrice(kind),
         note: "Paid on Bankr x402 mirror; canonical endpoint did not charge again. Not counted as external revenue here." } },
       200, { ...NO_STORE, "X-GM-MIRROR": "bankr" });
