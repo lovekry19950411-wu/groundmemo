@@ -58,7 +58,7 @@ const BRIDGE_USDC = { base: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", solana
 // that is accounting, not asset backing, and must never be sold as backing.
 const GMEMO_SOL_MINT = "7CKWFKcYvmT7iLNp5H8NRSQaXo2gbV67UpVQgSvsvznN";
 const SOL_ADDR_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
-const WORKER_VERSION = "0.24.28";
+const WORKER_VERSION = "0.24.29";
 const PRICE_USD = "0.01";
 
 // x402 v2 / Base mainnet USDC
@@ -576,7 +576,12 @@ function walletOnboardingAction(rank) {
     disclosure: WALLET_REFERRAL_DISCLOSURE,
     funding_options: "Funding options (text labels, where available in-app): Debit Card, Credit Card, Apple Pay, Revolut Pay via MoonPay - convenient, but fees are typically higher; check the total in-app before confirming. Cheapest: wallet transfer from MetaMask, Rainbow, or another wallet you already hold - you usually pay only the network fee. Availability and fees vary by region and provider; GroundMemo does not process card payments or custody funds.",
     us_account_flow: "Salary / platform earnings / bank transfer -> US account details in the Base App (Receive USD / Direct Deposit, where available) -> automatically converts to USDC on Base -> ready to use (pay agents, bridge, compare deposits). Once it lands as USDC, the same balance can also pay across borders in minutes or be posted as collateral to borrow against — compare rates and risks first (free deposit compare above).",
-    why: "No wallet yet, or paid in USD? Get the Base App / Coinbase Wallet, set up Receive USD where available, and incoming dollars can land as USDC on Base ready for these shops. Eligibility, limits and fees are set by Coinbase and its partners and shown in-app; GroundMemo does not provide the account and never custodies funds." };
+    why: "No wallet yet, or paid in USD? Get the Base App / Coinbase Wallet, set up Receive USD where available, and incoming dollars can land as USDC on Base ready for these shops. Eligibility, limits and fees are set by Coinbase and its partners and shown in-app; GroundMemo does not provide the account and never custodies funds.",
+    second_entrance_world: { action: "get_world_dna_wallet", rank: 2, when: "already_on_world_app",
+      official_directory: "https://world.org/ecosystem/app_7cf6a578c65c4b7db84bc6734fb0e165",
+      mini_app_url: "https://world.org/mini-app?app_id=app_7cf6a578c65c4b7db84bc6734fb0e165",
+      invite_url: "https://dnatoken.io/r/649244", invite_code: "649244", referral: true,
+      disclosure: "Referral disclosure: the DNA invite link (code 649244) is GroundMemo's referral link. DNA Wallet is listed in World's official ecosystem directory (website dnatoken.io). Any referral rewards are paid by DNA, a third party, under DNA's own terms; they are not guaranteed and may change or end. Verify rewards, fees and eligibility in the app before acting. GroundMemo does not custody funds; tokens can lose value. Base is our first entrance; World is second." } };
 }
 function withFlowTotal(full, kind) {
   if (!full || typeof full !== "object") return full;
@@ -9264,6 +9269,7 @@ function llmsTxt() {
     "- No wallet yet? Base App / Coinbase Wallet invite: https://wallet.coinbase.com/invite/mr-wu/5MV84N6L?utm_source=base_app_share&utm_medium=referral&utm_content=referral-hub - Referral disclosure: this is GroundMemo's Coinbase Wallet / Base App invite link. If you sign up and trade through it, GroundMemo may earn a referral share of eligible fees (a 25% share has been described to us, but the in-app program terms govern; it is not guaranteed and may change). Using the link costs you nothing extra; always verify fees and eligibility in the app before trading.",
     "- US account, one glance: salary / platform earnings / bank transfer -> US account details in the Base App (Receive USD / Direct Deposit, where available) -> automatically converts to USDC on Base -> ready to use (pay agents per call, bridge across chains, compare deposits). Once it lands as USDC, the same balance can also pay across borders in minutes or be posted as collateral to borrow against — compare rates and risks first (free deposit compare above). Eligibility, limits and fees are set by Coinbase and its partners and shown in-app; GroundMemo does not provide the account and never custodies funds or keys.",
     "- Funding options (text labels, where available in-app): Debit Card, Credit Card, Apple Pay, Revolut Pay via MoonPay - convenient, but fees are typically higher; check the total in-app before confirming. Cheapest: wallet transfer from MetaMask, Rainbow, or another wallet you already hold - you usually pay only the network fee. Availability and fees vary by region and provider; GroundMemo does not process card payments or custody funds.",
+    "- Second entrance (World): DNA Wallet is listed in World's official ecosystem directory (https://world.org/ecosystem/app_7cf6a578c65c4b7db84bc6734fb0e165, website dnatoken.io). Open it in World App: https://world.org/mini-app?app_id=app_7cf6a578c65c4b7db84bc6734fb0e165 - or join via GroundMemo's DNA invite (code 649244): https://dnatoken.io/r/649244 . Referral disclosure: that invite is a referral link; any referral rewards are paid by DNA (a third party), under DNA's own terms, and are not guaranteed and may change or end. Verify rewards, fees and eligibility in the app before acting. GroundMemo does not custody funds; tokens can lose value. Base remains our first entrance; World is second.",
     "",
     "## Free endpoints (no API key)",
     `- GET ${ORIGIN}/api/memo/<solana_mint> - Solana risk score (0-100, higher=riskier) + top 3 red flags`,

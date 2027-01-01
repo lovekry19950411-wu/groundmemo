@@ -1010,3 +1010,5 @@
 - 2027-01-01 0.24.27：美國戶頭區塊補一句跨境支付/抵押借貸（門面 Ready to use 面板、llms、wallet_onboarding），不搶主訊息；推 main 自動部署驗證。
 
 - 2027-01-01 0.24.28：門面美國戶頭/錢包區塊加入金管道文字標示（Debit Card、Credit Card、Apple Pay、Revolut Pay via MoonPay 費用較高；wallet transfer MetaMask/Rainbow 等最便宜），只用文字 badge 不用 logo 圖檔；同步 worker wallet_onboarding funding_options 與 llms（worker/docs）。可用性與費用以 in-app 為準、不保證。推 main 自動部署驗證。
+
+- 2027-01-01 0.24.29：DNA Wallet 查證在 World 官方生態目錄（world.org/ecosystem/app_7cf6a578c65c4b7db84bc6734fb0e165，網站 dnatoken.io 對得上）後，接進 World 第二入口：門面錢包區塊、worker wallet_onboarding.second_entrance_world、llms（worker/docs）。含 mini-app 連結與邀請碼 649244 連結，英文揭露 referral 獎勵由 DNA 第三方付、不保證；Base 第一、World 第二；未放任何個人帳戶號碼。推 main 自動部署驗證。
