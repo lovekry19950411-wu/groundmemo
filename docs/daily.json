@@ -1,78 +1,197 @@
 {
   "service": "groundmemo",
   "board_name": "daily_prediction_odds_movers",
-  "generated_at": "2027-01-01T08:12:09.375Z",
-  "date": "2027-01-01",
+  "generated_at": "2027-01-02T07:42:40.952Z",
+  "date": "2027-01-02",
   "source": "GroundMemo free prediction odds-movement checks (Polymarket data)",
   "disclaimer": "Odds are market prices (implied probabilities); they move and can be wrong. Not investment advice or a recommendation to bet.",
   "main_store": "https://groundmemo-muse.lovekry19950411.workers.dev",
   "board": [
     {
-      "slug": "bitcoin-above-50k-on-january-1-2027",
-      "question": "Will the price of Bitcoin be above $50,000 on January 1?",
+      "slug": "bitcoin-above-48k-on-january-2-2027",
+      "question": "Will the price of Bitcoin be above $48,000 on January 2?",
       "outcome": "Yes",
-      "current_price": 0.175,
-      "implied_probability_pct": 17.5,
-      "change_24h_pp": -60,
+      "current_price": 0.075,
+      "implied_probability_pct": 7.5,
+      "change_24h_pp": -77,
       "direction_24h": "down",
       "movement_grade": "spike",
-      "volume_24h_usd": 81126.642026,
-      "liquidity_usd": 29688.5052,
-      "end_date": "2027-01-01T17:00:00Z",
-      "polymarket_url": "https://polymarket.com/event/bitcoin-above-50k-on-january-1-2027",
-      "free_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check?slug=bitcoin-above-50k-on-january-1-2027",
-      "paid_full_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check/full?slug=bitcoin-above-50k-on-january-1-2027",
+      "volume_24h_usd": 110509.915913,
+      "liquidity_usd": 37035.61528722,
+      "end_date": "2027-01-02T17:00:00Z",
+      "polymarket_url": "https://polymarket.com/event/bitcoin-above-48k-on-january-2-2027",
+      "free_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check?slug=bitcoin-above-48k-on-january-2-2027",
+      "paid_full_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check/full?slug=bitcoin-above-48k-on-january-2-2027",
       "paid_price_usd": 0.002
     },
     {
-      "slug": "will-ethereum-reach-1700-december-28-january-3-2027",
-      "question": "Will Ethereum reach $1,700 December 28-January 3?",
+      "slug": "iran-leadership-change-by-january-31-2027",
+      "question": "Iran leadership change by January 31, 2027?",
       "outcome": "Yes",
-      "current_price": 0.175,
-      "implied_probability_pct": 17.5,
-      "change_24h_pp": -39,
-      "direction_24h": "down",
+      "current_price": 0.706,
+      "implied_probability_pct": 70.6,
+      "change_24h_pp": 63.55,
+      "direction_24h": "up",
       "movement_grade": "spike",
-      "volume_24h_usd": 24647.750377,
-      "liquidity_usd": 22658.0929,
-      "end_date": "2027-01-04T05:00:00Z",
-      "polymarket_url": "https://polymarket.com/event/will-ethereum-reach-1700-december-28-january-3-2027",
-      "free_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check?slug=will-ethereum-reach-1700-december-28-january-3-2027",
-      "paid_full_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check/full?slug=will-ethereum-reach-1700-december-28-january-3-2027",
+      "volume_24h_usd": 1783668.82183,
+      "liquidity_usd": 109899.599765455,
+      "end_date": "2027-02-01T04:59:00Z",
+      "polymarket_url": "https://polymarket.com/event/iran-leadership-change-by-january-31-2027",
+      "free_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check?slug=iran-leadership-change-by-january-31-2027",
+      "paid_full_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check/full?slug=iran-leadership-change-by-january-31-2027",
       "paid_price_usd": 0.002
     },
     {
-      "slug": "bitcoin-above-52k-on-january-1-2027",
-      "question": "Will the price of Bitcoin be above $52,000 on January 1?",
+      "slug": "ethereum-above-1600-on-january-2-2027",
+      "question": "Will the price of Ethereum be above $1,600 on January 2?",
       "outcome": "Yes",
-      "current_price": 0.0045,
-      "implied_probability_pct": 0.45,
-      "change_24h_pp": -31.6,
+      "current_price": 0.011,
+      "implied_probability_pct": 1.1,
+      "change_24h_pp": -51.9,
       "direction_24h": "down",
       "movement_grade": "spike",
-      "volume_24h_usd": 70518.750566,
-      "liquidity_usd": 43792.88192,
-      "end_date": "2027-01-01T17:00:00Z",
-      "polymarket_url": "https://polymarket.com/event/bitcoin-above-52k-on-january-1-2027",
-      "free_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check?slug=bitcoin-above-52k-on-january-1-2027",
-      "paid_full_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check/full?slug=bitcoin-above-52k-on-january-1-2027",
+      "volume_24h_usd": 29611.610125,
+      "liquidity_usd": 27548.38281,
+      "end_date": "2027-01-02T17:00:00Z",
+      "polymarket_url": "https://polymarket.com/event/ethereum-above-1600-on-january-2-2027",
+      "free_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check?slug=ethereum-above-1600-on-january-2-2027",
+      "paid_full_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check/full?slug=ethereum-above-1600-on-january-2-2027",
       "paid_price_usd": 0.002
     },
     {
-      "slug": "will-ethereum-reach-1800-december-28-january-3-2027",
-      "question": "Will Ethereum reach $1,800 December 28-January 3?",
+      "slug": "will-ethereum-dip-to-1400-in-january-2027",
+      "question": "Will Ethereum dip to $1,400 in January?",
       "outcome": "Yes",
-      "current_price": 0.0255,
-      "implied_probability_pct": 2.55,
-      "change_24h_pp": -12.25,
+      "current_price": 0.66,
+      "implied_probability_pct": 66,
+      "change_24h_pp": 17.5,
+      "direction_24h": "up",
+      "movement_grade": "spike",
+      "volume_24h_usd": 28943.479872,
+      "liquidity_usd": 31396.0092,
+      "end_date": "2027-02-01T05:00:00Z",
+      "polymarket_url": "https://polymarket.com/event/will-ethereum-dip-to-1400-in-january-2027",
+      "free_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check?slug=will-ethereum-dip-to-1400-in-january-2027",
+      "paid_full_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check/full?slug=will-ethereum-dip-to-1400-in-january-2027",
+      "paid_price_usd": 0.002
+    },
+    {
+      "slug": "ethereum-above-1500-on-january-2-2027",
+      "question": "Will the price of Ethereum be above $1,500 on January 2?",
+      "outcome": "Yes",
+      "current_price": 0.8125,
+      "implied_probability_pct": 81.25,
+      "change_24h_pp": -16.05,
       "direction_24h": "down",
       "movement_grade": "spike",
-      "volume_24h_usd": 10188.435756,
-      "liquidity_usd": 26370.75244,
-      "end_date": "2027-01-04T05:00:00Z",
-      "polymarket_url": "https://polymarket.com/event/will-ethereum-reach-1800-december-28-january-3-2027",
-      "free_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check?slug=will-ethereum-reach-1800-december-28-january-3-2027",
-      "paid_full_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check/full?slug=will-ethereum-reach-1800-december-28-january-3-2027",
+      "volume_24h_usd": 37071.545525,
+      "liquidity_usd": 25730.91002,
+      "end_date": "2027-01-02T17:00:00Z",
+      "polymarket_url": "https://polymarket.com/event/ethereum-above-1500-on-january-2-2027",
+      "free_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check?slug=ethereum-above-1500-on-january-2-2027",
+      "paid_full_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check/full?slug=ethereum-above-1500-on-january-2-2027",
+      "paid_price_usd": 0.002
+    },
+    {
+      "slug": "bitcoin-above-46k-on-january-2-2027",
+      "question": "Will the price of Bitcoin be above $46,000 on January 2?",
+      "outcome": "Yes",
+      "current_price": 0.8445,
+      "implied_probability_pct": 84.45,
+      "change_24h_pp": -13.9,
+      "direction_24h": "down",
+      "movement_grade": "spike",
+      "volume_24h_usd": 119004.929434,
+      "liquidity_usd": 34922.7584,
+      "end_date": "2027-01-02T17:00:00Z",
+      "polymarket_url": "https://polymarket.com/event/bitcoin-above-46k-on-january-2-2027",
+      "free_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check?slug=bitcoin-above-46k-on-january-2-2027",
+      "paid_full_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check/full?slug=bitcoin-above-46k-on-january-2-2027",
+      "paid_price_usd": 0.002
+    },
+    {
+      "slug": "will-ethereum-reach-1800-in-january-2027",
+      "question": "Will Ethereum reach $1,800 in January?",
+      "outcome": "Yes",
+      "current_price": 0.34,
+      "implied_probability_pct": 34,
+      "change_24h_pp": -13,
+      "direction_24h": "down",
+      "movement_grade": "spike",
+      "volume_24h_usd": 30124.743561,
+      "liquidity_usd": 39386.2696,
+      "end_date": "2027-02-01T05:00:00Z",
+      "polymarket_url": "https://polymarket.com/event/will-ethereum-reach-1800-in-january-2027",
+      "free_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check?slug=will-ethereum-reach-1800-in-january-2027",
+      "paid_full_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check/full?slug=will-ethereum-reach-1800-in-january-2027",
+      "paid_price_usd": 0.002
+    },
+    {
+      "slug": "will-bitcoin-dip-to-40k-in-january-2027",
+      "question": "Will Bitcoin dip to $40,000 in January?",
+      "outcome": "Yes",
+      "current_price": 0.375,
+      "implied_probability_pct": 37.5,
+      "change_24h_pp": 12.5,
+      "direction_24h": "up",
+      "movement_grade": "spike",
+      "volume_24h_usd": 84492.036357,
+      "liquidity_usd": 89465.27860107,
+      "end_date": "2027-02-01T05:00:00Z",
+      "polymarket_url": "https://polymarket.com/event/will-bitcoin-dip-to-40k-in-january-2027",
+      "free_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check?slug=will-bitcoin-dip-to-40k-in-january-2027",
+      "paid_full_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check/full?slug=will-bitcoin-dip-to-40k-in-january-2027",
+      "paid_price_usd": 0.002
+    },
+    {
+      "slug": "will-bitcoin-dip-to-35k-in-january-2027",
+      "question": "Will Bitcoin dip to $35,000 in January?",
+      "outcome": "Yes",
+      "current_price": 0.145,
+      "implied_probability_pct": 14.5,
+      "change_24h_pp": 6,
+      "direction_24h": "up",
+      "movement_grade": "spike",
+      "volume_24h_usd": 88641.849256,
+      "liquidity_usd": 72052.30686402,
+      "end_date": "2027-02-01T05:00:00Z",
+      "polymarket_url": "https://polymarket.com/event/will-bitcoin-dip-to-35k-in-january-2027",
+      "free_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check?slug=will-bitcoin-dip-to-35k-in-january-2027",
+      "paid_full_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check/full?slug=will-bitcoin-dip-to-35k-in-january-2027",
+      "paid_price_usd": 0.002
+    },
+    {
+      "slug": "will-china-invade-taiwan-by-december-31-2027",
+      "question": "Will China invade Taiwan by December 31, 2027?",
+      "outcome": "Yes",
+      "current_price": 0.075,
+      "implied_probability_pct": 7.5,
+      "change_24h_pp": -2,
+      "direction_24h": "down",
+      "movement_grade": "calm",
+      "volume_24h_usd": 1014314.099424,
+      "liquidity_usd": 1085380.35617835,
+      "end_date": "2028-01-01T04:59:00Z",
+      "polymarket_url": "https://polymarket.com/event/will-china-invade-taiwan-by-december-31-2027",
+      "free_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check?slug=will-china-invade-taiwan-by-december-31-2027",
+      "paid_full_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check/full?slug=will-china-invade-taiwan-by-december-31-2027",
+      "paid_price_usd": 0.002
+    },
+    {
+      "slug": "israel-x-iran-ceasefire-continues-through-january-1-2027",
+      "question": "Israel x Iran ceasefire continues through January 1, 2027?",
+      "outcome": "Yes",
+      "current_price": 0.9785,
+      "implied_probability_pct": 97.85,
+      "change_24h_pp": 1.2,
+      "direction_24h": "up",
+      "movement_grade": "spike",
+      "volume_24h_usd": 5814760.569414,
+      "liquidity_usd": 115262.695819609,
+      "end_date": "2027-01-02T04:59:00Z",
+      "polymarket_url": "https://polymarket.com/event/israel-x-iran-ceasefire-continues-through-january-1-2027",
+      "free_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check?slug=israel-x-iran-ceasefire-continues-through-january-1-2027",
+      "paid_full_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check/full?slug=israel-x-iran-ceasefire-continues-through-january-1-2027",
       "paid_price_usd": 0.002
     },
     {
@@ -81,11 +200,11 @@
       "outcome": "Yes",
       "current_price": 0.0005,
       "implied_probability_pct": 0.05,
-      "change_24h_pp": -7.1,
-      "direction_24h": "down",
+      "change_24h_pp": 0,
+      "direction_24h": "flat",
       "movement_grade": "spike",
-      "volume_24h_usd": 2430835.90976,
-      "liquidity_usd": 723883.631278019,
+      "volume_24h_usd": 5023300.67617,
+      "liquidity_usd": 3648596.662998026,
       "end_date": "2027-01-01T04:59:00Z",
       "polymarket_url": "https://polymarket.com/event/us-x-iran-effective-ceasefire-continues-through-december-31-20261130",
       "free_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check?slug=us-x-iran-effective-ceasefire-continues-through-december-31-20261130",
@@ -93,54 +212,20 @@
       "paid_price_usd": 0.002
     },
     {
-      "slug": "will-the-fed-increase-interest-rates-by-25-bps-after-the-january-2027-meeting-20260729233815506",
-      "question": "Will the Fed increase interest rates by 25 bps after the January 2027 meeting?",
+      "slug": "will-the-us-confirm-that-aliens-exist-before-2027-789-924-249",
+      "question": "Will the US confirm that aliens exist before 2027?",
       "outcome": "Yes",
-      "current_price": 0.915,
-      "implied_probability_pct": 91.5,
-      "change_24h_pp": 3,
-      "direction_24h": "up",
-      "movement_grade": "moving",
-      "volume_24h_usd": 788933.680163,
-      "liquidity_usd": 1685637.16994367,
-      "end_date": "2027-01-28T04:59:00Z",
-      "polymarket_url": "https://polymarket.com/event/will-the-fed-increase-interest-rates-by-25-bps-after-the-january-2027-meeting-20260729233815506",
-      "free_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check?slug=will-the-fed-increase-interest-rates-by-25-bps-after-the-january-2027-meeting-20260729233815506",
-      "paid_full_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check/full?slug=will-the-fed-increase-interest-rates-by-25-bps-after-the-january-2027-meeting-20260729233815506",
-      "paid_price_usd": 0.002
-    },
-    {
-      "slug": "will-ethereum-dip-to-1400-december-28-january-3-2027",
-      "question": "Will Ethereum dip to $1,400 December 28-January 3?",
-      "outcome": "Yes",
-      "current_price": 0.0185,
-      "implied_probability_pct": 1.85,
-      "change_24h_pp": -1.3,
-      "direction_24h": "down",
+      "current_price": 0.0005,
+      "implied_probability_pct": 0.05,
+      "change_24h_pp": 0,
+      "direction_24h": "flat",
       "movement_grade": "spike",
-      "volume_24h_usd": 4790.65562,
-      "liquidity_usd": 28226.831131014,
-      "end_date": "2027-01-04T05:00:00Z",
-      "polymarket_url": "https://polymarket.com/event/will-ethereum-dip-to-1400-december-28-january-3-2027",
-      "free_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check?slug=will-ethereum-dip-to-1400-december-28-january-3-2027",
-      "paid_full_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check/full?slug=will-ethereum-dip-to-1400-december-28-january-3-2027",
-      "paid_price_usd": 0.002
-    },
-    {
-      "slug": "will-china-invade-taiwan-by-december-31-2027",
-      "question": "Will China invade Taiwan by December 31, 2027?",
-      "outcome": "Yes",
-      "current_price": 0.085,
-      "implied_probability_pct": 8.5,
-      "change_24h_pp": -1,
-      "direction_24h": "down",
-      "movement_grade": "calm",
-      "volume_24h_usd": 408605.019462,
-      "liquidity_usd": 641318.1136852,
-      "end_date": "2028-01-01T04:59:00Z",
-      "polymarket_url": "https://polymarket.com/event/will-china-invade-taiwan-by-december-31-2027",
-      "free_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check?slug=will-china-invade-taiwan-by-december-31-2027",
-      "paid_full_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check/full?slug=will-china-invade-taiwan-by-december-31-2027",
+      "volume_24h_usd": 974867.58,
+      "liquidity_usd": 742319.10947,
+      "end_date": "2027-01-01T04:59:00Z",
+      "polymarket_url": "https://polymarket.com/event/will-the-us-confirm-that-aliens-exist-before-2027-789-924-249",
+      "free_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check?slug=will-the-us-confirm-that-aliens-exist-before-2027-789-924-249",
+      "paid_full_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check/full?slug=will-the-us-confirm-that-aliens-exist-before-2027-789-924-249",
       "paid_price_usd": 0.002
     },
     {
@@ -149,100 +234,15 @@
       "outcome": "Yes",
       "current_price": 0.175,
       "implied_probability_pct": 17.5,
-      "change_24h_pp": 1,
-      "direction_24h": "up",
+      "change_24h_pp": 0,
+      "direction_24h": "flat",
       "movement_grade": "calm",
-      "volume_24h_usd": 107772.422485,
-      "liquidity_usd": 173455.01791154,
+      "volume_24h_usd": 95763.006439,
+      "liquidity_usd": 174706.31975447,
       "end_date": "2027-07-01T03:59:00Z",
       "polymarket_url": "https://polymarket.com/event/will-satoshi-move-any-bitcoin-by-june-30-2027",
       "free_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check?slug=will-satoshi-move-any-bitcoin-by-june-30-2027",
       "paid_full_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check/full?slug=will-satoshi-move-any-bitcoin-by-june-30-2027",
-      "paid_price_usd": 0.002
-    },
-    {
-      "slug": "will-the-fed-increase-interest-rates-by-50-bps-after-the-january-2027-meeting-20260729233815507",
-      "question": "Will the Fed increase interest rates by 50+ bps after the January 2027 meeting?",
-      "outcome": "Yes",
-      "current_price": 0.0115,
-      "implied_probability_pct": 1.15,
-      "change_24h_pp": 0.5,
-      "direction_24h": "up",
-      "movement_grade": "calm",
-      "volume_24h_usd": 460132.4852,
-      "liquidity_usd": 308539.938664023,
-      "end_date": "2027-01-28T04:59:00Z",
-      "polymarket_url": "https://polymarket.com/event/will-the-fed-increase-interest-rates-by-50-bps-after-the-january-2027-meeting-20260729233815507",
-      "free_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check?slug=will-the-fed-increase-interest-rates-by-50-bps-after-the-january-2027-meeting-20260729233815507",
-      "paid_full_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check/full?slug=will-the-fed-increase-interest-rates-by-50-bps-after-the-january-2027-meeting-20260729233815507",
-      "paid_price_usd": 0.002
-    },
-    {
-      "slug": "will-ethereum-dip-to-1500-december-28-january-3-2027",
-      "question": "Will Ethereum dip to $1,500 December 28-January 3?",
-      "outcome": "Yes",
-      "current_price": 0.145,
-      "implied_probability_pct": 14.5,
-      "change_24h_pp": 0.5,
-      "direction_24h": "up",
-      "movement_grade": "spike",
-      "volume_24h_usd": 16270.122054,
-      "liquidity_usd": 27911.6413,
-      "end_date": "2027-01-04T05:00:00Z",
-      "polymarket_url": "https://polymarket.com/event/will-ethereum-dip-to-1500-december-28-january-3-2027",
-      "free_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check?slug=will-ethereum-dip-to-1500-december-28-january-3-2027",
-      "paid_full_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check/full?slug=will-ethereum-dip-to-1500-december-28-january-3-2027",
-      "paid_price_usd": 0.002
-    },
-    {
-      "slug": "will-ethereum-dip-to-1200-december-28-january-3-2027",
-      "question": "Will Ethereum dip to $1,200 December 28-January 3?",
-      "outcome": "Yes",
-      "current_price": 0.0045,
-      "implied_probability_pct": 0.45,
-      "change_24h_pp": -0.45,
-      "direction_24h": "down",
-      "movement_grade": "spike",
-      "volume_24h_usd": 20032.99999,
-      "liquidity_usd": 26367.55901,
-      "end_date": "2027-01-04T05:00:00Z",
-      "polymarket_url": "https://polymarket.com/event/will-ethereum-dip-to-1200-december-28-january-3-2027",
-      "free_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check?slug=will-ethereum-dip-to-1200-december-28-january-3-2027",
-      "paid_full_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check/full?slug=will-ethereum-dip-to-1200-december-28-january-3-2027",
-      "paid_price_usd": 0.002
-    },
-    {
-      "slug": "will-satoshi-move-any-bitcoin-in-2026",
-      "question": "Will Satoshi move any Bitcoin in 2026?",
-      "outcome": "Yes",
-      "current_price": 0.0005,
-      "implied_probability_pct": 0.05,
-      "change_24h_pp": -0.2,
-      "direction_24h": "down",
-      "movement_grade": "calm",
-      "volume_24h_usd": 583862.351869,
-      "liquidity_usd": 185418.69623,
-      "end_date": "2027-01-01T04:59:00Z",
-      "polymarket_url": "https://polymarket.com/event/will-satoshi-move-any-bitcoin-in-2026",
-      "free_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check?slug=will-satoshi-move-any-bitcoin-in-2026",
-      "paid_full_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check/full?slug=will-satoshi-move-any-bitcoin-in-2026",
-      "paid_price_usd": 0.002
-    },
-    {
-      "slug": "bitcoin-above-48k-on-january-1-2027",
-      "question": "Will the price of Bitcoin be above $48,000 on January 1?",
-      "outcome": "Yes",
-      "current_price": 0.9655,
-      "implied_probability_pct": 96.55,
-      "change_24h_pp": -0.1,
-      "direction_24h": "down",
-      "movement_grade": "spike",
-      "volume_24h_usd": 103747.275948,
-      "liquidity_usd": 31802.38136,
-      "end_date": "2027-01-01T17:00:00Z",
-      "polymarket_url": "https://polymarket.com/event/bitcoin-above-48k-on-january-1-2027",
-      "free_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check?slug=bitcoin-above-48k-on-january-1-2027",
-      "paid_full_check": "https://groundmemo-muse.lovekry19950411.workers.dev/api/prediction/move/check/full?slug=bitcoin-above-48k-on-january-1-2027",
       "paid_price_usd": 0.002
     }
   ],
@@ -260,203 +260,203 @@
       "path": "/api/memo/EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
       "status": 200,
       "ok": true,
-      "ms": 1313
+      "ms": 1257
     },
     {
       "shop": "base_token_memo",
       "path": "/api/base/memo/0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
       "status": 200,
       "ok": true,
-      "ms": 1324
+      "ms": 1265
     },
     {
       "shop": "x402_seller_check",
       "path": "/api/seller/check?url=https%3A%2F%2Fgroundmemo-muse.lovekry19950411.workers.dev%2Fapi%2Fgas%2Fcheck%2Ffull",
       "status": 200,
       "ok": true,
-      "ms": 265
+      "ms": 235
     },
     {
       "shop": "npm_package_check",
       "path": "/api/package/check?ecosystem=npm&name=react",
       "status": 200,
       "ok": true,
-      "ms": 285
+      "ms": 352
     },
     {
       "shop": "base_earn_vault_check",
       "path": "/api/earn/check?asset=USDC",
       "status": 200,
       "ok": true,
-      "ms": 687
+      "ms": 457
     },
     {
       "shop": "signature_explainer",
       "path": "/api/sign/check?payload=eyJ0eXBlcyI6eyJFSVA3MTJEb21haW4iOlt7Im5hbWUiOiJuYW1lIiwidHlwZSI6InN0cmluZyJ9LHsibmFtZSI6InZlcnNpb24iLCJ0eXBlIjoic3RyaW5nIn0seyJuYW1lIjoiY2hhaW5JZCIsInR5cGUiOiJ1aW50MjU2In0seyJuYW1lIjoidmVyaWZ5aW5nQ29udHJhY3QiLCJ0eXBlIjoiYWRkcmVzcyJ9XSwiUGVybWl0IjpbeyJuYW1lIjoib3duZXIiLCJ0eXBlIjoiYWRkcmVzcyJ9LHsibmFtZSI6InNwZW5kZXIiLCJ0eXBlIjoiYWRkcmVzcyJ9LHsibmFtZSI6InZhbHVlIiwidHlwZSI6InVpbnQyNTYifSx7Im5hbWUiOiJub25jZSIsInR5cGUiOiJ1aW50MjU2In0seyJuYW1lIjoiZGVhZGxpbmUiLCJ0eXBlIjoidWludDI1NiJ9XX0sInByaW1hcnlUeXBlIjoiUGVybWl0IiwiZG9tYWluIjp7Im5hbWUiOiJVU0QgQ29pbiIsInZlcnNpb24iOiIyIiwiY2hhaW5JZCI6ODQ1MywidmVyaWZ5aW5nQ29udHJhY3QiOiIweDgzMzU4OWZDRDZlRGI2RTA4ZjRjN0MzMkQ0ZjcxYjU0YmRBMDI5MTMifSwibWVzc2FnZSI6eyJvd25lciI6IjB4Yzk3Nzg1ZjdlZWFiYWZmZGUzMjQzNjg0MmFkNDgyNGNiNDE0MWY4YiIsInNwZW5kZXIiOiIweDgzMzU4OWZDRDZlRGI2RTA4ZjRjN0MzMkQ0ZjcxYjU0YmRBMDI5MTMiLCJ2YWx1ZSI6IjEwMDAwMDAiLCJub25jZSI6IjAiLCJkZWFkbGluZSI6IjE4OTM0NTYwMDAifX0",
       "status": 200,
       "ok": true,
-      "ms": 128
+      "ms": 96
     },
     {
       "shop": "tx_simulation",
       "path": "/api/simulate/check?to=0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913&data=0x70a08231000000000000000000000000c97785f7eeabaffde32436842ad4824cb4141f8b&from=0xc97785f7eeabaffde32436842ad4824cb4141f8b",
       "status": 200,
       "ok": true,
-      "ms": 303
+      "ms": 104
     },
     {
       "shop": "allowance_check",
       "path": "/api/allowance/check?owner=0xc97785f7eeabaffde32436842ad4824cb4141f8b&spender=0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
       "status": 200,
       "ok": true,
-      "ms": 286
+      "ms": 78
     },
     {
       "shop": "portfolio_xray",
       "path": "/api/portfolio/check?address=0xc97785f7eeabaffde32436842ad4824cb4141f8b",
       "status": 200,
       "ok": true,
-      "ms": 1418
+      "ms": 1335
     },
     {
       "shop": "rebalance_drift",
       "path": "/api/rebalance/check?holdings=USDC:600,WETH:400&targets=USDC:50,WETH:50",
       "status": 200,
       "ok": true,
-      "ms": 26
+      "ms": 13
     },
     {
       "shop": "spend_guardrail",
       "path": "/api/guardrail/check?amount_usd=50&single_limit_usd=100&daily_limit_usd=200&daily_spent_usd=0",
       "status": 200,
       "ok": true,
-      "ms": 25
+      "ms": 12
     },
     {
       "shop": "quote_slippage",
       "path": "/api/quote/check?token_in=0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913&token_out=0x4200000000000000000000000000000000000006&amount_in=100",
       "status": 200,
       "ok": true,
-      "ms": 1270
+      "ms": 1229
     },
     {
       "shop": "post_trade_verification",
-      "path": "/api/tx/check?hash=0x70520bc327919c18176943eb428c08abee7c1c18ea20aa74c8dd2ab6512d4bd6",
+      "path": "/api/tx/check?hash=0x65cb7450be36fd1d8b0b9888a183e022c2f300bd9e92b080b81c5f414eb6412a",
       "status": 200,
       "ok": true,
-      "ms": 193
+      "ms": 51
     },
     {
       "shop": "momentum_overheating",
       "path": "/api/momentum/check?token=0x4200000000000000000000000000000000000006",
       "status": 200,
       "ok": true,
-      "ms": 1228
+      "ms": 1216
     },
     {
       "shop": "dca_plan",
       "path": "/api/dca/check?amount_usd=1200&periods=12&interval_days=7",
       "status": 200,
       "ok": true,
-      "ms": 26
+      "ms": 12
     },
     {
       "shop": "morning_briefing",
       "path": "/api/briefing/check?address=0xc97785f7eeabaffde32436842ad4824cb4141f8b",
       "status": 200,
       "ok": true,
-      "ms": 1435
+      "ms": 1273
     },
     {
       "shop": "watchlist_snapshot",
       "path": "/api/watchlist/check?tokens=0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913,0x4200000000000000000000000000000000000006",
       "status": 200,
       "ok": true,
-      "ms": 1229
+      "ms": 1216
     },
     {
       "shop": "contract_check",
       "path": "/api/contract/check?address=0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
       "status": 200,
       "ok": true,
-      "ms": 526
+      "ms": 265
     },
     {
       "shop": "counterparty_check",
       "path": "/api/counterparty/check?address=0xc97785f7eeabaffde32436842ad4824cb4141f8b",
       "status": 200,
       "ok": true,
-      "ms": 147
+      "ms": 101
     },
     {
       "shop": "rewards_scan",
       "path": "/api/rewards/check?address=0xc97785f7eeabaffde32436842ad4824cb4141f8b",
       "status": 200,
       "ok": true,
-      "ms": 1228
+      "ms": 1216
     },
     {
       "shop": "bundle_check",
       "path": "/api/bundle/check?address=0xc97785f7eeabaffde32436842ad4824cb4141f8b",
       "status": 200,
       "ok": true,
-      "ms": 1761
+      "ms": 356
     },
     {
       "shop": "gas_check",
       "path": "/api/gas/check?gas_units=150000",
       "status": 200,
       "ok": true,
-      "ms": 1232
+      "ms": 28
     },
     {
       "shop": "live_token_price",
       "path": "/api/price/check?token=ETH",
       "status": 200,
       "ok": true,
-      "ms": 1230
+      "ms": 19
     },
     {
       "shop": "weather",
       "path": "/api/weather/check?city=Taipei",
       "status": 200,
       "ok": true,
-      "ms": 811
+      "ms": 485
     },
     {
       "shop": "prediction_odds",
       "path": "/api/prediction/check?q=bitcoin",
       "status": 200,
       "ok": true,
-      "ms": 37
+      "ms": 25
     },
     {
       "shop": "prediction_odds_movement",
-      "path": "/api/prediction/move/check?slug=bitcoin-above-50k-on-january-1-2027",
+      "path": "/api/prediction/move/check?slug=bitcoin-above-48k-on-january-2-2027",
       "status": 200,
       "ok": true,
-      "ms": 49
+      "ms": 24
     },
     {
       "shop": "prediction_liquidity_slippage",
-      "path": "/api/prediction/liquidity/check?slug=bitcoin-above-50k-on-january-1-2027&amount_usd=100",
+      "path": "/api/prediction/liquidity/check?slug=bitcoin-above-48k-on-january-2-2027&amount_usd=100",
       "status": 200,
       "ok": true,
-      "ms": 148
+      "ms": 106
     },
     {
       "shop": "prediction_size_guardrail",
       "path": "/api/prediction/size/check?probability=0.6&price=0.5&bankroll_usd=1000&max_loss_pct=2",
       "status": 200,
       "ok": true,
-      "ms": 26
+      "ms": 13
     },
     {
       "shop": "beginner_grant_helper",
       "path": "/api/grant/check?admin=0xc97785f7eeabaffde32436842ad4824cb4141f8b&token=0xb200000000000000000000d4ed7f7c4ee59f9b7d&agent=0xc97785f7eeabaffde32436842ad4824cb4141f8b",
       "status": 200,
       "ok": true,
-      "ms": 179
+      "ms": 76
     }
   ],
   "health_ok": 29,
