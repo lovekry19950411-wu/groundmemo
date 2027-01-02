@@ -58,7 +58,7 @@ const BRIDGE_USDC = { base: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", solana
 // that is accounting, not asset backing, and must never be sold as backing.
 const GMEMO_SOL_MINT = "7CKWFKcYvmT7iLNp5H8NRSQaXo2gbV67UpVQgSvsvznN";
 const SOL_ADDR_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
-const WORKER_VERSION = "0.24.30";
+const WORKER_VERSION = "0.24.31";
 const PRICE_USD = "0.01";
 
 // x402 v2 / Base mainnet USDC
@@ -5767,8 +5767,8 @@ async function weatherCheckData(input) {
       ? `Extreme/severe weather signals for ${placeName} (${extremeFlags.map((f) => f.flag).join(", ")}). Weather, climate and event-disruption prediction markets may reprice; check odds and movement before acting. Forecast is a model, not an official warning.`
       : `No extreme-weather signals for ${placeName} in current conditions or the 7-day forecast; weather-driven prediction markets have no obvious catalyst from this snapshot.`,
     next_actions: [
-      { action: "check_weather_prediction_markets", method: "GET", endpoint: "/api/prediction/check?q=" + encodeURIComponent("weather " + placeName), free: true, paid_full: "/api/prediction/check/full?q=" + encodeURIComponent("weather " + placeName), price_usd: "0.002", why: "Odds on weather/climate markets for this place." },
-      { action: "prediction_workflow_before_trading", method: "GET", endpoint: "/api/prediction/workflow/check?q=" + encodeURIComponent("weather " + placeName) + "&amount_usd=100&probability=0.6&bankroll_usd=1000", free: true, paid_full: "/api/prediction/workflow/check/full?q=" + encodeURIComponent("weather " + placeName) + "&amount_usd=100&probability=0.6&bankroll_usd=1000", price_usd: "0.015", why: "One-call odds + movement + liquidity + size verdict before trading a weather market." },
+      { action: "prediction_workflow_before_trading", method: "GET", endpoint: "/api/prediction/workflow/check?q=" + encodeURIComponent("weather " + placeName) + "&amount_usd=100&probability=0.6&bankroll_usd=1000", free: true, paid_full: "/api/prediction/workflow/check/full?q=" + encodeURIComponent("weather " + placeName) + "&amount_usd=100&probability=0.6&bankroll_usd=1000", price_usd: "0.015", recommended: true, rank: 1, why: "One-call odds + movement + liquidity + size verdict before trading a weather market." },
+      { action: "check_weather_prediction_markets", method: "GET", endpoint: "/api/prediction/check?q=" + encodeURIComponent("weather " + placeName), free: true, paid_full: "/api/prediction/check/full?q=" + encodeURIComponent("weather " + placeName), price_usd: "0.002", recommended: false, rank: 2, why: "Odds on weather/climate markets for this place." },
       { action: "bridge_quote_if_wrong_chain", method: "GET", endpoint: "/api/bridge/quote?from=base&to=solana&amount_usd=100&sender=<wallet>&recipient=<wallet>", free: true, why: "Funds on the wrong chain for the trade? Free Relay quote, disclosed 10bps app fee, you sign yourself, no custody." } ] };
   const fields = { ...base, timezone: d.timezone || null, elevation_m: d.elevation ?? null, current,
     extreme_weather: weatherJudgment.extreme_weather, extreme_flags: extremeFlags,
@@ -6574,7 +6574,7 @@ async function predictionWorkflowCheckData(input) {
     why: tradeRejected
       ? "Verdict rejected this trade at this size/edge. Full (US$0.015 vs US$0.019 separately) adds exact entry+exit slippage, breakeven per outcome and Kelly-after-fees if you still want the numbers; otherwise re-run free at a smaller size first (next action)."
       : "Free preview gave the verdict; full adds exact entry+exit slippage at your amount_usd, fee-adjusted breakeven per outcome, Kelly-after-fees cap and losing-streak scenarios in one call (US$0.015 vs US$0.019 for the four steps separately)." };
-  const fields = { ...base, verdict, verdict_reasons: reasons, next_action: nextAction,
+  const fields = { ...base, verdict, verdict_reasons: reasons, next_action: buyFullAction,
     next_actions: [buyFullAction, { ...nextAction, recommended: false, rank: 2 }, { ...predictionMonitorAction(slug, input.q), rank: 3 }],
     ...(funding ? { funding: { ...funding, bridge_quote_url: bridgeQuoteUrl,
       ...(bridgeQuoteUrl && tradeRejected ? { bridge_note: "Bridge not pushed: verdict rejected this trade at this size/edge. Fix size or probability first; bridge only when you will actually trade." } : {}) } } : {}),
@@ -9097,6 +9097,21 @@ function openApiDoc() {
         responses: { "200": { description: "Full preflight JSON after x402 settlement (all flags, live collisions, cost estimate, parameter pack)", content: { "application/json": { schema: memoSchema } } },
           "402": { description: "Payment required: x402 v2 terms (exact, amount 10000 atomic, six USDC rails)." } },
       } },
+      "/api/airdrop/check": { get: {
+        operationId: "freeAirdropCheck", summary: "Free airdrop-radar preview (tokenless protocols)", tags: ["Airdrop"],
+        description: "Use to scan airdrop opportunities before farming or claiming: top tokenless-protocol candidates by TVL, claim-safety red flags. Free preview, no API key, no auto-claim, no return promised.",
+        parameters: [{ name: "chain", in: "query", required: false, schema: { type: "string", enum: ["base", "solana", "polygon", "arbitrum", "world", "monad"] } }, { name: "wallet", in: "query", required: false, schema: { type: "string" } }, { name: "min_tvl_usd", in: "query", required: false, schema: { type: "string" } }, { name: "limit", in: "query", required: false, schema: { type: "string" } }],
+        responses: { "200": { description: "Free airdrop-radar preview JSON (first candidates, red flags)", content: { "application/json": { schema: memoSchema } } } },
+      } },
+      "/api/airdrop/check/full": { get: {
+        operationId: "fullAirdropCheck", summary: "Paid airdrop-radar scan (x402 US$0.01, USDC on Base/Solana/Polygon/Arbitrum/World/Monad)", tags: ["Airdrop"],
+        description: AIRDROP_RESOURCE_DESCRIPTION,
+        parameters: [{ name: "chain", in: "query", required: false, schema: { type: "string", enum: ["base", "solana", "polygon", "arbitrum", "world", "monad"] } }, { name: "wallet", in: "query", required: false, schema: { type: "string" } }, { name: "min_tvl_usd", in: "query", required: false, schema: { type: "string" } }, { name: "limit", in: "query", required: false, schema: { type: "string" } }, { name: "cost_usd", in: "query", required: false, schema: { type: "string" } }, { name: "received_usd", in: "query", required: false, schema: { type: "string" } }],
+        security: [{ x402: [] }],
+        "x-payment-info": { price: { mode: "fixed", currency: "USD", amount: "0.01" }, protocols: [{ x402: {} }] },
+        responses: { "200": { description: "Full airdrop-radar JSON after x402 settlement (all candidates, wallet activity match, guides, ROI ledger)", content: { "application/json": { schema: memoSchema } } },
+          "402": { description: "Payment required: x402 v2 terms (exact, amount 10000 atomic, six USDC rails)." } },
+      } },
       "/api/launch/registry": {
         get: { operationId: "launchRegistryLookup", summary: "Official token-address registry lookup (anti-fake)", tags: ["Launch"],
           description: "GET ?token=<address>&chain=base|solana or ?symbol=<SYM>. Only verified_admin_role entries count as official in memo checks.",
@@ -9256,7 +9271,7 @@ function llmsTxt() {
     "> ONE CALL BEFORE YOU TRADE a prediction market: GET /api/prediction/workflow/check?q=<keyword>&amount_usd=100&probability=0.6&bankroll_usd=1000 - free preview with odds, movement quality, entry+exit liquidity, size cap, one verdict and next_action; /full returns all four full sections for one x402 payment (full US$0.015; four steps separately US$0.019; USDC on Base/Solana/Polygon/Arbitrum/World/Monad). GroundMemo is a pre-transaction due-diligence API for AI agents: Solana/Base token risk memos (full memo US$0.01), x402 seller checks - check a service before paying it (full check US$0.01), npm package supply-chain checks - check a package before installing it (full check US$0.01), Base Earn vault checks - check a yield vault before depositing (full check US$0.01, unsigned deposit plan you sign yourself), and Base transaction-safety checks: EIP-712/permit signature explainer, pre-signing transaction simulation, ERC-20 + Permit2 allowance checks, portfolio X-ray, rebalance drift, spend-limit guardrail, quote/slippage, momentum overheating, DCA plan, morning briefing, watchlist snapshot, gas, contract, counterparty and Merkl rewards claimable checks (full checks US$0.01), all via x402 in Base USDC. Informational only, not investment advice or a safety guarantee.",
     "",
     "## Honest traction (2027-01-01)",
-    "- 37 external paid calls, 0.234 USDC total, 10 external payers; our own agent wallet test settlements are excluded. The US$0.015 prediction workflow bundle has its first external purchase. Early and tiny - stated, not inflated. Live numbers: GET " + ORIGIN + "/api/status",
+    "- 39 external paid calls, 0.254 USDC total, 11 external payers; our own agent wallet test settlements are excluded. The US$0.015 prediction workflow bundle has its first external purchase. Early and tiny - stated, not inflated. Live numbers: GET " + ORIGIN + "/api/status",
     "",
     "## Core (start here)",
     `- Prediction workflow US$0.015 full / free preview: GET ${ORIGIN}/api/prediction/workflow/check?q=<keyword>&amount_usd=100&probability=0.6&bankroll_usd=1000 (add funds_chain/trade_chain/sender/recipient and next_action prefills a bridge quote when your USDC is on the wrong chain; rejected verdicts do not push the bridge)`,
@@ -13562,7 +13577,7 @@ const STATUS_HTML = `<!doctype html><html lang="zh-Hant"><meta charset="utf-8">
 <li>目錄審核：aiagents、YourAITools</li></ul></div>
 <div class="card"><b>下一步</b><ul><li>SPL GMEMO 發行（需小額 SOL 租金＋錢包簽名）；Sol 首筆結算等外部客</li>
 <li>互導聯盟寄出、擴 Sol 到通用店</li></ul>
-<small>外部真收入 37 筆共 0.234 USDC、10 人（prediction 為主，workflow 套餐已有首筆外部購買）。自付不算收入。</small></div></main>
+<small>外部真收入 39 筆共 0.254 USDC、11 人（prediction 為主，workflow 套餐已有首筆外部購買）。自付不算收入。</small></div></main>
 <script>fetch("/api/status").then(r=>r.json()).then(d=>{
 document.getElementById("live").innerHTML="<b>即時</b><ul>"+
 "<li>版本 "+d.version+"・"+d.shops+" 間店・MCP "+d.mcp_tools+" 工具</li>"+
@@ -13621,7 +13636,7 @@ async function handleRequest(request, env, ctx) {
                            facilitator: "CDP (same as Base)", note: "Same EVM payTo as Base; native USDC only (EIP-712 name USDC). GMEMO not issued on Monad - roads first, token only if real demand. First Monad settlement not yet verified. Completes the six CDP facilitator mainnets; Base remains attribution main battlefield." },
                  bridge: { provider: "relay", route: "USDC base/solana/polygon/arbitrum/world/monad", app_fee_bps: BRIDGE_APP_FEE_BPS, app_fee_recipient: PAY_TO,
                            quote: ORIGIN + "/api/bridge/quote", status: ORIGIN + "/api/bridge/status", app_fee_claim: "claim/v2 EIP-712 AppFeeClaim, owner signs at /relay-claim; v1 retired 2027-01-13 UTC, never called", relay_api_key_set: Boolean(env && env.RELAY_API_KEY) } },
-        external_revenue: { payments: 37, usdc: 0.234, payers: 10, repeat_payers: 3, workflow_first_external_purchase: true }, gmemo_public: await gmemoPublicStats(env), near_last_poll: await storeGet(env, "near:last_poll").catch(() => null),
+        external_revenue: { payments: 39, usdc: 0.254, payers: 11, repeat_payers: 3, workflow_first_external_purchase: true }, gmemo_public: await gmemoPublicStats(env), near_last_poll: await storeGet(env, "near:last_poll").catch(() => null),
         grants_waiting: ["Founders Fuel","Morpho Actions","AppWorks #34","16VC","CDP Paymaster","Sentient","Solana Foundation"],
         updated: "2027-01-01" }, 200, NO_STORE);
     }
